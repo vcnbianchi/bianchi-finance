@@ -24,13 +24,15 @@ Qualquer desenvolvedor ou agente de IA consegue retomar o projeto usando **apena
 1. Leia [`AGENTS.md`](./AGENTS.md) para conhecer as regras obrigatórias do projeto.
 2. Leia [`docs/STATUS.md`](./docs/STATUS.md) para ver o objetivo atual, bloqueios, decisões pendentes e próximas tarefas.
 3. Consulte as tarefas em `tasks/` (modelo em [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)) e o histórico recente (`git log` e `git status`).
-4. Consulte `docs/adr/` e `GLOSSARY.md` (quando criados) para decisões arquiteturais e termos do domínio.
+4. Consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md` e `docs/adr/` (quando criados) para regras de produto, termos do domínio e decisões arquiteturais.
 5. Alinhe a próxima etapa com o responsável humano antes de escolher tecnologias ou implementar código.
 
 ## Estrutura Atual
 
 - [`AGENTS.md`](./AGENTS.md): regras fundamentais de engenharia, comunicação e integração com skills.
 - [`docs/STATUS.md`](./docs/STATUS.md): estado atual do projeto e protocolo de atualização.
+- [`docs/PRODUCT.md`](./docs/PRODUCT.md): regras de produto e domínio aprovadas.
+- [`docs/GLOSSARY.md`](./docs/GLOSSARY.md): vocabulário oficial do domínio.
 - `docs/agents/`: convenções do rastreador local de tarefas, rótulos de triagem e documentação de domínio.
 - `tasks/`: arquivos individuais de tarefas versionados no Git (com modelo em [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)).
 

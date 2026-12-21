@@ -46,12 +46,12 @@ Para continuar o desenvolvimento a partir de **qualquer outro agente**, usando a
 1. Leia `AGENTS.md` (este arquivo) e `README.md` na raiz do projeto.
 2. Leia [`docs/STATUS.md`](./docs/STATUS.md) para entender o objetivo atual, a tarefa em andamento, bloqueios, decisões pendentes e estado dos testes.
 3. Consulte a tarefa ativa ou a próxima tarefa `Ready` em `tasks/` (seguindo [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)) e verifique o estado atual do repositório (`git status` e `git log`).
-4. Quando existirem, consulte `GLOSSARY.md` e `docs/adr/` (decisões arquiteturais) para respeitar o vocabulário e a arquitetura vigente.
+4. Quando existirem, consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md` e `docs/adr/` (decisões arquiteturais) para respeitar o produto, o vocabulário e a arquitetura vigente.
 5. Confirme com o usuário o objetivo da próxima etapa antes de iniciar implementações significativas.
 
 ## 7. Estado Atual do Projeto
 
-- **Fase**: preparação inicial do repositório e do processo de engenharia concluída (`docs/STATUS.md`, `docs/agents/` e `tasks/` configurados).
+- **Fase**: descoberta de produto e modelagem inicial do domínio concluídas (`docs/PRODUCT.md`, `docs/GLOSSARY.md` e `docs/adr/0001-shared-transaction-model.md` aprovados; ver `docs/STATUS.md`).
 - **Stack tecnológica**: ainda **não definida** (aguardando etapa dedicada de definição com aprovação humana).
 - **Funcionalidades**: nenhuma implementada até o momento.
 
@@ -67,4 +67,4 @@ Default five canonical triage roles recorded in each task's optional `Triage:` f
 
 ### Domain docs
 
-Single-context layout (`GLOSSARY.md` at repo root and `docs/adr/`, created lazily). See `docs/agents/domain.md`.
+Single-context layout (`docs/GLOSSARY.md` and `docs/adr/`, created lazily). See `docs/agents/domain.md`.

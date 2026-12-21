@@ -4,7 +4,7 @@
 
 ## 1. Objetivo atual
 
-Preparar a base de engenharia, governança e continuidade do **Bianchi Finance** para permitir desenvolvimento incremental, observável e independente de fornecedor de IA, antes da definição de escopo de produto e escolha tecnológica.
+Preparar a transição do domínio modelado do **Bianchi Finance** para a definição de arquitetura/stack tecnológica (com aprovação humana) e criação das primeiras especificações e tarefas em `tasks/`.
 
 ## 2. Tarefa em andamento
 
@@ -12,11 +12,12 @@ Nenhuma tarefa em andamento no momento.
 
 ## 3. Última entrega concluída
 
-Configuração inicial do processo de engenharia local versionado no Git:
+**Descoberta de produto e modelagem inicial do domínio concluída** (Rodadas 1 a 4, Q1–Q20):
 
-- Configuração das convenções de tarefas e skills em `docs/agents/` (`issue-tracker.md`, `triage-labels.md`, `domain.md`).
-- Criação do modelo de tarefas em `tasks/TEMPLATE.md` com os campos obrigatórios e os seis status permitidos.
-- Criação deste painel de continuidade (`docs/STATUS.md`) e atualização dos ponteiros em `AGENTS.md` e `README.md`.
+- `docs/PRODUCT.md`: todas as regras de produto e domínio aprovadas (contas, cartões, faturas, parcelamentos, receitas/despesas/transferências, compartilhamento com permissões assimétricas, convites/aceite, divisão, `Settlement`, categorias, estornos, reembolsos, importação de PDFs com revisão/duplicidades, histórico de alterações e exclusão/retenção de dados).
+- `docs/GLOSSARY.md`: vocabulário oficial completo do domínio (22 termos canônicos).
+- `docs/adr/0001-shared-transaction-model.md`: primeira ADR aprovada documentando o modelo de transação compartilhada única com dados privados isolados e participações assimétricas.
+- Ponteiros do glossário alinhados em `AGENTS.md`, `README.md` e `docs/agents/domain.md`.
 
 ## 4. Bloqueios
 
@@ -24,13 +25,13 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- Confirmar se deseja realizar o commit das configurações iniciais de repositório e processo de engenharia.
-- Definir o escopo inicial do produto (funcionalidades da primeira versão) e criar as primeiras tarefas em `tasks/`.
-- Escolher a pilha tecnológica (linguagem, framework, banco de dados e estratégia de testes) em etapa dedicada, com aprovação humana explícita e registro em `docs/adr/`.
+- Confirmar se deseja fazer o commit das definições de produto, glossário e `ADR-0001`.
+- Definir a pilha tecnológica (linguagem, framework web, banco de dados, estratégia de processamento de PDF e suíte de testes) em etapa dedicada com aprovação humana e registro em `docs/adr/`.
+- Elaborar as especificações iniciais e criar as primeiras tarefas em `tasks/` a partir de `tasks/TEMPLATE.md`.
 
 ## 6. Próximas tarefas
 
-Nenhuma tarefa criada em `tasks/` ainda. As próximas tarefas serão criadas a partir de `tasks/TEMPLATE.md` após o alinhamento do escopo inicial.
+Nenhuma tarefa criada em `tasks/` ainda. As primeiras tarefas serão criadas após a definição da arquitetura/stack ou durante a elaboração das especificações da v1.
 
 ## 7. Estado dos testes
 
@@ -38,8 +39,8 @@ Nenhuma suíte de testes automatizados existe ainda (nenhum código de produto o
 
 ## 8. Referência ao último commit relevante
 
-- `131a6f8` (2026-12-21) — `Initial commit`
-- **Observação:** as alterações da preparação inicial (`AGENTS.md`, `README.md`, `docs/`, `tasks/`) estão no diretório de trabalho local e ainda aguardam commit.
+- `0470c45` (2026-12-21) — `Add foundational documentation for project structure and agent guidelines`
+- **Observação:** este arquivo (`docs/STATUS.md`) foi atualizado localmente para registrar o início da descoberta de produto e domínio.
 
 ---
 
