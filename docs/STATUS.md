@@ -4,18 +4,23 @@
 
 ## 1. Objetivo atual
 
-Quebrar a **Fatia M1** de [`docs/specs/MVP.md`](./specs/MVP.md) (Fundação, Autenticação e Financeiro Manual) em tarefas executáveis em `tasks/` incorporando a arquitetura ([`docs/ARCHITECTURE.md`](./ARCHITECTURE.md)) e os requisitos de segurança ([`docs/SECURITY.md`](./SECURITY.md)).
+Iniciar a execução incremental do MVP do **Bianchi Finance** pela **Fatia M1**, começando por [`TASK-001`](../tasks/TASK-001-monorepo-bootstrap.md) (`Status: Ready` — Bootstrap do monorepo Turborepo, `mise` e Docker Compose).
 
 ## 2. Tarefa em andamento
 
-Nenhuma tarefa em andamento no momento.
+Nenhuma tarefa em andamento no momento (próxima pronta para iniciar: [`TASK-001`](../tasks/TASK-001-monorepo-bootstrap.md)).
 
 ## 3. Última entrega concluída
 
-**Análise de segurança e privacidade concluída e decisões `DP-01` a `DP-05` aprovadas** (2026-12-21):
+**Plano de implementação, adendos de engenharia (Paper e Context7) e skill `/btask` concluídos** (2026-12-21):
 
-- [`docs/SECURITY.md`](./SECURITY.md) finalizado com modelo de ameaças (`T-01`–`T-09`), matriz de permissões, análise dos 8 cenários obrigatórios, 10 requisitos de segurança testáveis (`SEC-01`–`SEC-10`), riscos residuais e as 5 decisões de segurança aprovadas (`DP-01`–`DP-05`: reconfirmação pós-aceite, bloqueio de remoção com `Settlement`, exclusão imediata/7d de PDF de lote cancelado/abandonado, avaliação de RLS antes da M3 e retenção de backups de 30 dias).
-- Anteriormente concluído: descoberta de produto (`docs/PRODUCT.md`, `docs/GLOSSARY.md`), especificação do MVP (`docs/specs/MVP.md`), arquitetura (`docs/ARCHITECTURE.md` com `Turborepo`, `Fluent UI React`, PostgreSQL core e `mise-en-place`) e ADRs `0001`–`0004`.
+- Criada a skill agnóstica `/btask` no repositório em [`.agents/skills/btask/SKILL.md`](../.agents/skills/btask/SKILL.md).
+- Registrados em [`AGENTS.md`](../AGENTS.md), [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md), [`docs/specs/MVP.md`](./specs/MVP.md) e [`docs/ROADMAP.md`](./ROADMAP.md):
+  - Passo mandatório de prototipagem fiel na ferramenta **Paper** com aprovação humana antes de construir telas do Frontend.
+  - Protocolo obrigatório de consulta de documentação técnica via **Context7** (quando disponível) antes de usar APIs de terceiros/frameworks.
+  - Gerenciador de pacotes **`pnpm` workspaces** confirmado para o monorepo Turborepo.
+- Criado [`docs/ROADMAP.md`](./ROADMAP.md) e os 14 tickets individuais em `tasks/` (`TASK-001` em `Ready`, `TASK-002`–`TASK-014` em `Backlog`).
+- Anteriormente concluído (commit `8a6165c`): descoberta de produto, especificação do MVP (`docs/specs/MVP.md`), arquitetura (`docs/ARCHITECTURE.md`), ADRs `0001`–`0004` e análise de segurança (`docs/SECURITY.md` com `DP-01`–`DP-05` aprovadas).
 
 ## 4. Bloqueios
 
@@ -23,21 +28,24 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- Confirmar o commit da documentação concluída (`docs/specs/MVP.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/adr/0002–0004`, `AGENTS.md`, `README.md`, `docs/STATUS.md`).
-- Quebrar a **Fatia M1** do MVP em tarefas individuais em `tasks/` (a partir de `tasks/TEMPLATE.md`), definindo também o gerenciador de pacotes do monorepo (`pnpm` ou `npm` workspaces) na primeira tarefa de bootstrap.
+- Alinhar pendências finais solicitadas pelo responsável humano antes de iniciar a implementação de [`TASK-001`](../tasks/TASK-001-monorepo-bootstrap.md) (`pnpm` workspaces já confirmado).
+- Confirmar o commit de `docs/ROADMAP.md`, `tasks/TASK-001..014`, `docs/ARCHITECTURE.md` e `docs/STATUS.md` quando estiver pronto.
+- Antes de iniciar [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) (Fatia M3): reavaliar `DP-04` (ativação de RLS no PostgreSQL).
 
 ## 6. Próximas tarefas
 
-Nenhuma tarefa criada em `tasks/` ainda. As próximas tarefas corresponderão à **Fatia M1** (bootstrap do monorepo com `Turborepo` + `mise` + Docker Compose, PostgreSQL core/migrações, autenticação/isolamento com controles `SEC-01`–`SEC-03`, contas/cartões/categorias, transações manuais e Dashboard básico).
+- **Pronta agora (`Ready`):** [`TASK-001`](../tasks/TASK-001-monorepo-bootstrap.md) — Bootstrap do monorepo Turborepo, `mise` e Docker Compose.
+- **Sequência imediata da Fatia M1 (`Backlog`):** `TASK-002` (Auth/Sessões) → `TASK-003` (Contas/Cartões/Categorias) → `TASK-004` (Transações manuais) → `TASK-005` (Parcelamentos) → `TASK-006` (Dashboard básico).
+- **Fatia M2–M4 e E2E (`Backlog`):** `TASK-007` a `TASK-014` (ver [`docs/ROADMAP.md`](./ROADMAP.md)).
 
 ## 7. Estado dos testes
 
-Nenhuma suíte de testes automatizados existe ainda (nenhum código de produto foi implementado até o momento).
+Nenhuma suíte de testes automatizados existe ainda (será estabelecida com `Vitest` em `TASK-001` e `Playwright` em `TASK-014`).
 
 ## 8. Referência ao último commit relevante
 
-- `bead384` (2026-12-21) — `Add product definition, glossary, and architectural decisions documentation`
-- **Observação:** `docs/specs/MVP.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/adr/0002–0004`, `AGENTS.md`, `README.md` e `docs/STATUS.md` estão no diretório de trabalho local aguardando commit.
+- `8a6165c` (2026-12-21) — `feat: update project status and MVP specifications`
+- **Observação:** `docs/ROADMAP.md`, `tasks/TASK-001..014` e esta atualização de `docs/STATUS.md` estão no diretório de trabalho local aguardando revisão/commit.
 
 ---
 

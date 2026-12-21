@@ -1,0 +1,58 @@
+# TASK-009 — Compartilhamento de transações, Share Invitation, Split Rule e Field Projector
+
+- **ID:** TASK-009
+- **Status:** Backlog
+- **Triage:** ready-for-agent
+- **Fatia MVP:** M3 — Compartilhamento entre Usuários
+- **Dependências:** `TASK-004`
+
+## Objetivo
+
+Implementar o compartilhamento seletivo de `Expense` e `Income` conforme `ADR-0001`, incluindo `Share Invitation` (com aceite/recusa e convite por e-mail ainda não cadastrado), `Split Rule` com soma exata em centavos, papéis assimétricos (`Owner`, `Editor`, `Viewer`), `Visibility Scope` (`full` ou `restricted`) e filtragem rigorosa no servidor via **Authorizer + Field Projector**.
+
+## Escopo
+
+- *Pré-requisito de revisão (`DP-04`):* reavaliar antes do código se ativa *Row-Level Security* (RLS) no PostgreSQL como camada adicional para M3.
+- Criar tabelas e constraints core no PostgreSQL para `transaction_shares` (`participant_user_id`, `invited_email`, `role`, `visibility_scope`, `invitation_status`, `share_amount_cents`, `category_id` privado, `private_notes`) e `split_rule` na transação.
+- Implementar `Split Rule` (`equal`, `fixed_amount`, `percentage`) garantindo soma exata em centavos igual ao valor total da `Transaction`, com resto de centavos atribuído ao `Owner` por padrão e editável antes de salvar (`CA-04`).
+- Implementar `Share Invitation` com resposta anti-enumeração de e-mails, vinculação automática quando e-mail convidado criar conta, e ações de **aceitar** ou **recusar** (participações `pending` ou `declined` não afetam a visão financeira do convidado).
+- Implementar camada central **Authorizer + Field Projector** no servidor garantindo:
+  - `Editor`: vê e edita apenas campos compartilhados (descrição e divisão) + sua própria `Category`/notas; zero acesso a conta, cartão, PDF ou notas do `Owner`.
+  - `Viewer (full)`: leitura dos campos compartilhados + sua própria `Category`/notas; mutação de campos compartilhados rejeitada no servidor.
+  - `Viewer (restricted)`: vê apenas descrição, data, quem compartilhou e própria cota + própria `Category`/notas; zero exposição de valor total ou outros participantes.
+- Criar telas Fluent UI (`pt-BR`, `BRL`) para compartilhar transação, gerenciar convites pendentes e editar categoria/notas privadas da `Transaction Share`.
+
+## Critérios de aceite
+
+- [ ] Soma das cotas em centavos diferente do valor total é rejeitada no servidor; sobra de centavos em divisão igualitária vai para o `Owner` por padrão e é editável (`CA-04`).
+- [ ] Convite nasce `pending` sem alterar o financeiro do convidado; ao aceitar, passa a integrar sua visão; ao recusar, fica `declined` sem alterar seu financeiro; envio de convite não revela se o e-mail já tem conta (`CA-04`, Cenário 2).
+- [ ] Resposta da API para `Editor` nunca contém `financial_account`, `credit_card`, `imported_document`, categoria ou notas privadas do `Owner` (`SEC-04`, Cenário 3).
+- [ ] Resposta da API para `Viewer (restricted)` nunca contém valor total, lista de outros participantes nem qualquer dado privado do `Owner` (`SEC-04`).
+- [ ] `Viewer` não consegue editar campos compartilhados (rejeitado com `403`), mas edita sua própria `Category` e notas privadas (`CA-04`).
+
+## Estratégia de testes
+
+- Testes unitários puros de `Split Rule` (`equal`, `fixed_amount`, `percentage`, sobras de centavos) e do **Field Projector** para todas as combinações de `Participant Role` × `Visibility Scope`.
+- Testes de integração (`Vitest` + PostgreSQL real) com 3 usuários (Owner A, Editor B, Viewer restrito C) inspecionando chaves proibidas no payload JSON (Cenários 2 e 3, `SEC-04`).
+
+## Riscos
+
+- Vazamento acidental de campo privado ao retornar objeto ORM sem passar pelo Field Projector (mitigar proibindo retorno direto de entidades e validando chaves proibidas em testes automatizados).
+
+## Arquivos relacionados
+
+- A definir na execução (módulo *Sharing & Settlements*, Authorizer/Field Projector, migrações SQL e UI de compartilhamento/convites).
+
+## Evidências esperadas
+
+- Saída real de `vitest run` aprovando testes unitários de divisão/projeção e testes negativos de autorização (`SEC-04`, Cenários 2 e 3).
+
+## Evidências de validação
+
+- Pendente.
+
+## Decisões relevantes
+
+- [`docs/adr/0001-shared-transaction-model.md`](../docs/adr/0001-shared-transaction-model.md)
+- [`docs/specs/MVP.md`](../docs/specs/MVP.md) (`CA-04`)
+- [`docs/SECURITY.md`](../docs/SECURITY.md) (Matriz de Permissões, Cenários 2 e 3, `SEC-04`, `DP-04`)

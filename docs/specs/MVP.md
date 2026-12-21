@@ -187,7 +187,7 @@ Uma fatia (M1–M4) ou o MVP completo só pode ser considerada **Pronta (`Done`)
 - [ ] Testes automatizados executados e aprovados cobrindo cálculos financeiros, isolamento entre usuários e regras de permissão da fatia (zero testes ignorados ou simulados com resultado inventado).
 - [ ] Nenhum dado sensível, segredo ou PDF real de usuário presente no código, logs ou fixtures de teste.
 - [ ] Nomenclatura de código alinhada ao vocabulário de [`docs/GLOSSARY.md`](../GLOSSARY.md) e sem contradições com [`docs/adr/`](../adr/).
-- [ ] Interface utilizável em português brasileiro (`pt-BR`) e moeda `BRL` (`R$ 1.234,56`, datas `DD/MM/AAAA`).
+- [ ] Interface utilizável em português brasileiro (`pt-BR`) e moeda `BRL` (`R$ 1.234,56`, datas `DD/MM/AAAA`), com protótipos fiéis criados na ferramenta **Paper** e aprovados pelo usuário antes da implementação das telas.
 - [ ] Tarefa correspondente em `tasks/` atualizada com evidências reais de validação e [`docs/STATUS.md`](../STATUS.md) atualizado conforme o protocolo.
 
 ---

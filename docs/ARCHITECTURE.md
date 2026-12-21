@@ -6,7 +6,7 @@ Este documento registra a **arquitetura e pilha tecnológica aprovadas** em 2026
 
 ## 1. Visão Geral e Estilo Arquitetural
 
-- **Estilo:** **Monólito Modular** em um **único monorepo Git** gerenciado com **Turborepo** (contendo Frontend, Backend e pacotes compartilhados no mesmo repositório, nunca repositórios separados).
+- **Estilo:** **Monólito Modular** em um **único monorepo Git** gerenciado com **Turborepo** e **`pnpm` workspaces** (contendo Frontend, Backend e pacotes compartilhados no mesmo repositório, nunca repositórios separados).
 - **Independência de fornecedores:** toda a stack usa tecnologias consolidadas e open-source, sem dependência obrigatória de provedores proprietários de hospedagem, autenticação ou banco de dados.
 - **Execução local padronizada:** **Docker + Docker Compose** para infraestrutura local (`postgres`, `minio`, serviços da aplicação) e **`mise` (`mise-en-place`)** para padronizar versões de runtimes e ferramentas locais (como Node.js LTS) no ambiente de desenvolvimento.
 
@@ -17,7 +17,7 @@ Este documento registra a **arquitetura e pilha tecnológica aprovadas** em 2026
 | Camada | Decisão Aprovada | Observações |
 | ------ | ---------------- | ----------- |
 | **Backend** | **Node.js (LTS) + TypeScript + Fastify + Drizzle ORM** | API REST tipada, validação de fronteira (ex.: Zod) e migrações SQL versionadas. |
-| **Frontend** | **React + TypeScript + Vite + Fluent UI React (Microsoft)** | SPA em `pt-BR` dentro do mesmo monorepo usando o **Fluent UI Design System** (biblioteca oficial de componentes React da Microsoft), sem lock-in de plataforma de hospedagem. |
+| **Frontend** | **React + TypeScript + Vite + Fluent UI React (Microsoft)** | SPA em `pt-BR` dentro do mesmo monorepo usando o **Fluent UI Design System** (biblioteca oficial de componentes React da Microsoft), sem lock-in de plataforma de hospedagem. **Fluxo mandatório:** toda tela deve ser prototipada fielmente na ferramenta **Paper** e aprovada pelo usuário antes da implementação em código. |
 | **Banco de Dados** | **PostgreSQL** | Sistema **core** da arquitetura (defesa em profundidade com constraints, índices, views e recursos nativos). |
 | **Autenticação** | **Sessões próprias em banco (`Argon2id` + cookie `HttpOnly`/`Secure`/`SameSite=Lax`)** | Sem dependência de provedores externos; revogação imediata no logout. |
 | **Storage de PDFs** | **Interface `FileStoragePort` + protocolo S3 (`MinIO` no Docker local → qualquer S3 compatível em produção)** | Bucket 100% privado; download exclusivamente autenticado pelo backend. |

@@ -19,10 +19,37 @@ Qualquer agente de IA — independentemente do fornecedor, IDE ou ferramenta —
 ## 3. Fluxo de Trabalho e Qualidade
 
 - **Planejamento antes de agir**: antes de qualquer implementação significativa, apresente um plano objetivo (escopo, impacto, riscos e critérios de verificação) e aguarde alinhamento quando houver decisões em aberto.
+- **Prototipagem obrigatória no Paper antes de construir telas do Frontend**: toda tarefa que crie ou altere telas do Frontend exige, obrigatoriamente, a criação prévia de protótipos fiéis da tela na ferramenta **Paper** (alinhados ao Fluent UI Design System). **Somente após eventuais ajustes e aprovação explícita do usuário** os agentes podem seguir para implementar as telas em código.
 - **Desenvolvimento incremental**: entregue mudanças pequenas, coesas e fáceis de revisar, em vez de grandes blocos difíceis de validar.
 - **Simplicidade primeiro**: prefira a solução mais simples que resolve o problema completo. Evite abstrações prematuras, dependências desnecessárias e código "para o futuro" sem demanda real.
 - **Reutilização**: inspecione o código existente antes de criar algo novo e reutilize padrões, utilitários e componentes já presentes no projeto.
 - **Testes proporcionais ao risco**: cubra com testes automatizados toda lógica não trivial, com rigor maior em cálculos financeiros, consistência de dados, autenticação, permissões e fronteiras de entrada/saída.
+
+### Consulta de Documentação Técnica (Context7)
+
+Sempre que disponível e viável, o agente **DEVE** utilizar o **Context7** para consultar documentação técnica em tarefas que envolvam:
+- APIs de bibliotecas ou frameworks;
+- instalação ou atualização de dependências;
+- configuração de projetos ou ferramentas de build;
+- arquitetura específica de um framework;
+- bibliotecas de autenticação, banco de dados e ORMs;
+- frameworks de teste;
+- APIs obsoletas (*deprecated*) ou sensíveis à versão;
+- integrações com SDKs externos.
+
+Antes de implementar código que dependa de APIs de terceiros:
+1. Identifique a biblioteca e a versão instalada.
+2. Obtenha a documentação relevante utilizando o Context7.
+3. Dê preferência à documentação correspondente à versão em uso.
+4. Verifique se a API proposta realmente existe.
+5. Evite APIs obsoletas (*deprecated*) quando houver alternativas suportadas disponíveis.
+6. Não invente propriedades de configuração, métodos ou exportações de pacotes.
+7. Registre as referências da documentação consultada sempre que elas influenciarem decisões arquiteturais.
+8. Caso o Context7 não esteja disponível ou não contenha as informações necessárias, consulte a documentação oficial.
+9. Se não for possível verificar a documentação, informe explicitamente essa incerteza.
+10. Nunca afirme que a documentação foi consultada se a ferramenta correspondente não tiver sido, de fato, utilizada.
+
+O Context7 não é obrigatório para tarefas que não envolvam documentação técnica externa. Não realize consultas redundantes quando as informações necessárias já tiverem sido verificadas para a tarefa e a versão em questão.
 
 ## 4. Segurança, Privacidade e Decisões Arquiteturais
 
@@ -31,6 +58,7 @@ Qualquer agente de IA — independentemente do fornecedor, IDE ou ferramenta —
 - **Aprovação humana obrigatória**: solicite aprovação explícita do usuário antes de:
   - escolher ou alterar a pilha tecnológica (linguagem, framework, banco de dados, infraestrutura);
   - realizar mudanças arquiteturais relevantes;
+  - implementar telas de Frontend (somente após aprovação do protótipo fiel no **Paper**);
   - executar comandos destrutivos ou irreversíveis (como apagar dados, resetar histórico Git, alterar permissões críticas ou publicar em produção).
 
 ## 5. Verificação, Evidências e Status
@@ -68,3 +96,7 @@ Default five canonical triage roles recorded in each task's optional `Triage:` f
 ### Domain docs
 
 Single-context layout (`docs/GLOSSARY.md` and `docs/adr/`, created lazily). See `docs/agents/domain.md`.
+
+### Project skills
+
+- `/btask`: skill agnóstica de execução incremental da próxima tarefa `Ready`. See `.agents/skills/btask/SKILL.md`.

@@ -28,8 +28,10 @@ Qualquer desenvolvedor ou agente de IA consegue retomar o projeto usando **apena
 
 ## Estrutura Atual
 
-- [`AGENTS.md`](./AGENTS.md): regras fundamentais de engenharia, comunicação e integração com skills.
+- [`AGENTS.md`](./AGENTS.md): regras fundamentais de engenharia, comunicação, prototipagem obrigatória no Paper, consulta técnica via Context7 e integração com skills.
+- [`.agents/skills/btask/SKILL.md`](./.agents/skills/btask/SKILL.md): skill agnóstica `/btask` para execução incremental e validada da próxima tarefa `Ready`.
 - [`docs/STATUS.md`](./docs/STATUS.md): estado atual do projeto e protocolo de atualização.
+- [`docs/ROADMAP.md`](./docs/ROADMAP.md): roadmap de implementação, dependências e caminho crítico do MVP.
 - [`docs/PRODUCT.md`](./docs/PRODUCT.md): regras de produto e domínio aprovadas.
 - [`docs/GLOSSARY.md`](./docs/GLOSSARY.md): vocabulário oficial do domínio.
 - [`docs/specs/MVP.md`](./docs/specs/MVP.md): especificação aprovada do MVP e fatias incrementais (M1–M4).
