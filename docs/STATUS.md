@@ -4,7 +4,7 @@
 
 ## 1. Objetivo atual
 
-Preparar a transição do domínio modelado do **Bianchi Finance** para a definição de arquitetura/stack tecnológica (com aprovação humana) e criação das primeiras especificações e tarefas em `tasks/`.
+Quebrar a **Fatia M1** de [`docs/specs/MVP.md`](./specs/MVP.md) (Fundação, Autenticação e Financeiro Manual) em tarefas executáveis em `tasks/` incorporando a arquitetura ([`docs/ARCHITECTURE.md`](./ARCHITECTURE.md)) e os requisitos de segurança ([`docs/SECURITY.md`](./SECURITY.md)).
 
 ## 2. Tarefa em andamento
 
@@ -12,12 +12,10 @@ Nenhuma tarefa em andamento no momento.
 
 ## 3. Última entrega concluída
 
-**Descoberta de produto e modelagem inicial do domínio concluída** (Rodadas 1 a 4, Q1–Q20):
+**Análise de segurança e privacidade concluída e decisões `DP-01` a `DP-05` aprovadas** (2026-12-21):
 
-- `docs/PRODUCT.md`: todas as regras de produto e domínio aprovadas (contas, cartões, faturas, parcelamentos, receitas/despesas/transferências, compartilhamento com permissões assimétricas, convites/aceite, divisão, `Settlement`, categorias, estornos, reembolsos, importação de PDFs com revisão/duplicidades, histórico de alterações e exclusão/retenção de dados).
-- `docs/GLOSSARY.md`: vocabulário oficial completo do domínio (22 termos canônicos).
-- `docs/adr/0001-shared-transaction-model.md`: primeira ADR aprovada documentando o modelo de transação compartilhada única com dados privados isolados e participações assimétricas.
-- Ponteiros do glossário alinhados em `AGENTS.md`, `README.md` e `docs/agents/domain.md`.
+- [`docs/SECURITY.md`](./SECURITY.md) finalizado com modelo de ameaças (`T-01`–`T-09`), matriz de permissões, análise dos 8 cenários obrigatórios, 10 requisitos de segurança testáveis (`SEC-01`–`SEC-10`), riscos residuais e as 5 decisões de segurança aprovadas (`DP-01`–`DP-05`: reconfirmação pós-aceite, bloqueio de remoção com `Settlement`, exclusão imediata/7d de PDF de lote cancelado/abandonado, avaliação de RLS antes da M3 e retenção de backups de 30 dias).
+- Anteriormente concluído: descoberta de produto (`docs/PRODUCT.md`, `docs/GLOSSARY.md`), especificação do MVP (`docs/specs/MVP.md`), arquitetura (`docs/ARCHITECTURE.md` com `Turborepo`, `Fluent UI React`, PostgreSQL core e `mise-en-place`) e ADRs `0001`–`0004`.
 
 ## 4. Bloqueios
 
@@ -25,22 +23,21 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- Confirmar se deseja fazer o commit das definições de produto, glossário e `ADR-0001`.
-- Definir a pilha tecnológica (linguagem, framework web, banco de dados, estratégia de processamento de PDF e suíte de testes) em etapa dedicada com aprovação humana e registro em `docs/adr/`.
-- Elaborar as especificações iniciais e criar as primeiras tarefas em `tasks/` a partir de `tasks/TEMPLATE.md`.
+- Confirmar o commit da documentação concluída (`docs/specs/MVP.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/adr/0002–0004`, `AGENTS.md`, `README.md`, `docs/STATUS.md`).
+- Quebrar a **Fatia M1** do MVP em tarefas individuais em `tasks/` (a partir de `tasks/TEMPLATE.md`), definindo também o gerenciador de pacotes do monorepo (`pnpm` ou `npm` workspaces) na primeira tarefa de bootstrap.
 
 ## 6. Próximas tarefas
 
-Nenhuma tarefa criada em `tasks/` ainda. As primeiras tarefas serão criadas após a definição da arquitetura/stack ou durante a elaboração das especificações da v1.
+Nenhuma tarefa criada em `tasks/` ainda. As próximas tarefas corresponderão à **Fatia M1** (bootstrap do monorepo com `Turborepo` + `mise` + Docker Compose, PostgreSQL core/migrações, autenticação/isolamento com controles `SEC-01`–`SEC-03`, contas/cartões/categorias, transações manuais e Dashboard básico).
 
 ## 7. Estado dos testes
 
-Nenhuma suíte de testes automatizados existe ainda (nenhum código de produto ou tecnologia foi definido nesta etapa).
+Nenhuma suíte de testes automatizados existe ainda (nenhum código de produto foi implementado até o momento).
 
 ## 8. Referência ao último commit relevante
 
-- `0470c45` (2026-12-21) — `Add foundational documentation for project structure and agent guidelines`
-- **Observação:** este arquivo (`docs/STATUS.md`) foi atualizado localmente para registrar o início da descoberta de produto e domínio.
+- `bead384` (2026-12-21) — `Add product definition, glossary, and architectural decisions documentation`
+- **Observação:** `docs/specs/MVP.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/adr/0002–0004`, `AGENTS.md`, `README.md` e `docs/STATUS.md` estão no diretório de trabalho local aguardando commit.
 
 ---
 

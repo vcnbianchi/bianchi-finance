@@ -46,14 +46,14 @@ Para continuar o desenvolvimento a partir de **qualquer outro agente**, usando a
 1. Leia `AGENTS.md` (este arquivo) e `README.md` na raiz do projeto.
 2. Leia [`docs/STATUS.md`](./docs/STATUS.md) para entender o objetivo atual, a tarefa em andamento, bloqueios, decisões pendentes e estado dos testes.
 3. Consulte a tarefa ativa ou a próxima tarefa `Ready` em `tasks/` (seguindo [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)) e verifique o estado atual do repositório (`git status` e `git log`).
-4. Quando existirem, consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md` e `docs/adr/` (decisões arquiteturais) para respeitar o produto, o vocabulário e a arquitetura vigente.
+4. Consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md`, `docs/specs/MVP.md`, `docs/ARCHITECTURE.md` e `docs/adr/` para respeitar o produto, o vocabulário, o escopo aprovado e a arquitetura vigente.
 5. Confirme com o usuário o objetivo da próxima etapa antes de iniciar implementações significativas.
 
 ## 7. Estado Atual do Projeto
 
-- **Fase**: descoberta de produto e modelagem inicial do domínio concluídas (`docs/PRODUCT.md`, `docs/GLOSSARY.md` e `docs/adr/0001-shared-transaction-model.md` aprovados; ver `docs/STATUS.md`).
-- **Stack tecnológica**: ainda **não definida** (aguardando etapa dedicada de definição com aprovação humana).
-- **Funcionalidades**: nenhuma implementada até o momento.
+- **Fase**: descoberta de produto, especificação do MVP (`docs/specs/MVP.md`) e definição arquitetural (`docs/ARCHITECTURE.md` + `docs/adr/0001–0004`) concluídas e aprovadas (ver `docs/STATUS.md`).
+- **Stack tecnológica**: **aprovada** — Monólito Modular em monorepo único com Turborepo (Node.js LTS + TypeScript + Fastify + Drizzle ORM + React + Vite + Fluent UI React da Microsoft + PostgreSQL como camada core + MinIO/S3 privado + Docker Compose + `mise-en-place`). Ver detalhes em [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
+- **Funcionalidades**: nenhuma implementada até o momento (próximo passo: criação das tarefas da Fatia M1 em `tasks/`).
 
 ## Agent skills
 

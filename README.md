@@ -4,11 +4,10 @@ Aplicação web de gestão financeira pessoal, pertencente à **suíte Bianchi**
 
 ## Status Atual
 
-O projeto está na **fase inicial de preparação do repositório**.
+A descoberta de produto, a especificação do MVP e a definição arquitetural foram **aprovadas**.
 
-- Nenhuma tecnologia (linguagem, framework ou banco de dados) foi escolhida ainda.
-- Nenhuma funcionalidade foi implementada até o momento.
-- O foco atual é garantir uma base organizada, observável e independente de fornecedor de IA.
+- **Arquitetura e stack aprovadas:** Monólito Modular em monorepo único com `Turborepo` (`Node.js LTS`, `TypeScript`, `Fastify`, `Drizzle ORM`, `React`, `Vite`, `Fluent UI React` da Microsoft, `PostgreSQL` como camada core, storage S3 privado com `MinIO` local, `Docker Compose` e `mise-en-place`).
+- **Funcionalidades:** nenhuma implementada até o momento (próxima etapa: quebrar a Fatia M1 do MVP em tarefas executáveis em `tasks/`).
 
 ## Desenvolvimento com Agentes de IA
 
@@ -24,8 +23,8 @@ Qualquer desenvolvedor ou agente de IA consegue retomar o projeto usando **apena
 1. Leia [`AGENTS.md`](./AGENTS.md) para conhecer as regras obrigatórias do projeto.
 2. Leia [`docs/STATUS.md`](./docs/STATUS.md) para ver o objetivo atual, bloqueios, decisões pendentes e próximas tarefas.
 3. Consulte as tarefas em `tasks/` (modelo em [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)) e o histórico recente (`git log` e `git status`).
-4. Consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md` e `docs/adr/` (quando criados) para regras de produto, termos do domínio e decisões arquiteturais.
-5. Alinhe a próxima etapa com o responsável humano antes de escolher tecnologias ou implementar código.
+4. Consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md`, `docs/specs/MVP.md`, `docs/ARCHITECTURE.md` e `docs/adr/` para regras de produto, termos do domínio, escopo do MVP e decisões arquiteturais.
+5. Alinhe a próxima etapa com o responsável humano antes de iniciar implementações significativas.
 
 ## Estrutura Atual
 
@@ -33,6 +32,9 @@ Qualquer desenvolvedor ou agente de IA consegue retomar o projeto usando **apena
 - [`docs/STATUS.md`](./docs/STATUS.md): estado atual do projeto e protocolo de atualização.
 - [`docs/PRODUCT.md`](./docs/PRODUCT.md): regras de produto e domínio aprovadas.
 - [`docs/GLOSSARY.md`](./docs/GLOSSARY.md): vocabulário oficial do domínio.
+- [`docs/specs/MVP.md`](./docs/specs/MVP.md): especificação aprovada do MVP e fatias incrementais (M1–M4).
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): arquitetura, pilha tecnológica e modelo conceitual aprovados.
+- `docs/adr/`: registros de decisões arquiteturais (*Architecture Decision Records*).
 - `docs/agents/`: convenções do rastreador local de tarefas, rótulos de triagem e documentação de domínio.
 - `tasks/`: arquivos individuais de tarefas versionados no Git (com modelo em [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)).
 
