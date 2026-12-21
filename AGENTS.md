@@ -1,0 +1,70 @@
+# AGENTS.md — Bianchi Finance
+
+Este arquivo define as regras fundamentais de engenharia, comunicação e continuidade do projeto **Bianchi Finance** (aplicação web de gestão financeira pessoal, parte da suíte Bianchi).
+
+Qualquer agente de IA — independentemente do fornecedor, IDE ou ferramenta — deve ler e seguir este documento antes de propor planos, editar arquivos ou executar comandos.
+
+## 1. Independência de Fornecedor e Precedência
+
+- O repositório é a **fonte única de verdade**. Todo conhecimento necessário para continuar o trabalho deve viver em arquivos versionados neste repositório, nunca apenas no histórico de uma conversa.
+- Não dependa de recursos, comandos ou configurações exclusivas de um fornecedor de IA (Claude, Gemini/Antigravity, Codex, Cursor, etc.).
+- Skills ou extensões locais instaladas na máquina do desenvolvedor são **opcionais**. Se alguma instrução externa entrar em conflito com este `AGENTS.md`, **este arquivo prevalece**.
+
+## 2. Comunicação e Idioma
+
+- **Comunicação com o humano**: obrigatoriamente em **português brasileiro (pt-BR)**.
+- **Clareza e simplicidade**: explique decisões, riscos e próximos passos em linguagem direta e acessível. Não assuma que o usuário conhece jargões técnicos; quando usar um termo técnico, explique brevemente o que significa na prática.
+- **Código e nomenclatura técnica**: obrigatoriamente em **inglês** (nomes de arquivos, diretórios, variáveis, funções, tipos, tabelas, rotas, identificadores e comentários no código).
+
+## 3. Fluxo de Trabalho e Qualidade
+
+- **Planejamento antes de agir**: antes de qualquer implementação significativa, apresente um plano objetivo (escopo, impacto, riscos e critérios de verificação) e aguarde alinhamento quando houver decisões em aberto.
+- **Desenvolvimento incremental**: entregue mudanças pequenas, coesas e fáceis de revisar, em vez de grandes blocos difíceis de validar.
+- **Simplicidade primeiro**: prefira a solução mais simples que resolve o problema completo. Evite abstrações prematuras, dependências desnecessárias e código "para o futuro" sem demanda real.
+- **Reutilização**: inspecione o código existente antes de criar algo novo e reutilize padrões, utilitários e componentes já presentes no projeto.
+- **Testes proporcionais ao risco**: cubra com testes automatizados toda lógica não trivial, com rigor maior em cálculos financeiros, consistência de dados, autenticação, permissões e fronteiras de entrada/saída.
+
+## 4. Segurança, Privacidade e Decisões Arquiteturais
+
+- **Segurança e privacidade por padrão**: dados financeiros pessoais são altamente sensíveis. Nunca exponha segredos, tokens, credenciais ou dados reais de usuários em código, logs, testes ou documentação. Valide entradas nas fronteiras do sistema e trate erros sem vazamento de informações sensíveis.
+- **Documentação de decisões arquiteturais**: registre decisões arquiteturais relevantes em ADRs (*Architecture Decision Records*) dentro de `docs/adr/` assim que a arquitetura começar a ser definida, explicando contexto, decisão tomada, alternativas descartadas e consequências.
+- **Aprovação humana obrigatória**: solicite aprovação explícita do usuário antes de:
+  - escolher ou alterar a pilha tecnológica (linguagem, framework, banco de dados, infraestrutura);
+  - realizar mudanças arquiteturais relevantes;
+  - executar comandos destrutivos ou irreversíveis (como apagar dados, resetar histórico Git, alterar permissões críticas ou publicar em produção).
+
+## 5. Verificação, Evidências e Status
+
+- **Proibição de inventar resultados**: nunca invente, suponha ou extrapole resultados de testes, builds, comandos ou verificações. Se algo não foi executado, diga explicitamente que não foi verificado.
+- **Proibição de concluir sem evidências**: nunca declare uma tarefa como concluída sem apresentar evidências concretas do que foi feito e verificado (arquivos alterados, comandos executados e seus resultados reais).
+- **Atualização de status**: ao concluir ou bloquear qualquer tarefa, atualize [`docs/STATUS.md`](./docs/STATUS.md) seguindo o protocolo definido naquele arquivo, além de registrar claramente no resumo final o que mudou, o que foi verificado, pendências/riscos e o próximo passo lógico.
+
+## 6. Portabilidade e Continuidade entre Agentes
+
+Para continuar o desenvolvimento a partir de **qualquer outro agente**, usando apenas este repositório:
+
+1. Leia `AGENTS.md` (este arquivo) e `README.md` na raiz do projeto.
+2. Leia [`docs/STATUS.md`](./docs/STATUS.md) para entender o objetivo atual, a tarefa em andamento, bloqueios, decisões pendentes e estado dos testes.
+3. Consulte a tarefa ativa ou a próxima tarefa `Ready` em `tasks/` (seguindo [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)) e verifique o estado atual do repositório (`git status` e `git log`).
+4. Quando existirem, consulte `GLOSSARY.md` e `docs/adr/` (decisões arquiteturais) para respeitar o vocabulário e a arquitetura vigente.
+5. Confirme com o usuário o objetivo da próxima etapa antes de iniciar implementações significativas.
+
+## 7. Estado Atual do Projeto
+
+- **Fase**: preparação inicial do repositório e do processo de engenharia concluída (`docs/STATUS.md`, `docs/agents/` e `tasks/` configurados).
+- **Stack tecnológica**: ainda **não definida** (aguardando etapa dedicada de definição com aprovação humana).
+- **Funcionalidades**: nenhuma implementada até o momento.
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown tasks versioned in Git under `tasks/` (template in `tasks/TEMPLATE.md`; status summary in `docs/STATUS.md`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five canonical triage roles recorded in each task's optional `Triage:` field. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` at repo root and `docs/adr/`, created lazily). See `docs/agents/domain.md`.
