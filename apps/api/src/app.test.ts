@@ -18,7 +18,7 @@ describe('API foundation (/health and logger redaction)', () => {
   });
 
   it('returns 200 and database up when PostgreSQL is reachable', async () => {
-    const app = buildApp({ pool, logLevel: 'silent' });
+    const app = await buildApp({ pool, logLevel: 'silent' });
     const response = await app.inject({ method: 'GET', url: '/health' });
     await app.close();
 
@@ -35,7 +35,7 @@ describe('API foundation (/health and logger redaction)', () => {
       connectionString: 'postgresql://invalid:invalid@127.0.0.1:59999/nope',
       connectionTimeoutMillis: 500,
     });
-    const app = buildApp({ pool: brokenPool, logLevel: 'silent' });
+    const app = await buildApp({ pool: brokenPool, logLevel: 'silent' });
 
     const response = await app.inject({ method: 'GET', url: '/health' });
     await app.close();
@@ -51,7 +51,7 @@ describe('API foundation (/health and logger redaction)', () => {
     });
   });
 
-  it('redacts sensitive fields and headers from structured logs (SEC-09)', async () => {
+  it('redacts sensitive fields, email, and headers from structured logs (SEC-09)', async () => {
     const lines: string[] = [];
     const memoryStream = new Writable({
       write(chunk, _encoding, callback) {
@@ -60,12 +60,13 @@ describe('API foundation (/health and logger redaction)', () => {
       },
     });
 
-    const app = buildApp({ pool, logLevel: 'info', logStream: memoryStream });
+    const app = await buildApp({ pool, logLevel: 'info', logStream: memoryStream });
     app.log.info(
       {
+        email: 'alice@example.com',
         password: 'super-secret-password',
         token: 'session-token-123',
-        nested: { secret: 'api-secret-xyz', cookie: 'sid=abc' },
+        nested: { secret: 'api-secret-xyz', cookie: 'sid=abc', email: 'bob@example.com' },
         req: {
           headers: {
             authorization: 'Bearer top-secret',
@@ -79,6 +80,8 @@ describe('API foundation (/health and logger redaction)', () => {
 
     const output = lines.join('\n');
     expect(output).toContain('[REDACTED]');
+    expect(output).not.toContain('alice@example.com');
+    expect(output).not.toContain('bob@example.com');
     expect(output).not.toContain('super-secret-password');
     expect(output).not.toContain('session-token-123');
     expect(output).not.toContain('api-secret-xyz');

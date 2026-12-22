@@ -4,7 +4,12 @@ import { createDatabaseClient } from './db/client.js';
 
 const env = loadEnv();
 const { pool } = createDatabaseClient(env.DATABASE_URL);
-const app = buildApp({ pool, logLevel: env.LOG_LEVEL });
+const app = await buildApp({
+  pool,
+  logLevel: env.LOG_LEVEL,
+  isProduction: env.NODE_ENV === 'production',
+  allowedOrigin: env.WEB_ORIGIN,
+});
 
 const shutdown = async () => {
   await app.close();

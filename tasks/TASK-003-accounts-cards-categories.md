@@ -1,7 +1,7 @@
 # TASK-003 — Contas financeiras, cartões de crédito (Statement) e categorias
 
 - **ID:** TASK-003
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M1 — Modelo Financeiro
 - **Dependências:** `TASK-002`

@@ -4,21 +4,20 @@
 
 ## 1. Objetivo atual
 
-Avançar na **Fatia M1** do MVP do **Bianchi Finance** iniciando a próxima tarefa `Ready`: [`TASK-002`](../tasks/TASK-002-auth-sessions-isolation.md) (Autenticação por sessões em banco com `Argon2id` e isolamento base).
+Avançar na **Fatia M1** do MVP do **Bianchi Finance** iniciando a próxima tarefa `Ready`: [`TASK-003`](../tasks/TASK-003-accounts-cards-categories.md) (Contas financeiras, cartões de crédito com `Statement` e categorias).
 
 ## 2. Tarefa em andamento
 
-Nenhuma tarefa em andamento no momento (próxima pronta para iniciar: [`TASK-002`](../tasks/TASK-002-auth-sessions-isolation.md)).
+Nenhuma tarefa em andamento no momento (próxima pronta para iniciar: [`TASK-003`](../tasks/TASK-003-accounts-cards-categories.md)).
 
 ## 3. Última entrega concluída
 
-**[`TASK-001`](../tasks/TASK-001-monorepo-bootstrap.md) — Bootstrap do monorepo Turborepo, `mise` e Docker Compose (`Status: Done`, 2026-12-21):**
+**[`TASK-002`](../tasks/TASK-002-auth-sessions-isolation.md) — Autenticação por sessões em banco (`Argon2id`) e isolamento base (`Status: Done`, 2026-12-21):**
 
-- Provisionado `mise.toml` (`node v26.15.0` LTS + `pnpm 12.30.1`) e monorepo **Turborepo** (`packages/shared`, `apps/api`, `apps/web`).
-- Subido `docker-compose.yml` com PostgreSQL 17 (`bianchi_finance` + `bianchi_finance_test`) e MinIO (`cgr.dev/chainguard/minio:latest`) saudáveis.
-- Implementado backend Fastify + Drizzle ORM + logger Pino com redação de dados sensíveis (`SEC-09`) + `GET /health` validando PostgreSQL real.
-- Prototipada no **Paper** (`Tela de Status da Aplicação` — https://app.paper.design/file/01MADG619V6Y1TM392KW46VN85/Pa1) e implementada fielmente em `apps/web` com React + Vite + **Fluent UI React**.
-- Validados `pnpm typecheck`, `pnpm build`, `pnpm test` (`7/7` passando) e chamada HTTP real a `GET /health` (`HTTP 200`).
+- Criado schema PostgreSQL Core (`users` e `sessions`) com migração `0000_sturdy_eternity.sql` aplicada em `bianchi_finance` e `bianchi_finance_test` (constraints `CHECK` para `Argon2id`, `SHA-256` de 64 chars e `expires_at > created_at`, `ON DELETE CASCADE`).
+- Implementado módulo *Identity & Access* em `apps/api`: `POST /auth/register`, `POST /auth/login` (rotação de sessão, rate limit, anti-enumeração + dummy hash), `POST /auth/logout` (CSRF + revogação imediata), `GET /auth/me` (`requireAuth`) e redação de `email` nos logs (`SEC-09`).
+- Prototipadas, aprovadas e revalidadas no **Paper** (`Tela de Login`, `Tela de Cadastro` e `Área Autenticada Inicial`) e implementadas fielmente em `apps/web` com Fluent UI React, preservando `/health`.
+- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**14/14** passando).
 
 ## 4. Bloqueios
 
@@ -26,25 +25,26 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- Confirmar o commit da documentação e da entrega de `TASK-001` quando desejar.
+- Confirmar o commit da entrega de `TASK-002` quando desejar.
 - Antes de iniciar [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) (Fatia M3): reavaliar `DP-04` (ativação de RLS no PostgreSQL).
 
 ## 6. Próximas tarefas
 
-- **Pronta agora (`Ready`):** [`TASK-002`](../tasks/TASK-002-auth-sessions-isolation.md) — Autenticação por sessões em banco (`Argon2id`) e isolamento base.
-- **Sequência da Fatia M1 (`Backlog`):** `TASK-003` (Contas/Cartões/Categorias) → `TASK-004` (Transações manuais) → `TASK-005` (Parcelamentos) → `TASK-006` (Dashboard básico).
-- **Fatia M2–M4 e E2E (`Backlog`):** `TASK-007` a `TASK-014` (ver [`docs/ROADMAP.md`](./ROADMAP.md)).
+- **Pronta agora (`Ready`):** [`TASK-003`](../tasks/TASK-003-accounts-cards-categories.md) — Contas financeiras, cartões de crédito (`Statement`) e categorias.
+- **Sequência da Fatia M1 (`Backlog`):** `TASK-004` (Transações manuais) → `TASK-005` (Parcelamentos) → `TASK-006` (Dashboard básico).
+- **Fatia M2–M4 e E2E (`Backlog`):** `TASK-007` a `TASK-014` (ver [`docs/ROADMAP.md`](./ROADMAP.md); nota: `TASK-007` também tem sua única dependência `TASK-002` concluída e pode ser promovida a `Ready` se desejar paralelismo).
 
 ## 7. Estado dos testes
 
-- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **7/7 testes passando** (`@bianchi-finance/shared`: 1, `@bianchi-finance/api`: 3 com PostgreSQL real + redação Pino `SEC-09`, `@bianchi-finance/web`: 3).
+- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **14/14 testes passando** (`@bianchi-finance/shared`: 1, `@bianchi-finance/api`: 8 com PostgreSQL real cobrindo `/health`, `CA-01`, `SEC-01`, `SEC-02`, `SEC-09` e constraints PostgreSQL Core, `@bianchi-finance/web`: 5).
 - **Build & Typecheck:** `pnpm typecheck` (`4/4`) e `pnpm build` (`3/3`) verdes.
 - **E2E (`Playwright`):** ainda não configurado (previsto na `TASK-014`).
 
 ## 8. Referência ao último commit relevante
 
-- `8a6165c` (2026-12-21) — `feat: update project status and MVP specifications`
-- **Observação:** as entregas de `ROADMAP.md`, `tasks/`, `.agents/skills/btask/` e toda a implementação de `TASK-001` estão no diretório de trabalho local aguardando commit.
+- `276c067` (2026-12-21) — `feat: update guidelines for frontend prototyping and workflow in AGENTS.md and ARCHITECTURE.md`
+- `ce3c08d` (2026-12-21) — `feat: initialize pnpm workspace and add base configuration files` (`TASK-001` aceita e enviada ao remoto)
+- **Observação:** toda a entrega de `TASK-002` está pronta localmente aguardando revisão no navegador e commit.
 
 ---
 

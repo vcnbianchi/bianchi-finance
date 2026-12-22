@@ -6,15 +6,21 @@ export const REDACTED_PATHS = [
   'req.headers.cookie',
   'res.headers["set-cookie"]',
   'password',
+  'passwordHash',
   'token',
+  'csrfToken',
   'secret',
   'cookie',
   'authorization',
+  'email',
   '*.password',
+  '*.passwordHash',
   '*.token',
+  '*.csrfToken',
   '*.secret',
   '*.cookie',
   '*.authorization',
+  '*.email',
 ];
 
 export function createLoggerOptions(
