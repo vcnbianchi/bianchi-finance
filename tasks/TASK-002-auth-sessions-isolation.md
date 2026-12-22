@@ -1,7 +1,7 @@
 # TASK-002 — Autenticação por sessões em banco (Argon2id) e isolamento base
 
 - **ID:** TASK-002
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M1 — Autenticação e Usuários
 - **Dependências:** `TASK-001`
