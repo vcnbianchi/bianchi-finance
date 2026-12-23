@@ -28,6 +28,7 @@ export interface LedgerRoutesOptions {
 
 export interface StatementTotals {
   totalExpensesCents: number;
+  refundCreditsCents: number;
   paidAmountCents: number;
   remainingBalanceCents: number;
   status: StatementStatus;
@@ -182,6 +183,7 @@ export async function getStatementTotalsMap(
       statementId: statementSummariesView.statementId,
       status: statementSummariesView.status,
       totalExpensesCents: statementSummariesView.totalExpensesCents,
+      refundCreditsCents: statementSummariesView.refundCreditsCents,
       paidAmountCents: statementSummariesView.paidAmountCents,
       remainingBalanceCents: statementSummariesView.remainingBalanceCents,
     })
@@ -192,6 +194,7 @@ export async function getStatementTotalsMap(
   for (const row of rows) {
     map.set(row.statementId, {
       totalExpensesCents: Number(row.totalExpensesCents),
+      refundCreditsCents: Number(row.refundCreditsCents),
       paidAmountCents: Number(row.paidAmountCents),
       remainingBalanceCents: Number(row.remainingBalanceCents),
       status: row.status as StatementStatus,

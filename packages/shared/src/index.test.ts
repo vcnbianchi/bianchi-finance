@@ -4,6 +4,7 @@ import {
   DEFAULT_LOCALE,
   calculateEqualSplitCents,
   calculatePercentageSplitCents,
+  calculateProportionalRefundCents,
   formatCentsBrl,
   formatCentsForInput,
   formatFileSizeBr,
@@ -116,5 +117,30 @@ describe('shared constants and BRL helpers', () => {
     expect(parsePercentToBps('100')).toBeNull();
     expect(parsePercentToBps('0')).toBeNull();
     expect(parsePercentToBps('abc')).toBeNull();
+  });
+
+  it('allocates partial and full refunds proportionally in exact integer cents (CA-06)', () => {
+    // 50/50 split of R$ 200,00 -> partial refund R$ 50,00 -> 2500 / 2500
+    expect(calculateProportionalRefundCents(5000, [10000, 10000])).toEqual([2500, 2500]);
+
+    // Uneven remainder: R$ 100,00 (3334 / 3333 / 3333) -> partial refund R$ 10,00 (1000 cents)
+    const uneven = calculateProportionalRefundCents(1000, [3334, 3333, 3333]);
+    expect(uneven.reduce((a, b) => a + b, 0)).toBe(1000);
+    expect(uneven).toEqual([334, 333, 333]);
+
+    // Tiny 1-cent refund -> goes to remainderPriorityIndex (Owner = 0)
+    expect(calculateProportionalRefundCents(1, [5000, 5000])).toEqual([1, 0]);
+
+    // Full refund -> returns exact remaining shares
+    expect(calculateProportionalRefundCents(20000, [10000, 10000])).toEqual([10000, 10000]);
+
+    // Second consecutive partial refund on remaining shares
+    const second = calculateProportionalRefundCents(100, [667, 333]);
+    expect(second.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(second).toEqual([67, 33]);
+
+    // Over-refund or zero refund rejected
+    expect(() => calculateProportionalRefundCents(0, [1000, 1000])).toThrow(RangeError);
+    expect(() => calculateProportionalRefundCents(2001, [1000, 1000])).toThrow(RangeError);
   });
 });

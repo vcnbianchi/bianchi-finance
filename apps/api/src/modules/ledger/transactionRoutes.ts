@@ -9,6 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { recordAuditEntry } from '../../db/auditWriter.js';
 import {
+  expenseAdjustments,
   statements,
   transactionShares,
   transactions,
@@ -185,10 +186,62 @@ export async function registerTransactionRoutes(
       .offset(offset);
 
     const totalIncomeCents = Number(aggregateRow?.totalIncome ?? 0);
-    const totalExpenseCents = Number(aggregateRow?.totalExpense ?? 0);
+    const grossExpenseCents = Number(aggregateRow?.totalExpense ?? 0);
+
+    // Fetch adjustment sums for the returned page AND total filtered expense adjustments for accurate net summary.
+    const pageTxIds = rows.map((r) => r.id);
+    const adjustmentsByTxId = new Map<string, { refunded: number; reimbursed: number }>();
+    if (pageTxIds.length > 0) {
+      const adjRows = await db
+        .select({
+          originalTransactionId: expenseAdjustments.originalTransactionId,
+          refunded: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'refund'), 0)`,
+          reimbursed: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'reimbursement'), 0)`,
+        })
+        .from(expenseAdjustments)
+        .where(
+          and(
+            eq(expenseAdjustments.ownerUserId, actorUserId),
+            inArray(expenseAdjustments.originalTransactionId, pageTxIds),
+          ),
+        )
+        .groupBy(expenseAdjustments.originalTransactionId);
+
+      for (const adj of adjRows) {
+        adjustmentsByTxId.set(adj.originalTransactionId, {
+          refunded: Number(adj.refunded),
+          reimbursed: Number(adj.reimbursed),
+        });
+      }
+    }
+
+    const [totalAdjRow] = await db
+      .select({
+        totalAdjustments: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}), 0)`,
+      })
+      .from(expenseAdjustments)
+      .innerJoin(transactions, eq(expenseAdjustments.originalTransactionId, transactions.id))
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(whereClause);
+
+    const totalExpenseCents = Math.max(
+      0,
+      grossExpenseCents - Number(totalAdjRow?.totalAdjustments ?? 0),
+    );
 
     const response: TransactionListResponse = {
-      transactions: rows.map(toTransactionDto),
+      transactions: rows.map((row) => {
+        const dto = toTransactionDto(row);
+        const adj = adjustmentsByTxId.get(row.id);
+        const refundedAmountCents = adj?.refunded ?? 0;
+        const reimbursedAmountCents = adj?.reimbursed ?? 0;
+        return {
+          ...dto,
+          refundedAmountCents,
+          reimbursedAmountCents,
+          netAmountCents: Math.max(0, dto.amountCents - refundedAmountCents - reimbursedAmountCents),
+        };
+      }),
       pagination: {
         page: q.page,
         pageSize: q.pageSize,
@@ -230,7 +283,33 @@ export async function registerTransactionRoutes(
       return reply.status(404).send({ error: 'Transação não encontrada.' });
     }
 
-    return reply.status(200).send({ transaction: toTransactionDto(row) });
+    const dto = toTransactionDto(row);
+    if (dto.type === 'expense') {
+      const [adjRow] = await db
+        .select({
+          refunded: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'refund'), 0)`,
+          reimbursed: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'reimbursement'), 0)`,
+        })
+        .from(expenseAdjustments)
+        .where(
+          and(
+            eq(expenseAdjustments.originalTransactionId, row.id),
+            eq(expenseAdjustments.ownerUserId, request.authUser!.id),
+          ),
+        );
+      const refundedAmountCents = Number(adjRow?.refunded ?? 0);
+      const reimbursedAmountCents = Number(adjRow?.reimbursed ?? 0);
+      return reply.status(200).send({
+        transaction: {
+          ...dto,
+          refundedAmountCents,
+          reimbursedAmountCents,
+          netAmountCents: Math.max(0, dto.amountCents - refundedAmountCents - reimbursedAmountCents),
+        },
+      });
+    }
+
+    return reply.status(200).send({ transaction: dto });
   });
 
   app.post('/transactions', mutationGuard, async (request, reply) => {
@@ -391,6 +470,33 @@ export async function registerTransactionRoutes(
           occurredOn: parsed.data.occurredOn ?? existing.occurredOn,
           ...mergedLinks,
         });
+
+        const [adjSumRow] = await tx
+          .select({
+            totalAdjusted: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}), 0)`,
+          })
+          .from(expenseAdjustments)
+          .where(
+            and(
+              eq(expenseAdjustments.originalTransactionId, existing.id),
+              eq(expenseAdjustments.ownerUserId, actorUserId),
+            ),
+          );
+        const totalAdjustedCents = Number(adjSumRow?.totalAdjusted ?? 0);
+        if (totalAdjustedCents > 0) {
+          if (nextType !== 'expense') {
+            throw new LedgerHttpError(
+              409,
+              'Não é possível alterar o tipo de uma despesa que já possui estornos ou reembolsos vinculados.',
+            );
+          }
+          if (resolved.fields.amountCents < totalAdjustedCents) {
+            throw new LedgerHttpError(
+              409,
+              'O valor da despesa não pode ser reduzido abaixo do total já estornado ou reembolsado.',
+            );
+          }
+        }
 
         const now = new Date();
         const [saved] = await tx
@@ -554,14 +660,29 @@ export async function registerTransactionRoutes(
         }
       }
 
+      const adjStatements = await tx
+        .select({ statementId: expenseAdjustments.statementId })
+        .from(expenseAdjustments)
+        .where(
+          and(
+            eq(expenseAdjustments.originalTransactionId, existing.id),
+            eq(expenseAdjustments.ownerUserId, actorUserId),
+          ),
+        );
+
       await tx
         .delete(transactions)
         .where(
           and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
         );
 
-      if (existing.statementId) {
-        await reconcileStatementStatus(tx, existing.statementId, actorUserId);
+      const affectedStatementIds = new Set<string>();
+      if (existing.statementId) affectedStatementIds.add(existing.statementId);
+      for (const adj of adjStatements) {
+        if (adj.statementId) affectedStatementIds.add(adj.statementId);
+      }
+      for (const stmtId of affectedStatementIds) {
+        await reconcileStatementStatus(tx, stmtId, actorUserId);
       }
 
       return { kind: 'deleted' as const };

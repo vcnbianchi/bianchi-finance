@@ -11,6 +11,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
+  expenseAdjustments,
   installmentPurchases,
   statements,
   transactionShares,
@@ -325,6 +326,20 @@ export async function registerInstallmentRoutes(
         }
       }
 
+      const childIds = affectedRows.map((r) => r.id);
+      const adjStatements =
+        childIds.length > 0
+          ? await tx
+              .select({ statementId: expenseAdjustments.statementId })
+              .from(expenseAdjustments)
+              .where(
+                and(
+                  eq(expenseAdjustments.ownerUserId, actorUserId),
+                  inArray(expenseAdjustments.originalTransactionId, childIds),
+                ),
+              )
+          : [];
+
       await tx
         .delete(installmentPurchases)
         .where(
@@ -334,9 +349,12 @@ export async function registerInstallmentRoutes(
           ),
         );
 
-      const affectedStatementIds = affectedRows
-        .map((r) => r.statementId)
-        .filter((id): id is string => id !== null);
+      const affectedStatementIds = Array.from(
+        new Set([
+          ...affectedRows.map((r) => r.statementId).filter((id): id is string => id !== null),
+          ...adjStatements.map((r) => r.statementId).filter((id): id is string => id !== null),
+        ]),
+      );
       await reconcileStatementsStatuses(tx, affectedStatementIds, actorUserId);
 
       return { kind: 'deleted' as const };

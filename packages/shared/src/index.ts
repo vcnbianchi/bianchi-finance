@@ -181,6 +181,7 @@ export const AUDIT_ACTIONS = [
   'share_reconfirmed',
   'participant_removed',
   'shared_cancelled',
+  'refund_applied',
   'imported_transaction_created',
   'imported_transaction_updated',
 ] as const;
@@ -194,6 +195,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   share_reconfirmed: 'Alteração reconfirmada',
   participant_removed: 'Participante removido',
   shared_cancelled: 'Transação compartilhada cancelada',
+  refund_applied: 'Estorno proporcional aplicado',
   imported_transaction_created: 'Transação importada de PDF',
   imported_transaction_updated: 'Transação importada alterada',
 };
@@ -253,6 +255,8 @@ export interface MyShareDto {
   id: string;
   shareAmountCents: number;
   confirmedShareAmountCents: number | null;
+  refundedShareAmountCents?: number;
+  netShareAmountCents?: number;
   sharePercentageBps?: number | null;
   invitationStatus: InvitationStatus;
   needsReconfirmation: boolean;
@@ -273,6 +277,7 @@ export interface SharedParticipantSummaryDto {
   invitationStatus: InvitationStatus;
   shareAmountCents: number;
   confirmedShareAmountCents: number | null;
+  refundedShareAmountCents?: number;
   sharePercentageBps: number | null;
 }
 
@@ -513,6 +518,7 @@ export interface StatementDto {
   dueDate: string;
   status: StatementStatus;
   totalExpensesCents: number;
+  refundCreditsCents?: number;
   paidAmountCents: number;
   remainingBalanceCents: number;
   createdAt: string;
@@ -540,11 +546,36 @@ export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 export const UNCATEGORIZED_CATEGORY_FILTER = 'uncategorized' as const;
 export type CategoryFilter = typeof UNCATEGORIZED_CATEGORY_FILTER | (string & {});
 
+export const EXPENSE_ADJUSTMENT_KINDS = ['refund', 'reimbursement'] as const;
+export type ExpenseAdjustmentKind = (typeof EXPENSE_ADJUSTMENT_KINDS)[number];
+
+export const EXPENSE_ADJUSTMENT_KIND_LABELS: Record<ExpenseAdjustmentKind, string> = {
+  refund: 'Estorno',
+  reimbursement: 'Reembolso',
+};
+
+export interface ExpenseAdjustmentDto {
+  id: string;
+  originalTransactionId: string;
+  kind: ExpenseAdjustmentKind;
+  description: string;
+  amountCents: number;
+  currencyCode: string;
+  occurredOn: string;
+  financialAccountId: string | null;
+  creditCardId: string | null;
+  statementId: string | null;
+  createdAt: string;
+}
+
 export interface TransactionDto {
   id: string;
   type: TransactionType;
   description: string;
   amountCents: number;
+  refundedAmountCents?: number;
+  reimbursedAmountCents?: number;
+  netAmountCents?: number;
   currencyCode: string;
   occurredOn: string;
   financialAccountId: string | null;
@@ -659,6 +690,7 @@ export interface DashboardStatementSummaryDto {
   dueDate: string;
   status: StatementStatus;
   totalExpensesCents: number;
+  refundCreditsCents?: number;
   paidAmountCents: number;
   remainingBalanceCents: number;
 }
@@ -978,4 +1010,84 @@ export function validateExactSplitSum(
     sum += share;
   }
   return sum === totalAmountCents;
+}
+
+/**
+ * Proportionally allocates a refund amount (in integer cents) across participant remaining net shares
+ * using largest-remainder integer arithmetic (Hamilton method) with BigInt precision so the sum of
+ * allocated refund cents ALWAYS equals `refundAmountCents` exactly and never exceeds any participant's
+ * remaining net share. Ties break in favor of `remainderPriorityIndex` (default 0 = Owner), then index order.
+ */
+export function calculateProportionalRefundCents(
+  refundAmountCents: number,
+  remainingNetSharesCents: readonly number[],
+  remainderPriorityIndex: number = 0,
+): number[] {
+  if (!Number.isSafeInteger(refundAmountCents) || refundAmountCents <= 0) {
+    throw new RangeError('Refund amount must be a positive safe integer in cents.');
+  }
+  if (remainingNetSharesCents.length === 0) {
+    throw new RangeError('At least one share is required for proportional refund allocation.');
+  }
+
+  let totalRemaining = 0;
+  for (const share of remainingNetSharesCents) {
+    if (!Number.isSafeInteger(share) || share < 0) {
+      throw new RangeError('Each remaining share must be a non-negative safe integer in cents.');
+    }
+    totalRemaining += share;
+    if (!Number.isSafeInteger(totalRemaining)) {
+      throw new RangeError('Total remaining share amount exceeds safe integer range.');
+    }
+  }
+
+  if (totalRemaining <= 0 || refundAmountCents > totalRemaining) {
+    throw new RangeError('Refund amount cannot exceed the total remaining share amount.');
+  }
+
+  if (refundAmountCents === totalRemaining) {
+    return [...remainingNetSharesCents];
+  }
+
+  const refundBig = BigInt(refundAmountCents);
+  const totalBig = BigInt(totalRemaining);
+
+  const floors: number[] = [];
+  const remainders: Array<{ index: number; remainder: bigint; headroom: number }> = [];
+  let floorSum = 0;
+
+  for (let i = 0; i < remainingNetSharesCents.length; i += 1) {
+    const share = remainingNetSharesCents[i]!;
+    const numerator = refundBig * BigInt(share);
+    const floorVal = Number(numerator / totalBig);
+    const rem = numerator % totalBig;
+    floors.push(floorVal);
+    floorSum += floorVal;
+    remainders.push({
+      index: i,
+      remainder: rem,
+      headroom: share - floorVal,
+    });
+  }
+
+  let leftToDistribute = refundAmountCents - floorSum;
+  remainders.sort((a, b) => {
+    if (a.remainder !== b.remainder) {
+      return a.remainder > b.remainder ? -1 : 1;
+    }
+    if (a.index === remainderPriorityIndex && b.index !== remainderPriorityIndex) return -1;
+    if (b.index === remainderPriorityIndex && a.index !== remainderPriorityIndex) return 1;
+    return a.index - b.index;
+  });
+
+  const allocations = [...floors];
+  for (const item of remainders) {
+    if (leftToDistribute <= 0) break;
+    if (item.headroom > 0) {
+      allocations[item.index] = allocations[item.index]! + 1;
+      leftToDistribute -= 1;
+    }
+  }
+
+  return allocations;
 }

@@ -178,6 +178,7 @@ export async function registerReportingRoutes(
       dueDate: row.dueDate,
       status: row.status as StatementStatus,
       totalExpensesCents: Number(row.totalExpensesCents),
+      refundCreditsCents: Number(row.refundCreditsCents),
       paidAmountCents: Number(row.paidAmountCents),
       remainingBalanceCents: Number(row.remainingBalanceCents),
     }));

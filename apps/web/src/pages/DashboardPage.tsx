@@ -488,8 +488,11 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                             {formatIsoDateBr(stmt.dueDate)}
                           </span>
                           <span className={sharedStyles.rowMeta}>
-                            Compras: {formatCentsBrl(stmt.totalExpensesCents)} · Pago:{' '}
-                            {formatCentsBrl(stmt.paidAmountCents)}
+                            Compras: {formatCentsBrl(stmt.totalExpensesCents)}
+                            {(stmt.refundCreditsCents ?? 0) > 0
+                              ? ` · Estornos: -${formatCentsBrl(stmt.refundCreditsCents!)}`
+                              : ''}{' '}
+                            · Pago: {formatCentsBrl(stmt.paidAmountCents)}
                           </span>
                         </div>
                       </div>

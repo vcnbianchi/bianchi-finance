@@ -45,6 +45,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         invitationStatus: 'accepted',
         shareAmountCents: 4000,
         confirmedShareAmountCents: 4000,
+        refundedShareAmountCents: 0,
         sharePercentageBps: null,
         categoryId: 'cat-alice-secret',
         privateNotes: 'Nota ultra secreta da Alice',
@@ -62,6 +63,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         invitationStatus: 'accepted',
         shareAmountCents: 3000,
         confirmedShareAmountCents: 3000,
+        refundedShareAmountCents: 0,
         sharePercentageBps: null,
         categoryId: 'cat-bob-private',
         privateNotes: 'Nota privada do Bob',
@@ -79,6 +81,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         invitationStatus: 'accepted',
         shareAmountCents: 2000,
         confirmedShareAmountCents: 2000,
+        refundedShareAmountCents: 0,
         sharePercentageBps: null,
         categoryId: 'cat-carol-private',
         privateNotes: 'Nota privada da Carol',
@@ -96,6 +99,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         invitationStatus: 'accepted',
         shareAmountCents: 1000,
         confirmedShareAmountCents: 1000,
+        refundedShareAmountCents: 0,
         sharePercentageBps: null,
         categoryId: 'cat-erin-private',
         privateNotes: 'Nota privada da Erin',
@@ -113,6 +117,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         invitationStatus: 'pending',
         shareAmountCents: 1000,
         confirmedShareAmountCents: null,
+        refundedShareAmountCents: 0,
         sharePercentageBps: null,
         categoryId: null,
         privateNotes: null,
@@ -378,5 +383,54 @@ describe('Authorizer, Field Projector & Split Rule validation (TASK-009 / SEC-04
     expect(restrictedJson).not.toContain('Erin FullViewer');
     expect(restrictedJson).not.toContain('acct-alice-secret');
     expect(restrictedJson).not.toContain('doc-alice-secret');
+  });
+
+  it('projects refundedShareAmountCents, netShareAmountCents, and refund_applied Audit Entry without leaking restricted totals (TASK-012 / SEC-04)', () => {
+    const source = createProjectionFixture();
+    source.shares[2]!.refundedShareAmountCents = 500; // Carol's 2000 share has 500 refunded -> net 1500
+    const restrictedAccess = authorizeSharedTransactionAccess('user-carol', source.shares)!;
+    const restrictedDto = projectSharedTransaction(restrictedAccess, source);
+    expect(restrictedDto.myShare.refundedShareAmountCents).toBe(500);
+    expect(restrictedDto.myShare.netShareAmountCents).toBe(1500);
+
+    const audit = projectAuditEntries(restrictedAccess, source, [
+      {
+        id: 'audit-refund',
+        action: 'refund_applied',
+        actorUserId: 'user-alice',
+        actorName: 'Alice Owner',
+        changes: {
+          totalAmountCents: { before: 10000, after: 7500 },
+          shares: [
+            {
+              shareId: 'share-alice',
+              participantUserId: 'user-alice',
+              displayName: 'Alice Owner',
+              role: 'owner',
+              visibilityScope: 'full',
+              shareAmountCentsBefore: 4000,
+              shareAmountCentsAfter: 3000,
+            },
+            {
+              shareId: 'share-carol',
+              participantUserId: 'user-carol',
+              displayName: 'Carol Viewer',
+              role: 'viewer',
+              visibilityScope: 'restricted',
+              shareAmountCentsBefore: 2000,
+              shareAmountCentsAfter: 1500,
+            },
+          ],
+        },
+        createdAt: new Date('2026-03-11T12:00:00.000Z'),
+      },
+    ]);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.action).toBe('refund_applied');
+    expect(audit[0]!.changes.shares).toHaveLength(1);
+    expect(audit[0]!.changes.shares?.[0]?.shareAmountCentsAfter).toBe(1500);
+    expect(JSON.stringify(audit)).not.toContain('totalAmountCents');
+    expect(JSON.stringify(audit)).not.toContain('7500');
+    expect(JSON.stringify(audit)).not.toContain('share-alice');
   });
 });

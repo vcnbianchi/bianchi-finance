@@ -19,6 +19,7 @@ import type { DatabaseClient, DbExecutor } from '../../db/client.js';
 import { getPgErrorCode } from '../../db/pgErrors.js';
 import {
   auditEntries,
+  expenseAdjustments,
   settlements,
   statements,
   transactionShares,
@@ -216,6 +217,7 @@ async function loadProjectionSourcesForActor(
       invitationStatus: transactionShares.invitationStatus,
       shareAmountCents: transactionShares.shareAmountCents,
       confirmedShareAmountCents: transactionShares.confirmedShareAmountCents,
+      refundedShareAmountCents: transactionShares.refundedShareAmountCents,
       sharePercentageBps: transactionShares.sharePercentageBps,
       categoryId: transactionShares.categoryId,
       privateNotes: transactionShares.privateNotes,
@@ -242,6 +244,7 @@ async function loadProjectionSourcesForActor(
       shareAmountCents: Number(row.shareAmountCents),
       confirmedShareAmountCents:
         row.confirmedShareAmountCents !== null ? Number(row.confirmedShareAmountCents) : null,
+      refundedShareAmountCents: Number(row.refundedShareAmountCents ?? 0),
       sharePercentageBps: row.sharePercentageBps,
       categoryId: row.categoryId,
       privateNotes: row.privateNotes,
@@ -387,6 +390,18 @@ export async function shareTransaction(
         throw new SharingHttpError(
           409,
           'Esta transação já está compartilhada. Utilize a edição de transação compartilhada.',
+        );
+      }
+
+      const existingAdjustment = await tx
+        .select({ id: expenseAdjustments.id })
+        .from(expenseAdjustments)
+        .where(eq(expenseAdjustments.originalTransactionId, txRow.id))
+        .limit(1);
+      if (existingAdjustment.length > 0) {
+        throw new SharingHttpError(
+          409,
+          'Esta despesa já possui estornos ou reembolsos registrados e não pode ser compartilhada posteriormente.',
         );
       }
 
@@ -830,6 +845,23 @@ export async function updateSharedTransactionFields(
       }
     }
 
+    const [adjTotals] = await tx
+      .select({
+        refundsCents: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'refund'), 0)`,
+        reimbursementsCents: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'reimbursement'), 0)`,
+      })
+      .from(expenseAdjustments)
+      .where(eq(expenseAdjustments.originalTransactionId, source.id));
+
+    const existingRefundsCents = Number(adjTotals?.refundsCents ?? 0);
+    const existingReimbursementsCents = Number(adjTotals?.reimbursementsCents ?? 0);
+    if (nextTotalAmountCents < existingRefundsCents + existingReimbursementsCents) {
+      throw new SharingHttpError(
+        409,
+        'O valor total não pode ficar menor do que a soma de estornos e reembolsos já registrados.',
+      );
+    }
+
     const now = new Date();
     const nextDescription = input.description ?? source.description;
     const nextSplitRule = input.splitRule ?? source.splitRule;
@@ -889,6 +921,17 @@ export async function updateSharedTransactionFields(
 
       const ownerPatch = input.shares.find((s) => existingById.get(s.shareId)?.role === 'owner');
       const ownerPrev = source.shares.find((s) => s.role === 'owner');
+      if (
+        ownerPatch &&
+        ownerPrev &&
+        ownerPatch.shareAmountCents - ownerPrev.refundedShareAmountCents <
+          existingReimbursementsCents
+      ) {
+        throw new SharingHttpError(
+          409,
+          'A cota líquida do proprietário não pode ficar menor do que o valor já reembolsado nesta transação.',
+        );
+      }
       const ownerEntersPendingReconfirmation =
         access.role !== 'owner' &&
         ownerPrev !== undefined &&
@@ -897,6 +940,12 @@ export async function updateSharedTransactionFields(
 
       for (const sharePatch of input.shares) {
         const prev = existingById.get(sharePatch.shareId)!;
+        if (sharePatch.shareAmountCents < prev.refundedShareAmountCents) {
+          throw new SharingHttpError(
+            409,
+            'A cota de um participante não pode ficar menor do que o valor já estornado nesta transação.',
+          );
+        }
         const nextBps =
           nextSplitRule === 'percentage' && source.shares.length >= 2
             ? (sharePatch.sharePercentageBps ?? null)
@@ -1248,6 +1297,13 @@ export async function removeSharedParticipant(
       );
     }
 
+    if (targetShare.refundedShareAmountCents > 0) {
+      throw new SharingHttpError(
+        409,
+        'Não é possível remover este participante porque já há um estorno proporcional aplicado à cota dele.',
+      );
+    }
+
     // DP-02 (Scenario 4): block participant removal if any Settlement is already linked to this transaction + participant.
     if (targetShare.participantUserId !== null) {
       const linkedSettlement = await tx
@@ -1338,6 +1394,33 @@ export async function removeSharedParticipant(
 
     const now = new Date();
     const remainingById = new Map(remainingShares.map((s) => [s.id, s]));
+    const [remAdjRow] = await tx
+      .select({
+        reimbursementsCents: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'reimbursement'), 0)`,
+      })
+      .from(expenseAdjustments)
+      .where(eq(expenseAdjustments.originalTransactionId, source.id));
+    const existingReimbursementsForRemoval = Number(remAdjRow?.reimbursementsCents ?? 0);
+
+    for (const nextShare of recalculated) {
+      const prev = remainingById.get(nextShare.shareId)!;
+      if (nextShare.shareAmountCents < prev.refundedShareAmountCents) {
+        throw new SharingHttpError(
+          409,
+          'O recálculo da divisão reduziria uma cota abaixo do valor já estornado. Informe uma divisão compatível ou cancele a transação.',
+        );
+      }
+      if (
+        prev.role === 'owner' &&
+        nextShare.shareAmountCents - prev.refundedShareAmountCents <
+          existingReimbursementsForRemoval
+      ) {
+        throw new SharingHttpError(
+          409,
+          'A cota líquida do proprietário não pode ficar abaixo do valor já reembolsado.',
+        );
+      }
+    }
     const shareDiffs: StoredAuditShareDiff[] = [
       {
         shareId: targetShare.id,
@@ -1493,8 +1576,18 @@ export async function cancelSharedTransaction(
       })
       .where(eq(transactions.id, source.id));
 
-    if (source.statementId) {
-      await reconcileStatementStatusForOwner(tx, source.statementId, source.ownerUserId);
+    const adjStatementRows = await tx
+      .select({ statementId: expenseAdjustments.statementId })
+      .from(expenseAdjustments)
+      .where(eq(expenseAdjustments.originalTransactionId, source.id));
+
+    const statementIdsToReconcile = new Set<string>();
+    if (source.statementId) statementIdsToReconcile.add(source.statementId);
+    for (const row of adjStatementRows) {
+      if (row.statementId) statementIdsToReconcile.add(row.statementId);
+    }
+    for (const stmtId of statementIdsToReconcile) {
+      await reconcileStatementStatusForOwner(tx, stmtId, source.ownerUserId);
     }
 
     await recordAuditEntry(tx, {

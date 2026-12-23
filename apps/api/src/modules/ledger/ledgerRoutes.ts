@@ -29,6 +29,7 @@ import {
   type StatementRecord,
 } from '../../db/schema.js';
 import { normalizeCategoryName } from './defaultCategories.js';
+import { registerAdjustmentRoutes } from './adjustmentRoutes.js';
 import { registerInstallmentRoutes } from './installmentRoutes.js';
 import {
   getAccountBalancesMap,
@@ -147,6 +148,7 @@ function toStatementDto(row: StatementRecord, totals?: StatementTotals): Stateme
     dueDate: row.dueDate,
     status: totals?.status ?? (row.status as StatementStatus),
     totalExpensesCents: totals?.totalExpensesCents ?? 0,
+    refundCreditsCents: totals?.refundCreditsCents ?? 0,
     paidAmountCents: totals?.paidAmountCents ?? 0,
     remainingBalanceCents: totals?.remainingBalanceCents ?? 0,
     createdAt: row.createdAt.toISOString(),
@@ -792,4 +794,5 @@ export async function registerLedgerRoutes(
 
   await registerTransactionRoutes(app, options);
   await registerInstallmentRoutes(app, options);
+  await registerAdjustmentRoutes(app, options);
 }

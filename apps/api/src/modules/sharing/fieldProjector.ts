@@ -30,6 +30,7 @@ export interface ShareRecordWithUser {
   invitationStatus: InvitationStatus;
   shareAmountCents: number;
   confirmedShareAmountCents: number | null;
+  refundedShareAmountCents: number;
   sharePercentageBps: number | null;
   categoryId: string | null;
   privateNotes: string | null;
@@ -132,6 +133,7 @@ function projectParticipantSummaries(
       invitationStatus: share.invitationStatus,
       shareAmountCents: share.shareAmountCents,
       confirmedShareAmountCents: share.confirmedShareAmountCents,
+      refundedShareAmountCents: share.refundedShareAmountCents,
       sharePercentageBps: share.sharePercentageBps,
     };
 
@@ -173,6 +175,11 @@ export function projectSharedTransaction(
         id: actorShare.id,
         shareAmountCents: actorShare.shareAmountCents,
         confirmedShareAmountCents: actorShare.confirmedShareAmountCents,
+        refundedShareAmountCents: actorShare.refundedShareAmountCents,
+        netShareAmountCents: Math.max(
+          0,
+          actorShare.shareAmountCents - actorShare.refundedShareAmountCents,
+        ),
         sharePercentageBps: actorShare.sharePercentageBps,
         invitationStatus: actorShare.invitationStatus,
         needsReconfirmation,
@@ -211,6 +218,11 @@ export function projectSharedTransaction(
         id: actorShare.id,
         shareAmountCents: actorShare.shareAmountCents,
         confirmedShareAmountCents: actorShare.confirmedShareAmountCents,
+        refundedShareAmountCents: actorShare.refundedShareAmountCents,
+        netShareAmountCents: Math.max(
+          0,
+          actorShare.shareAmountCents - actorShare.refundedShareAmountCents,
+        ),
         invitationStatus: actorShare.invitationStatus,
         needsReconfirmation,
         categoryId: actorShare.categoryId,
@@ -240,6 +252,11 @@ export function projectSharedTransaction(
       id: actorShare.id,
       shareAmountCents: actorShare.shareAmountCents,
       confirmedShareAmountCents: actorShare.confirmedShareAmountCents,
+      refundedShareAmountCents: actorShare.refundedShareAmountCents,
+      netShareAmountCents: Math.max(
+        0,
+        actorShare.shareAmountCents - actorShare.refundedShareAmountCents,
+      ),
       sharePercentageBps: actorShare.sharePercentageBps,
       invitationStatus: actorShare.invitationStatus,
       needsReconfirmation,
@@ -263,6 +280,10 @@ export function projectShareInvitation(
   source: SharedTransactionProjectionSource,
 ): ShareInvitationDto {
   const sharedBy = { id: source.ownerUserId, name: source.ownerName };
+  const myNetShareAmountCents = Math.max(
+    0,
+    pendingShare.shareAmountCents - pendingShare.refundedShareAmountCents,
+  );
 
   if (pendingShare.role === 'viewer' && pendingShare.visibilityScope === 'restricted') {
     return {
@@ -276,7 +297,7 @@ export function projectShareInvitation(
       role: 'viewer',
       visibilityScope: 'restricted',
       invitationStatus: 'pending',
-      myShareAmountCents: pendingShare.shareAmountCents,
+      myShareAmountCents: myNetShareAmountCents,
       createdAt: pendingShare.createdAt.toISOString(),
     };
   }
@@ -292,7 +313,7 @@ export function projectShareInvitation(
     role: pendingShare.role as InvitableParticipantRole,
     visibilityScope: 'full',
     invitationStatus: 'pending',
-    myShareAmountCents: pendingShare.shareAmountCents,
+    myShareAmountCents: myNetShareAmountCents,
     totalAmountCents: source.amountCents,
     splitRule: source.splitRule,
     participants: projectParticipantSummaries(source.shares, false),

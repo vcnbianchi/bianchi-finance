@@ -646,6 +646,24 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                           <>
                             Sua cota:{' '}
                             <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>
+                            {(tx.myShare.refundedShareAmountCents ?? 0) > 0 ? (
+                              <>
+                                {' '}
+                                (estorno: -{formatCentsBrl(tx.myShare.refundedShareAmountCents!)} ·
+                                líquido:{' '}
+                                <strong>
+                                  {formatCentsBrl(
+                                    tx.myShare.netShareAmountCents ??
+                                      Math.max(
+                                        0,
+                                        tx.myShare.shareAmountCents -
+                                          (tx.myShare.refundedShareAmountCents ?? 0),
+                                      ),
+                                  )}
+                                </strong>
+                                )
+                              </>
+                            ) : null}
                           </>
                         )}
                         {tx.visibilityScope === 'full'
@@ -664,8 +682,11 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                             <span key={p.shareId} className={styles.participantChip}>
                               <span>
                                 {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} •{' '}
-                                {formatCentsBrl(p.shareAmountCents)} •{' '}
-                                {INVITATION_STATUS_LABELS[p.invitationStatus]})
+                                {formatCentsBrl(p.shareAmountCents)}
+                                {(p.refundedShareAmountCents ?? 0) > 0
+                                  ? ` → líq. ${formatCentsBrl(Math.max(0, p.shareAmountCents - (p.refundedShareAmountCents ?? 0)))}`
+                                  : ''}{' '}
+                                • {INVITATION_STATUS_LABELS[p.invitationStatus]})
                               </span>
                               {tx.viewerRole === 'owner' && !isCancelled && p.role !== 'owner' && (
                                 <Button

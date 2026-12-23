@@ -31,6 +31,7 @@ import {
 } from '@fluentui/react-components';
 import {
   AddRegular,
+  ArrowUndoRegular,
   ChevronLeftRegular,
   ChevronRightRegular,
   DeleteRegular,
@@ -42,6 +43,7 @@ import {
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShareTransactionDialog } from '../components/sharing/ShareTransactionDialog.js';
+import { ExpenseAdjustmentDialog } from '../components/transactions/ExpenseAdjustmentDialog.js';
 import { InstallmentBadgeButton } from '../components/transactions/InstallmentBadgeButton.js';
 import { InstallmentPurchaseDetailsDialog } from '../components/transactions/InstallmentPurchaseDetailsDialog.js';
 import { TransactionFiltersBar } from '../components/transactions/TransactionFiltersBar.js';
@@ -185,6 +187,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
 
   const [deletingTx, setDeletingTx] = useState<TransactionDto | null>(null);
   const [sharingTx, setSharingTx] = useState<TransactionDto | null>(null);
+  const [adjustingTx, setAdjustingTx] = useState<TransactionDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [selectedInstallmentView, setSelectedInstallmentView] = useState<{
@@ -551,10 +554,29 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                   </div>
 
                   <div className={styles.rowRight}>
-                    <span className={mergeClasses(styles.amountText, amountToneClass[meta.tone])}>
-                      {meta.amountPrefix}
-                      {formatCentsBrl(tx.amountCents)}
-                    </span>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                      <span className={mergeClasses(styles.amountText, amountToneClass[meta.tone])}>
+                        {meta.amountPrefix}
+                        {formatCentsBrl(tx.amountCents)}
+                      </span>
+                      {tx.type === 'expense' &&
+                      ((tx.refundedAmountCents ?? 0) > 0 || (tx.reimbursedAmountCents ?? 0) > 0) ? (
+                        <span className={sharedStyles.rowMeta}>
+                          Líquido:{' '}
+                          <strong>
+                            {formatCentsBrl(
+                              tx.netAmountCents ??
+                                Math.max(
+                                  0,
+                                  tx.amountCents -
+                                    (tx.refundedAmountCents ?? 0) -
+                                    (tx.reimbursedAmountCents ?? 0),
+                                ),
+                            )}
+                          </strong>
+                        </span>
+                      ) : null}
+                    </div>
 
                     <Menu>
                       <MenuTrigger disableButtonEnhancement>
@@ -586,6 +608,14 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                               onClick={() => setSharingTx(tx)}
                             >
                               Compartilhar
+                            </MenuItem>
+                          ) : null}
+                          {tx.type === 'expense' ? (
+                            <MenuItem
+                              icon={<ArrowUndoRegular />}
+                              onClick={() => setAdjustingTx(tx)}
+                            >
+                              Estorno / Reembolso
                             </MenuItem>
                           ) : null}
                           <MenuItem
@@ -662,6 +692,15 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
         csrfToken={csrfToken}
         onClose={() => setSharingTx(null)}
         onShared={() => setReloadNonce((n) => n + 1)}
+      />
+
+      <ExpenseAdjustmentDialog
+        transaction={adjustingTx}
+        accounts={accounts}
+        creditCards={creditCards}
+        csrfToken={csrfToken}
+        onClose={() => setAdjustingTx(null)}
+        onSaved={refreshAfterMutation}
       />
 
       <InstallmentPurchaseDetailsDialog
