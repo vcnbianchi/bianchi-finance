@@ -118,7 +118,7 @@ const useStyles = makeStyles({
     paddingBottom: '7px',
     paddingLeft: '14px',
     paddingRight: '14px',
-    minHeight: '34px',
+    minHeight: '36px',
   },
   divider: {
     width: '100%',

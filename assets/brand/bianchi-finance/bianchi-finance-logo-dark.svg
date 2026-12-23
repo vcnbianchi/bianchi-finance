@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 128" width="380" height="128" fill="none" role="img" aria-label="Bianchi Finance — Gestão financeira pessoal">
+  <defs>
+    <linearGradient id="bf-logo-d-spine" x1="24" y1="16" x2="66" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4BE8AC"/>
+      <stop offset="48%" stop-color="#16C784"/>
+      <stop offset="100%" stop-color="#09734B"/>
+    </linearGradient>
+    <linearGradient id="bf-logo-d-lower" x1="26" y1="56" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B7E53"/>
+      <stop offset="52%" stop-color="#16C784"/>
+      <stop offset="100%" stop-color="#38E2A1"/>
+    </linearGradient>
+    <linearGradient id="bf-logo-d-upper" x1="26" y1="16" x2="100" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#78F7C7"/>
+      <stop offset="50%" stop-color="#28DD98"/>
+      <stop offset="100%" stop-color="#16C784"/>
+    </linearGradient>
+    <linearGradient id="bf-logo-d-overlap" x1="30" y1="54" x2="78" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B0FBE0" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="bf-logo-d-shadow" x1="56" y1="58" x2="64" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#032E1E" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#032E1E" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bf-logo-d-rim" x1="26" y1="16" x2="96" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="bf-logo-d-lower-clip">
+      <path d="M 24 68 C 24 58.5 32.5 52 41.8 54.4 L 91.5 67.2 C 99 69.1 104 75.8 104 83.6 C 104 91.4 99 98.1 91.5 100.1 L 41.8 112.4 C 32.5 114.7 24 108.1 24 98.6 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Mark -->
+  <g transform="translate(0 8) scale(0.875)">
+    <path d="M 24 30 C 24 20.5 33.5 14 43 16.2 L 54 18.8 C 61 20.4 66 26.6 66 33.8 L 66 94.2 C 66 101.4 61 107.6 54 109.2 L 43 111.8 C 33.5 114 24 107.5 24 98 Z" fill="url(#bf-logo-d-spine)"/>
+    <path d="M 24 68 C 24 58.5 32.5 52 41.8 54.4 L 91.5 67.2 C 99 69.1 104 75.8 104 83.6 C 104 91.4 99 98.1 91.5 100.1 L 41.8 112.4 C 32.5 114.7 24 108.1 24 98.6 Z" fill="url(#bf-logo-d-lower)"/>
+    <g clip-path="url(#bf-logo-d-lower-clip)">
+      <path d="M 24 34 C 24 24.4 32.5 17.8 41.8 20.1 L 88.2 31.6 C 95.6 33.5 100.5 40.1 100.5 47.8 C 100.5 55.5 95.6 62.1 88.2 64.1 L 41.8 76.8 C 32.5 79.3 24 72.7 24 63.1 Z" fill="url(#bf-logo-d-shadow)"/>
+    </g>
+    <path d="M 24 30 C 24 20.4 32.5 13.8 41.8 16.1 L 88.2 27.6 C 95.6 29.5 100.5 36.1 100.5 43.8 C 100.5 51.5 95.6 58.1 88.2 60.1 L 41.8 72.8 C 32.5 75.3 24 68.7 24 59.1 Z" fill="url(#bf-logo-d-upper)" fill-opacity="0.94"/>
+    <g clip-path="url(#bf-logo-d-lower-clip)">
+      <path d="M 24 30 C 24 20.4 32.5 13.8 41.8 16.1 L 88.2 27.6 C 95.6 29.5 100.5 36.1 100.5 43.8 C 100.5 51.5 95.6 58.1 88.2 60.1 L 41.8 72.8 C 32.5 75.3 24 68.7 24 59.1 Z" fill="url(#bf-logo-d-overlap)"/>
+    </g>
+    <path d="M 25.5 30 C 25.5 21.4 33.2 15.4 41.5 17.5 L 87.8 29 C 94.5 30.7 99 36.6 99 43.8" stroke="url(#bf-logo-d-rim)" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Stacked Wordmark -->
+  <text x="114" y="49" fill="#FFFFFF" font-family="'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-0.7">Bianchi</text>
+  <text x="114" y="86" fill="#16C784" font-family="'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif" font-size="38" font-weight="600" letter-spacing="-0.6">Finance</text>
+  <text x="116" y="110" fill="#B4B4BE" font-family="'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif" font-size="16" font-weight="400" letter-spacing="0.1">Gestão financeira pessoal</text>
+</svg>

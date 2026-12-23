@@ -6,6 +6,7 @@ import { createLoggerOptions } from './config/logger.js';
 import { checkDatabaseConnection } from './db/client.js';
 import * as schema from './db/schema.js';
 import { registerAuthModule } from './modules/auth/authPlugin.js';
+import { registerLedgerRoutes } from './modules/ledger/ledgerRoutes.js';
 
 export interface BuildAppOptions {
   pool: Pool;
@@ -60,12 +61,18 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     return reply.status(dbUp ? 200 : 503).send(body);
   });
 
-  await registerAuthModule(app, {
+  const { requireAuth, requireCsrf } = await registerAuthModule(app, {
     db,
     isProduction: options.isProduction ?? false,
     allowedOrigin: options.allowedOrigin ?? 'http://localhost:5173',
     authRateLimitMax: options.authRateLimitMax,
     authRateLimitWindowMs: options.authRateLimitWindowMs,
+  });
+
+  await registerLedgerRoutes(app, {
+    db,
+    requireAuth,
+    requireCsrf,
   });
 
   return app;

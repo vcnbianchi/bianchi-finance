@@ -156,7 +156,7 @@ export function RegisterPage({ onSuccess, onNavigateLogin }: RegisterPageProps) 
         <section className={styles.card} aria-label="Criar conta">
           <div className={styles.header}>
             <h1 className={styles.title}>Criar conta</h1>
-            <span className={styles.subtitle}>Seus dados financeiros são privados por padrão</span>
+            <span className={styles.subtitle}>Preencha os campos abaixo</span>
           </div>
 
           <form className={styles.form} onSubmit={(e) => void handleSubmit(e)}>
@@ -210,7 +210,7 @@ export function RegisterPage({ onSuccess, onNavigateLogin }: RegisterPageProps) 
                   onChange={(_e, data) => setPassword(data.value)}
                 />
                 <span className={styles.hint}>
-                  Use pelo menos {PASSWORD_MIN_LENGTH} caracteres para proteger sua conta.
+                  Use pelo menos {PASSWORD_MIN_LENGTH} caracteres
                 </span>
               </div>
             </div>

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bianchi Brand System — Preview</title>
+    <style>
+      :root {
+        --bg: #f3f2f1;
+        --card: #ffffff;
+        --dark: #1b1b1f;
+        --text: #1b1b1f;
+        --muted: #52525b;
+        --border: #e5e4e2;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 40px 24px 80px;
+        font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .container {
+        max-width: 1120px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 32px;
+      }
+      header h1 {
+        margin: 0 0 6px;
+        font-size: 28px;
+        letter-spacing: -0.02em;
+      }
+      header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .section h2 {
+        margin: 0;
+        font-size: 18px;
+        letter-spacing: -0.01em;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 16px;
+      }
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 16px;
+      }
+      .tile {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        min-height: 156px;
+      }
+      .tile.light { background: #ffffff; }
+      .tile.surface { background: #f3f2f1; }
+      .tile.dark { background: #1b1b1f; border-color: #2e2e36; color: #f3f2f1; }
+      .tile img { max-width: 100%; height: auto; display: block; }
+      .label {
+        font-size: 12px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      .tile.dark .label { color: #a1a1aa; }
+      .sizes {
+        display: flex;
+        align-items: flex-end;
+        gap: 20px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .size-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+      }
+      .swatch {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+      }
+      .swatch-color { height: 56px; }
+      .swatch-info { padding: 10px 12px; font-size: 13px; }
+      .swatch-info strong { display: block; margin-bottom: 2px; }
+      .swatch-info span { color: var(--muted); font-family: ui-monospace, monospace; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <header>
+        <h1>Bianchi Brand System — Conceito Fluent Cube</h1>
+        <p>Mesma geometria vetorial Fluent-based para toda a suíte, diferenciada apenas pela paleta de cores de cada aplicativo.</p>
+      </header>
+
+      <section class="section">
+        <h2>1. Lockups Principais (Claro e Escuro)</h2>
+        <div class="grid-2">
+          <div class="tile light">
+            <img src="./bianchi/bianchi-logo-light.svg" alt="Bianchi Light" width="320" />
+            <span class="label">bianchi/bianchi-logo-light.svg</span>
+          </div>
+          <div class="tile light">
+            <img src="./bianchi-finance/bianchi-finance-logo-light.svg" alt="Bianchi Finance Light" width="340" />
+            <span class="label">bianchi-finance/bianchi-finance-logo-light.svg</span>
+          </div>
+          <div class="tile dark">
+            <img src="./bianchi/bianchi-logo-dark.svg" alt="Bianchi Dark" width="320" />
+            <span class="label">bianchi/bianchi-logo-dark.svg</span>
+          </div>
+          <div class="tile dark">
+            <img src="./bianchi-finance/bianchi-finance-logo-dark.svg" alt="Bianchi Finance Dark" width="340" />
+            <span class="label">bianchi-finance/bianchi-finance-logo-dark.svg</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>2. Lockups Compactos (Sidebar / Header)</h2>
+        <div class="grid-2">
+          <div class="tile light">
+            <img src="./bianchi/bianchi-logo-compact-light.svg" alt="Bianchi Compact Light" width="210" />
+            <span class="label">bianchi-logo-compact-light.svg</span>
+          </div>
+          <div class="tile light">
+            <img src="./bianchi-finance/bianchi-finance-logo-compact-light.svg" alt="Bianchi Finance Compact Light" width="300" />
+            <span class="label">bianchi-finance-logo-compact-light.svg</span>
+          </div>
+          <div class="tile dark">
+            <img src="./bianchi/bianchi-logo-compact-dark.svg" alt="Bianchi Compact Dark" width="210" />
+            <span class="label">bianchi-logo-compact-dark.svg</span>
+          </div>
+          <div class="tile dark">
+            <img src="./bianchi-finance/bianchi-finance-logo-compact-dark.svg" alt="Bianchi Finance Compact Dark" width="300" />
+            <span class="label">bianchi-finance-logo-compact-dark.svg</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>3. Ícones de Aplicativo, Símbolo Puro e Favicon</h2>
+        <div class="grid-4">
+          <div class="tile surface">
+            <img src="./bianchi/bianchi-mark.svg" alt="Bianchi Mark" width="84" />
+            <span class="label">bianchi-mark.svg</span>
+          </div>
+          <div class="tile surface">
+            <img src="./bianchi/bianchi-app-icon-light.svg" alt="Bianchi App Icon Light" width="84" />
+            <span class="label">bianchi-app-icon-light.svg</span>
+          </div>
+          <div class="tile surface">
+            <img src="./bianchi/bianchi-app-icon-dark.svg" alt="Bianchi App Icon Dark" width="84" />
+            <span class="label">bianchi-app-icon-dark.svg</span>
+          </div>
+          <div class="tile light" style="color:#1B1B1F;">
+            <img src="./bianchi/bianchi-mark-mono.svg" alt="Bianchi Mono" width="84" />
+            <span class="label">bianchi-mark-mono.svg</span>
+          </div>
+          <div class="tile surface">
+            <img src="./bianchi-finance/bianchi-finance-mark.svg" alt="Bianchi Finance Mark" width="84" />
+            <span class="label">bianchi-finance-mark.svg</span>
+          </div>
+          <div class="tile surface">
+            <img src="./bianchi-finance/bianchi-finance-app-icon-light.svg" alt="Bianchi Finance App Icon Light" width="84" />
+            <span class="label">bianchi-finance-app-icon-light.svg</span>
+          </div>
+          <div class="tile surface">
+            <img src="./bianchi-finance/bianchi-finance-app-icon-dark.svg" alt="Bianchi Finance App Icon Dark" width="84" />
+            <span class="label">bianchi-finance-app-icon-dark.svg</span>
+          </div>
+          <div class="tile surface">
+            <img src="./bianchi-finance/bianchi-finance-favicon.svg" alt="Bianchi Finance Favicon" width="64" />
+            <span class="label">bianchi-finance-favicon.svg</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>4. Teste de Legibilidade em Escala (16px → 96px)</h2>
+        <div class="grid-2">
+          <div class="tile light">
+            <div class="sizes">
+              <div class="size-item"><img src="./bianchi/bianchi-mark.svg" width="16" height="16" alt="16px" /><span class="label">16px</span></div>
+              <div class="size-item"><img src="./bianchi/bianchi-mark.svg" width="24" height="24" alt="24px" /><span class="label">24px</span></div>
+              <div class="size-item"><img src="./bianchi/bianchi-mark.svg" width="32" height="32" alt="32px" /><span class="label">32px</span></div>
+              <div class="size-item"><img src="./bianchi/bianchi-mark.svg" width="48" height="48" alt="48px" /><span class="label">48px</span></div>
+              <div class="size-item"><img src="./bianchi/bianchi-mark.svg" width="96" height="96" alt="96px" /><span class="label">96px</span></div>
+            </div>
+          </div>
+          <div class="tile dark">
+            <div class="sizes">
+              <div class="size-item"><img src="./bianchi-finance/bianchi-finance-mark.svg" width="16" height="16" alt="16px" /><span class="label">16px</span></div>
+              <div class="size-item"><img src="./bianchi-finance/bianchi-finance-mark.svg" width="24" height="24" alt="24px" /><span class="label">24px</span></div>
+              <div class="size-item"><img src="./bianchi-finance/bianchi-finance-mark.svg" width="32" height="32" alt="32px" /><span class="label">32px</span></div>
+              <div class="size-item"><img src="./bianchi-finance/bianchi-finance-mark.svg" width="48" height="48" alt="48px" /><span class="label">48px</span></div>
+              <div class="size-item"><img src="./bianchi-finance/bianchi-finance-mark.svg" width="96" height="96" alt="96px" /><span class="label">96px</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>5. Paleta Oficial (Fluent-inspired)</h2>
+        <div class="swatches">
+          <div class="swatch"><div class="swatch-color" style="background:#0078D4"></div><div class="swatch-info"><strong>Primária (Bianchi)</strong><span>#0078D4</span></div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#16C784"></div><div class="swatch-info"><strong>Finance (destaque)</strong><span>#16C784</span></div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#8A63D2"></div><div class="swatch-info"><strong>Suporte / Produto</strong><span>#8A63D2</span></div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#FF8C00"></div><div class="swatch-info"><strong>Ação</strong><span>#FF8C00</span></div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#F3F2F1"></div><div class="swatch-info"><strong>Superfície</strong><span>#F3F2F1</span></div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#1B1B1F"></div><div class="swatch-info"><strong>Texto</strong><span>#1B1B1F</span></div></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

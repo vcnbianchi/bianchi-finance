@@ -246,6 +246,9 @@ importers:
       '@fluentui/react-components':
         specifier: ^9.62.0
         version: 9.75.3(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(scheduler@0.23.2)
+      '@fluentui/react-icons':
+        specifier: ^2.0.348
+        version: 2.0.348(react@18.3.1)
       react:
         specifier: ^18.3.1
         version: 18.3.1

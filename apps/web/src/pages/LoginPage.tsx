@@ -150,7 +150,7 @@ export function LoginPage({ onSuccess, onNavigateRegister }: LoginPageProps) {
         <section className={styles.card} aria-label="Entrar">
           <div className={styles.header}>
             <h1 className={styles.title}>Entrar</h1>
-            <span className={styles.subtitle}>Acesse sua conta privada no Bianchi Finance</span>
+            <span className={styles.subtitle}>Acesse sua conta</span>
           </div>
 
           <form className={styles.form} onSubmit={(e) => void handleSubmit(e)}>

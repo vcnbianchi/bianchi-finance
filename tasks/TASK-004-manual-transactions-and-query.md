@@ -1,7 +1,7 @@
 # TASK-004 — Transações manuais (Income, Expense, Transfer, Statement Payment) e filtros
 
 - **ID:** TASK-004
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M1 — Cadastro Manual de Transações
 - **Dependências:** `TASK-003`

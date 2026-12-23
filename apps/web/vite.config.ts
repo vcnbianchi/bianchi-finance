@@ -16,6 +16,18 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/financial-accounts': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/credit-cards': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/categories': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 });

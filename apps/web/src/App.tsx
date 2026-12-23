@@ -1,13 +1,33 @@
 import type { AuthSessionResponse, AuthUser } from '@bianchi-finance/shared';
 import { useCallback, useEffect, useState } from 'react';
+import { AppShell, type AppRoutePath } from './components/AppShell';
+import { AccountsPage } from './pages/AccountsPage';
 import { AuthenticatedHomePage } from './pages/AuthenticatedHomePage';
+import { CategoriesPage } from './pages/CategoriesPage';
+import { CreditCardsPage } from './pages/CreditCardsPage';
 import { HealthStatusPage } from './pages/HealthStatusPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { SupportPage } from './pages/SupportPage';
 import { fetchCurrentUser, logoutSession } from './services/authClient';
 
+const AUTH_PATHS = new Set<AppRoutePath>([
+  '/',
+  '/accounts',
+  '/credit-cards',
+  '/categories',
+  '/support',
+  '/settings',
+]);
+
 function normalizePath(pathname: string): string {
-  if (pathname === '/health' || pathname === '/login' || pathname === '/register') {
+  if (
+    pathname === '/health' ||
+    pathname === '/login' ||
+    pathname === '/register' ||
+    AUTH_PATHS.has(pathname as AppRoutePath)
+  ) {
     return pathname;
   }
   return '/';
@@ -79,12 +99,41 @@ export function App() {
   }
 
   if (user) {
+    const activeRoute: AppRoutePath = AUTH_PATHS.has(path as AppRoutePath)
+      ? (path as AppRoutePath)
+      : '/';
+
+    let pageContent: JSX.Element;
+    switch (activeRoute) {
+      case '/accounts':
+        pageContent = <AccountsPage csrfToken={csrfToken} />;
+        break;
+      case '/credit-cards':
+        pageContent = <CreditCardsPage csrfToken={csrfToken} />;
+        break;
+      case '/categories':
+        pageContent = <CategoriesPage csrfToken={csrfToken} />;
+        break;
+      case '/support':
+        pageContent = <SupportPage onNavigate={navigate} />;
+        break;
+      case '/settings':
+        pageContent = <SettingsPage user={user} csrfToken={csrfToken} />;
+        break;
+      default:
+        pageContent = <AuthenticatedHomePage user={user} onNavigate={navigate} />;
+        break;
+    }
+
     return (
-      <AuthenticatedHomePage
+      <AppShell
         user={user}
+        currentPath={activeRoute}
+        onNavigate={navigate}
         onLogout={handleLogout}
-        onNavigateHealth={() => navigate('/health')}
-      />
+      >
+        {pageContent}
+      </AppShell>
     );
   }
 

@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
 import { users } from '../../db/schema.js';
+import { seedDefaultCategories } from '../ledger/defaultCategories.js';
 import {
   hashPassword,
   normalizeEmail,
@@ -176,18 +177,27 @@ export async function registerAuthModule(
       const passwordHash = await hashPassword(parsed.data.password);
 
       try {
-        const [createdUser] = await options.db
-          .insert(users)
-          .values({
-            name: parsed.data.name,
-            emailNormalized,
-            passwordHash,
-          })
-          .returning({
-            id: users.id,
-            name: users.name,
-            email: users.emailNormalized,
-          });
+        const createdUser = await options.db.transaction(async (tx) => {
+          const [inserted] = await tx
+            .insert(users)
+            .values({
+              name: parsed.data.name,
+              emailNormalized,
+              passwordHash,
+            })
+            .returning({
+              id: users.id,
+              name: users.name,
+              email: users.emailNormalized,
+            });
+
+          if (!inserted) {
+            return null;
+          }
+
+          await seedDefaultCategories(tx, inserted.id);
+          return inserted;
+        });
 
         if (!createdUser) {
           return reply.status(400).send({

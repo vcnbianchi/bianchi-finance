@@ -8,6 +8,20 @@
       "when": 1797898746204,
       "tag": "0000_sturdy_eternity",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797942091673,
+      "tag": "0001_crazy_thunderball",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797944263380,
+      "tag": "0002_lazy_wendell_rand",
+      "breakpoints": true
     }
   ]
 }
