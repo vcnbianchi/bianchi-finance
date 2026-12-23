@@ -15,6 +15,8 @@ import { registerImportBatchRoutes } from './modules/documents/importBatchRoutes
 import { createS3FileStorageFromEnv } from './modules/documents/s3FileStorage.js';
 import { registerLedgerRoutes } from './modules/ledger/ledgerRoutes.js';
 import { registerReportingRoutes } from './modules/reporting/reportingRoutes.js';
+import { registerSharingRoutes } from './modules/sharing/sharingRoutes.js';
+import { linkPendingShareInvitationsForUser } from './modules/sharing/sharingService.js';
 
 export interface BuildAppOptions {
   pool: Pool;
@@ -77,6 +79,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     allowedOrigin: options.allowedOrigin ?? 'http://localhost:5173',
     authRateLimitMax: options.authRateLimitMax,
     authRateLimitWindowMs: options.authRateLimitWindowMs,
+    onUserRegistered: linkPendingShareInvitationsForUser,
   });
 
   await registerLedgerRoutes(app, {
@@ -112,6 +115,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     db,
     fileStorage,
     documentExtractor,
+    requireAuth,
+    requireCsrf,
+  });
+
+  await registerSharingRoutes(app, {
+    db,
     requireAuth,
     requireCsrf,
   });

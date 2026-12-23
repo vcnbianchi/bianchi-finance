@@ -7,7 +7,7 @@ import {
 import { and, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { statements, transactions } from '../../db/schema.js';
+import { statements, transactionShares, transactions } from '../../db/schema.js';
 import {
   LedgerHttpError,
   TRANSACTION_WITH_CARD_SELECT,
@@ -328,6 +328,20 @@ export async function registerTransactionRoutes(
           }
         }
 
+        if (existing.splitRule !== null) {
+          const forbiddenSharedEdit =
+            (parsed.data.type !== undefined && parsed.data.type !== existing.type) ||
+            (parsed.data.amountCents !== undefined &&
+              parsed.data.amountCents !== existing.amountCents);
+
+          if (forbiddenSharedEdit) {
+            throw new LedgerHttpError(
+              409,
+              'Esta transação está compartilhada. Para preservar a soma exata das cotas, não altere tipo ou valor total por aqui; utilize a tela de Transações Compartilhadas.',
+            );
+          }
+        }
+
         const nextType = (parsed.data.type ?? existing.type) as TransactionType;
         const mergedLinks = mergePatchTransactionLinks(
           {
@@ -350,16 +364,34 @@ export async function registerTransactionRoutes(
           ...mergedLinks,
         });
 
+        const now = new Date();
         const [saved] = await tx
           .update(transactions)
           .set({
             ...resolved.fields,
-            updatedAt: new Date(),
+            updatedAt: now,
           })
           .where(
             and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
           )
           .returning();
+
+        // Keep Owner's Transaction Share category synced when editing a shared transaction here.
+        if (existing.splitRule !== null && resolved.fields.categoryId !== existing.categoryId) {
+          await tx
+            .update(transactionShares)
+            .set({
+              categoryId: resolved.fields.categoryId,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(transactionShares.transactionId, existing.id),
+                eq(transactionShares.ownerUserId, actorUserId),
+                eq(transactionShares.role, 'owner'),
+              ),
+            );
+        }
 
         const affectedStatements = new Set<string>();
         if (existing.statementId) affectedStatements.add(existing.statementId);

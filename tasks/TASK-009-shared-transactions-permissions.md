@@ -1,7 +1,7 @@
 # TASK-009 — Compartilhamento de transações, Share Invitation, Split Rule e Field Projector
 
 - **ID:** TASK-009
-- **Status:** Ready
+- **Status:** Done
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M3 — Compartilhamento entre Usuários
 - **Dependências:** `TASK-004`
@@ -24,11 +24,11 @@ Implementar o compartilhamento seletivo de `Expense` e `Income` conforme `ADR-00
 
 ## Critérios de aceite
 
-- [ ] Soma das cotas em centavos diferente do valor total é rejeitada no servidor; sobra de centavos em divisão igualitária vai para o `Owner` por padrão e é editável (`CA-04`).
-- [ ] Convite nasce `pending` sem alterar o financeiro do convidado; ao aceitar, passa a integrar sua visão; ao recusar, fica `declined` sem alterar seu financeiro; envio de convite não revela se o e-mail já tem conta (`CA-04`, Cenário 2).
-- [ ] Resposta da API para `Editor` nunca contém `financial_account`, `credit_card`, `imported_document`, categoria ou notas privadas do `Owner` (`SEC-04`, Cenário 3).
-- [ ] Resposta da API para `Viewer (restricted)` nunca contém valor total, lista de outros participantes nem qualquer dado privado do `Owner` (`SEC-04`).
-- [ ] `Viewer` não consegue editar campos compartilhados (rejeitado com `403`), mas edita sua própria `Category` e notas privadas (`CA-04`).
+- [x] Soma das cotas em centavos diferente do valor total é rejeitada no servidor; sobra de centavos em divisão igualitária vai para o `Owner` por padrão e é editável (`CA-04`).
+- [x] Convite nasce `pending` sem alterar o financeiro do convidado; ao aceitar, passa a integrar sua visão; ao recusar, fica `declined` sem alterar seu financeiro; envio de convite não revela se o e-mail já tem conta (`CA-04`, Cenário 2).
+- [x] Resposta da API para `Editor` nunca contém `financial_account`, `credit_card`, `imported_document`, categoria ou notas privadas do `Owner` (`SEC-04`, Cenário 3).
+- [x] Resposta da API para `Viewer (restricted)` nunca contém valor total, lista de outros participantes nem qualquer dado privado do `Owner` (`SEC-04`).
+- [x] `Viewer` não consegue editar campos compartilhados (rejeitado com `403`), mas edita sua própria `Category` e notas privadas (`CA-04`).
 
 ## Estratégia de testes
 
@@ -41,7 +41,15 @@ Implementar o compartilhamento seletivo de `Expense` e `Income` conforme `ADR-00
 
 ## Arquivos relacionados
 
-- A definir na execução (módulo *Sharing & Settlements*, Authorizer/Field Projector, migrações SQL e UI de compartilhamento/convites).
+- `packages/shared/src/index.ts`, `packages/shared/src/index.test.ts`
+- `apps/api/src/db/client.ts`, `apps/api/src/db/schema.ts`, `apps/api/drizzle/0011_unknown_ben_grimm.sql`, `apps/api/src/config/logger.ts`
+- `apps/api/src/modules/auth/authPlugin.ts`, `apps/api/src/app.ts`
+- `apps/api/src/modules/ledger/ledgerFacade.ts`, `apps/api/src/modules/ledger/ledgerService.ts`, `apps/api/src/modules/ledger/ledgerRoutes.ts`, `apps/api/src/modules/ledger/transactionRoutes.ts`
+- `apps/api/src/modules/sharing/fieldProjector.ts`, `apps/api/src/modules/sharing/sharingService.ts`, `apps/api/src/modules/sharing/sharingRoutes.ts`
+- `apps/api/src/modules/sharing/fieldProjector.test.ts`, `apps/api/src/modules/sharing/sharing.test.ts`
+- `apps/web/vite.config.ts`, `apps/web/src/services/sharingClient.ts`, `apps/web/src/components/AppShell.tsx`, `apps/web/src/App.tsx`, `apps/web/src/pages/TransactionsPage.tsx`
+- `apps/web/src/components/sharing/ShareTransactionDialog.tsx`, `apps/web/src/components/sharing/EditSharedTransactionDialog.tsx`, `apps/web/src/components/sharing/MyShareMetadataDialog.tsx`, `apps/web/src/pages/SharedTransactionsPage.tsx`
+- `tasks/TASK-015-postgresql-rls-defense-in-depth.md`, `docs/SECURITY.md`, `docs/ROADMAP.md`, `docs/STATUS.md`
 
 ## Evidências esperadas
 
@@ -49,7 +57,14 @@ Implementar o compartilhamento seletivo de `Expense` e `Income` conforme `ADR-00
 
 ## Evidências de validação
 
-- Pendente.
+- **2026-12-23:**
+  - `DP-04` (RLS no PostgreSQL) reavaliada com o responsável humano: mantida sem RLS durante o MVP e registrada como tarefa pós-MVP em [`TASK-015`](./TASK-015-postgresql-rls-defense-in-depth.md).
+  - Migração `0011_unknown_ben_grimm.sql` (`transaction_shares` com constraints core de papel, visibilidade, status, moeda `BRL`, percentuais em *basis points* e unicidades parciais + `transactions.split_rule` e `transactions.private_notes`) aplicada em `bianchi_finance` e `bianchi_finance_test`.
+  - Revisada via `$ponytail-review` e `$code-review` (Standards + Spec), com todos os apontamentos resolvidos: proteção em `PATCH /transactions/:id` (`409` ao tentar alterar tipo/valor de transação compartilhada + sincronização da categoria do `Owner`), contagem e reatribuição de `transaction_shares.category_id` em `DELETE /categories/:id`, lock e leitura SQL filtrados por `actorUserId` via `EXISTS`/`INNER JOIN ... FOR UPDATE OF t`, redação completa de `shareAmountCents`/`invitedEmailNormalized` no logger (`SEC-09`), remoção de `pending_reconfirmation` prematuro do Authorizer, guarda de `amountCents < 2` em `ShareTransactionDialog`, suporte às 3 `Split Rule`s em `EditSharedTransactionDialog` (preservando regra ao editar apenas descrição), exibição de participantes no convite `full` e cobertura completa de `Viewer (full)` aceito.
+  - `mise exec -- pnpm typecheck`: **4/4** concluídos sem erros.
+  - `mise exec -- pnpm build`: **3/3** concluídos sem erros (`@bianchi-finance/shared`, `@bianchi-finance/api`, `@bianchi-finance/web`).
+  - `mise exec -- pnpm test`: **68/68** testes passando (`@bianchi-finance/shared`: 7, `@bianchi-finance/web`: 7, `@bianchi-finance/api`: 54, incluindo testes unitários em `fieldProjector.test.ts` e integração multiusuário em `sharing.test.ts` contra PostgreSQL e MinIO reais provando `CA-04`, `SEC-02`, `SEC-03`, `SEC-04`, `SEC-09`, anti-enumeração de e-mails, auto-vinculação no cadastro e Cenários 2 e 3).
+  - _Observação:_ etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário (sincronização visual registrada como pendência em `docs/STATUS.md`).
 
 ## Decisões relevantes
 

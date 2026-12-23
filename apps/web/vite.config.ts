@@ -48,6 +48,14 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/share-invitations': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/shared-transactions': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 });

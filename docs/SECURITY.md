@@ -186,7 +186,7 @@ Todas as 5 decisões levantadas pela análise foram aprovadas pelo responsável 
 1. **DP-01 — Alteração pós-aceite em transação compartilhada (M3):** qualquer alteração de valor total ou divisão de uma transação já aceita coloca a participação afetada em **`pending_reconfirmation`**, exigindo novo aceite do participante antes de atualizar o saldo dele (com notificação e `Audit Entry`).
 2. **DP-02 — Remoção de participante com `Settlement` existente (M3):** a remoção direta é **bloqueada**, exigindo ajuste ou cancelamento explícito para preservar a integridade contábil já liquidada.
 3. **DP-03 — Retenção de PDF de `Import Batch` cancelado ou abandonado (M2):** o PDF é **excluído fisicamente de imediato** ao cancelar o lote, e **após 7 dias** caso um lote fique abandonado sem confirmação.
-4. **DP-04 — PostgreSQL *Row-Level Security* (RLS):** na M1, adotar constraints/índices/views no PostgreSQL + validação obrigatória por `actorUserId` nos repositórios, e reavaliar a ativação de RLS antes da Fatia M3.
+4. **DP-04 — PostgreSQL *Row-Level Security* (RLS):** manter **sem RLS** durante o MVP (adotando constraints/índices/views no PostgreSQL Core + validação obrigatória por `actorUserId` + **Authorizer / Field Projector** no servidor com testes negativos de isolamento). Reavaliado em 2026-12-23 antes da Fatia M3 e postergado para pós-MVP em [`tasks/TASK-015-postgresql-rls-defense-in-depth.md`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md).
 5. **DP-05 — Janela de retenção de backups:** retenção rotativa de **30 dias** para backups diários criptografados (`pg_dump` e bucket S3 privado), equilibrando recuperação de desastres e conformidade de exclusão (LGPD).
 
 _Nenhuma decisão de segurança pendente no momento._

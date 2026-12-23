@@ -127,6 +127,174 @@ export interface ConfirmImportBatchResponse {
   alreadyConfirmed: boolean;
 }
 
+export const SPLIT_RULES = ['equal', 'fixed_amount', 'percentage'] as const;
+export type SplitRule = (typeof SPLIT_RULES)[number];
+
+export const SPLIT_RULE_LABELS: Record<SplitRule, string> = {
+  equal: 'Igualitária',
+  fixed_amount: 'Valor fixo',
+  percentage: 'Percentual',
+};
+
+export const PARTICIPANT_ROLES = ['owner', 'editor', 'viewer'] as const;
+export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number];
+
+export const INVITABLE_PARTICIPANT_ROLES = ['editor', 'viewer'] as const;
+export type InvitableParticipantRole = (typeof INVITABLE_PARTICIPANT_ROLES)[number];
+
+export const PARTICIPANT_ROLE_LABELS: Record<ParticipantRole, string> = {
+  owner: 'Proprietário',
+  editor: 'Editor',
+  viewer: 'Visualizador',
+};
+
+export const VISIBILITY_SCOPES = ['full', 'restricted'] as const;
+export type VisibilityScope = (typeof VISIBILITY_SCOPES)[number];
+
+export const VISIBILITY_SCOPE_LABELS: Record<VisibilityScope, string> = {
+  full: 'Completa',
+  restricted: 'Restrita à própria cota',
+};
+
+export const INVITATION_STATUSES = [
+  'accepted',
+  'pending',
+  'declined',
+  'pending_reconfirmation',
+] as const;
+export type InvitationStatus = (typeof INVITATION_STATUSES)[number];
+
+export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
+  accepted: 'Aceito',
+  pending: 'Pendente',
+  declined: 'Recusado',
+  pending_reconfirmation: 'Aguardando reconfirmação',
+};
+
+export type ShareableTransactionType = 'income' | 'expense';
+
+export interface MyShareDto {
+  id: string;
+  shareAmountCents: number;
+  sharePercentageBps?: number | null;
+  invitationStatus: InvitationStatus;
+  categoryId: string | null;
+  privateNotes: string | null;
+}
+
+export interface SharedParticipantSummaryDto {
+  shareId: string;
+  /**
+   * Anti-enumeration: for pending/declined invites visible to the Owner, shows invitedEmail;
+   * for accepted participants, shows participant name. Never reveals whether an unaccepted e-mail has an account.
+   */
+  displayName: string;
+  invitedEmail?: string;
+  role: ParticipantRole;
+  visibilityScope: VisibilityScope;
+  invitationStatus: InvitationStatus;
+  shareAmountCents: number;
+  sharePercentageBps: number | null;
+}
+
+export interface SharedTransactionOwnerPrivateDto {
+  financialAccountId: string | null;
+  creditCardId: string | null;
+  statementId: string | null;
+  importedDocumentId: string | null;
+  categoryId: string | null;
+  privateNotes: string | null;
+}
+
+export interface SharedTransactionOwnerViewDto {
+  id: string;
+  type: ShareableTransactionType;
+  description: string;
+  occurredOn: string;
+  currencyCode: string;
+  totalAmountCents: number;
+  splitRule: SplitRule;
+  sharedBy: { id: string; name: string };
+  viewerRole: 'owner';
+  visibilityScope: 'full';
+  myShare: MyShareDto;
+  ownerPrivate: SharedTransactionOwnerPrivateDto;
+  participants: SharedParticipantSummaryDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedTransactionFullParticipantViewDto {
+  id: string;
+  type: ShareableTransactionType;
+  description: string;
+  occurredOn: string;
+  currencyCode: string;
+  totalAmountCents: number;
+  splitRule: SplitRule;
+  sharedBy: { id: string; name: string };
+  viewerRole: 'editor' | 'viewer';
+  visibilityScope: 'full';
+  myShare: MyShareDto;
+  participants: SharedParticipantSummaryDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedTransactionRestrictedViewerDto {
+  id: string;
+  type: ShareableTransactionType;
+  description: string;
+  occurredOn: string;
+  currencyCode: string;
+  sharedBy: { id: string; name: string };
+  viewerRole: 'viewer';
+  visibilityScope: 'restricted';
+  myShare: Omit<MyShareDto, 'sharePercentageBps'>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SharedTransactionViewDto =
+  | SharedTransactionOwnerViewDto
+  | SharedTransactionFullParticipantViewDto
+  | SharedTransactionRestrictedViewerDto;
+
+export interface ShareInvitationFullDto {
+  shareId: string;
+  transactionId: string;
+  type: ShareableTransactionType;
+  description: string;
+  occurredOn: string;
+  currencyCode: string;
+  sharedBy: { id: string; name: string };
+  role: InvitableParticipantRole;
+  visibilityScope: 'full';
+  invitationStatus: 'pending';
+  myShareAmountCents: number;
+  totalAmountCents: number;
+  splitRule: SplitRule;
+  participants: SharedParticipantSummaryDto[];
+  createdAt: string;
+}
+
+export interface ShareInvitationRestrictedDto {
+  shareId: string;
+  transactionId: string;
+  type: ShareableTransactionType;
+  description: string;
+  occurredOn: string;
+  currencyCode: string;
+  sharedBy: { id: string; name: string };
+  role: 'viewer';
+  visibilityScope: 'restricted';
+  invitationStatus: 'pending';
+  myShareAmountCents: number;
+  createdAt: string;
+}
+
+export type ShareInvitationDto = ShareInvitationFullDto | ShareInvitationRestrictedDto;
+
 export interface YearMonth {
   year: number;
   month: number;
@@ -303,6 +471,7 @@ export interface TransactionDto {
   installmentNumber: number | null;
   totalInstallments: number | null;
   importedDocumentId: string | null;
+  splitRule: SplitRule | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -572,4 +741,121 @@ export function splitInstallmentCents(
   return Array.from({ length: totalInstallments }, (_, index) =>
     index === 0 ? baseCents + remainderCents : baseCents,
   );
+}
+
+/**
+ * Splits a positive integer amount in cents equally across `participantCount` participants (>= 2).
+ * Remainder cents go to `remainderRecipientIndex` (default 0 = Owner) so the sum equals totalAmountCents exactly.
+ */
+export function calculateEqualSplitCents(
+  totalAmountCents: number,
+  participantCount: number,
+  remainderRecipientIndex: number = 0,
+): number[] {
+  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) {
+    throw new RangeError('Total amount must be a positive safe integer in cents.');
+  }
+  if (!Number.isInteger(participantCount) || participantCount < 2) {
+    throw new RangeError('Participant count must be an integer of at least 2.');
+  }
+  if (totalAmountCents < participantCount) {
+    throw new RangeError('Total amount in cents must be at least 1 cent per participant.');
+  }
+  if (
+    !Number.isInteger(remainderRecipientIndex) ||
+    remainderRecipientIndex < 0 ||
+    remainderRecipientIndex >= participantCount
+  ) {
+    throw new RangeError('Remainder recipient index is out of bounds.');
+  }
+
+  const base = Math.floor(totalAmountCents / participantCount);
+  const remainder = totalAmountCents % participantCount;
+
+  return Array.from({ length: participantCount }, (_, index) =>
+    index === remainderRecipientIndex ? base + remainder : base,
+  );
+}
+
+/**
+ * Splits a positive integer amount in cents according to basis-point percentages (sum = 10000 = 100.00%).
+ * Remainder cents go to `remainderRecipientIndex` (default 0 = Owner) so the sum equals totalAmountCents exactly.
+ */
+export function calculatePercentageSplitCents(
+  totalAmountCents: number,
+  percentagesBps: readonly number[],
+  remainderRecipientIndex: number = 0,
+): number[] {
+  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) {
+    throw new RangeError('Total amount must be a positive safe integer in cents.');
+  }
+  if (percentagesBps.length < 2) {
+    throw new RangeError('At least 2 participants are required for percentage split.');
+  }
+  if (
+    !Number.isInteger(remainderRecipientIndex) ||
+    remainderRecipientIndex < 0 ||
+    remainderRecipientIndex >= percentagesBps.length
+  ) {
+    throw new RangeError('Remainder recipient index is out of bounds.');
+  }
+
+  let bpsSum = 0;
+  for (const bps of percentagesBps) {
+    if (!Number.isInteger(bps) || bps < 1 || bps > 9999) {
+      throw new RangeError('Each percentage must be between 0.01% (1 bps) and 99.99% (9999 bps).');
+    }
+    bpsSum += bps;
+  }
+  if (bpsSum !== 10000) {
+    throw new RangeError('Percentages must sum to exactly 100.00% (10000 bps).');
+  }
+
+  const shares = percentagesBps.map((bps) => Math.floor((totalAmountCents * bps) / 10000));
+  const allocated = shares.reduce((acc, value) => acc + value, 0);
+  const remainder = totalAmountCents - allocated;
+  shares[remainderRecipientIndex] = shares[remainderRecipientIndex]! + remainder;
+
+  if (shares.some((cents) => cents <= 0)) {
+    throw new RangeError('Every participant share must be at least 1 cent.');
+  }
+
+  return shares;
+}
+
+/**
+ * Formats integer cents into a plain pt-BR decimal string for editable inputs (e.g., 12345 -> "123,45").
+ */
+export function formatCentsForInput(cents: number): string {
+  if (!Number.isSafeInteger(cents)) return '0,00';
+  return (cents / 100).toFixed(2).replace('.', ',');
+}
+
+/**
+ * Parses a pt-BR or decimal percentage string ("50", "33,33", "12.5%") into integer basis points (1..9999).
+ * Returns null if invalid or outside 0.01%..99.99%.
+ */
+export function parsePercentToBps(raw: string): number | null {
+  const cleaned = raw.replace(/%/g, '').replace(/\s+/g, '').replace(',', '.').trim();
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(cleaned)) return null;
+  const [whole, frac = ''] = cleaned.split('.');
+  const bps = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+  return Number.isInteger(bps) && bps >= 1 && bps <= 9999 ? bps : null;
+}
+
+/**
+ * Validates that every share is a positive integer in cents and their exact sum equals totalAmountCents.
+ */
+export function validateExactSplitSum(
+  totalAmountCents: number,
+  shareAmountsCents: readonly number[],
+): boolean {
+  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) return false;
+  if (shareAmountsCents.length < 2) return false;
+  let sum = 0;
+  for (const share of shareAmountsCents) {
+    if (!Number.isSafeInteger(share) || share <= 0) return false;
+    sum += share;
+  }
+  return sum === totalAmountCents;
 }

@@ -24,6 +24,7 @@ Cada tarefa vive em seu próprio arquivo versionado em `tasks/TASK-NNN-<slug>.md
 | 8b. Ajustes e Ciclo de Vida | M4 | [`TASK-012`](../tasks/TASK-012-refunds-and-reimbursements.md) | Estornos (`Refund`) e Reembolsos (`Reimbursement`) | `TASK-004`, `TASK-011` | `Backlog` |
 | 8b. Ajustes e Ciclo de Vida | M4 | [`TASK-013`](../tasks/TASK-013-account-deletion-anonymization.md) | Exclusão definitiva de conta e anonimização em transações compartilhadas | `TASK-007`, `TASK-009` | `Backlog` |
 | 9. Integração e Testes Finais | M1–M4 | [`TASK-014`](../tasks/TASK-014-e2e-security-backup-verification.md) | Suíte E2E (Playwright), verificação dos 8 cenários de segurança e backup/restauração | `TASK-006`, `TASK-008`, `TASK-011`, `TASK-012`, `TASK-013` | `Backlog` |
+| 10. Hardening Pós-MVP | Pós-MVP | [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md) | Ativação de *Row-Level Security* (RLS) no PostgreSQL como defesa em profundidade (`DP-04`) | `TASK-014` | `Backlog` |
 
 ---
 
@@ -79,5 +80,5 @@ A sequência mais longa de dependências bloqueadoras é composta por **9 tarefa
 - **Antes de `TASK-001`:** gerenciador de pacotes do monorepo definido como **`pnpm` workspaces** (gerenciado via `mise`).
 - **Em toda tarefa com telas de Frontend (`TASK-001` a `TASK-013`):** criar protótipos fiéis no **Paper** e obter aprovação humana antes de implementar as telas em React / Fluent UI.
 - **Em toda tarefa com APIs de terceiros/frameworks:** consultar a documentação da versão instalada via **Context7** (quando disponível) conforme protocolo em `AGENTS.md`.
-- **Antes de `TASK-009` (início da Fatia M3):** reavaliar `DP-04` (ativação opcional de *Row-Level Security* no PostgreSQL).
+- **Antes de `TASK-009` (início da Fatia M3):** `DP-04` reavaliada em 2026-12-23 — mantida sem RLS no MVP e registrada para pós-MVP em [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md).
 - **Regra de conclusão:** nenhuma tarefa pode ir para `Done` sem critérios de aceite verificados e evidências reais registradas no arquivo da tarefa e em [`docs/STATUS.md`](./STATUS.md).

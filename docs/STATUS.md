@@ -4,7 +4,7 @@
 
 ## 1. Objetivo atual
 
-**Fatia M2 concluída (`TASK-007` e `TASK-008`).** Preparar o início da **Fatia M3** (Compartilhamento Controlado e Permissões Assimétricas) com a próxima tarefa `Ready`: [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md), após reavaliar `DP-04` (ativação de RLS no PostgreSQL).
+**Fatia M3 em andamento:** concluída [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) (Compartilhamento de transações, `Share Invitation`, `Split Rule` e **Authorizer + Field Projector**). Próxima tarefa `Ready`: [`TASK-010`](../tasks/TASK-010-audit-reconfirmation-removal.md) (`Audit Entry` filtrado, reconfirmação pós-aceite `DP-01` e remoção/cancelamento `DP-02`).
 
 ## 2. Tarefa em andamento
 
@@ -12,13 +12,13 @@ Nenhuma tarefa em andamento no momento.
 
 ## 3. Última entrega concluída
 
-**[`TASK-008`](../tasks/TASK-008-pdf-extraction-import-batch.md) — Extrator desacoplado (`DocumentExtractorPort`) e revisão de `Import Batch` com duplicidades — Fecha a Fatia M2 (`Status: Done`, 2026-12-23):**
+**[`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) — Compartilhamento de transações, `Share Invitation`, `Split Rule` e Field Projector (`Status: Done`, 2026-12-23):**
 
-- Definida interface substituível `DocumentExtractorPort` (`ADR-0004`) e implementado `DeterministicPdfExtractor` com `unpdf` (limites de 50 páginas, 500k caracteres de texto extraído e timeout de 10s com destruição segura de `loadingTask`, suporte a faturas, extratos incluindo `R$ -`/`R$ +` e cupons fiscais em `pt-BR`/`BRL`) + camada de validação estrita/anti-XSS `validateExtractionOutput` (`SEC-08`, Cenário 7).
-- Criadas e endurecidas as tabelas `import_batches` (`warnings` nativo `jsonb`), `import_batch_items` (`currency_code = 'BRL'` + `CHECK` proibindo `income` em cartão) e coluna nullable `transactions.imported_document_id` (`ON DELETE SET NULL`) nas migrações `0009_dapper_jocasta.sql` e `0010_concerned_mulholland_black.sql` (aplicadas em `bianchi_finance` e `bianchi_finance_test`), com índice único `(owner_user_id, idempotency_key)` impedindo confirmação dupla.
-- Implementado módulo de revisão de `Import Batch` (`POST /imported-documents/:id/import-batch`, `GET /import-batches`, `GET /import-batches/:id`, `PATCH /import-batches/:id/items/:itemId`, `POST /import-batches/:id/confirm`, `POST /import-batches/:id/cancel`) via fachada limpa `ledgerImportFacade.ts` (`ADR-0002`), `duplicateMatcher.ts`, detecção de duplicidades em 3 camadas (alerta `SHA-256`, heurística `possible_duplicate` recalculada também ao editar itens e confirmação atômica idempotente com `SELECT ... FOR UPDATE`), além da política `DP-03` atômica (`FOR UPDATE` no cancelamento imediato, auto-cancelamento ao excluir PDF aberto e rotina `cleanupAbandonedImportBatches` de 7 dias em `server.ts`).
-- Criado fluxo completo de revisão em `apps/web` (`ImportBatchReviewPanel.tsx`, `ImportBatchItemRow.tsx`, `destinationSelect.ts`, `DocumentsPage.tsx` com destino padrão opcional na extração, `documentsClient.ts` e proxy `/import-batches`) com flush de edições pendentes antes de confirmar e chave de idempotência estável *(etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário)*.
-- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**63/63** passando), com todos os apontamentos do `$ponytail-review` e `$code-review` (Standards e Spec) resolvidos.
+- Reavaliada decisão `DP-04` (mantida sem RLS no MVP; criada tarefa pós-MVP [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md) e atualizados `docs/SECURITY.md` e `docs/ROADMAP.md`).
+- Criada tabela `transaction_shares` + colunas `transactions.split_rule` e `transactions.private_notes` na migração `0011_unknown_ben_grimm.sql` (aplicada em `bianchi_finance` e `bianchi_finance_test`) com constraints core (`role`, `visibility_scope`, `invitation_status`, `currency_code = 'BRL'`, `share_percentage_bps` e índices únicos parciais).
+- Implementada matemática inteira exata de `Split Rule` (`equal`, `fixed_amount`, `percentage`, `calculateEqualSplitCents`, `calculatePercentageSplitCents`, `validateExactSplitSum`, `parsePercentToBps`, `formatCentsForInput`) em `@bianchi-finance/shared`, **Authorizer + Field Projector** central (`apps/api/src/modules/sharing/fieldProjector.ts`) com *whitelisting* estrito por `Participant Role × Visibility Scope`, anti-enumeração de e-mails, auto-vinculação de convites pendentes no cadastro (`onUserRegistered`), proteção de invariantes em `PATCH /transactions/:id` e reatribuição de `transaction_shares.category_id` em `DELETE /categories/:id`, além da redação completa dos novos campos no logger (`SEC-09`).
+- Criadas interfaces Fluent UI (`pt-BR`, `BRL`): `ShareTransactionDialog.tsx` integrada a `TransactionsPage.tsx` e página `/shared` (`SharedTransactionsPage.tsx`, `EditSharedTransactionDialog.tsx`, `MyShareMetadataDialog.tsx`) *(etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário)*.
+- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**68/68** passando), com todos os apontamentos do `$ponytail-review` e `$code-review` (Standards e Spec) resolvidos.
 
 ## 4. Bloqueios
 
@@ -26,25 +26,25 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- **Sincronização pendente no Paper:** sincronizar no Paper as telas entregues com etapa pulada a pedido (`Revisão de Import Batch`, `Documentos`, `Dashboard`, `Transações`, fluxo parcelado e modal de detalhes da compra parcelada) além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`).
-- Antes de iniciar [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) (Fatia M3): reavaliar `DP-04` (ativação de RLS no PostgreSQL).
+- **Sincronização pendente no Paper:** sincronizar no Paper as telas entregues com etapa pulada a pedido (`Compartilhadas`, modal de compartilhamento, `Revisão de Import Batch`, `Documentos`, `Dashboard`, `Transações`, fluxo parcelado e modal de detalhes da compra parcelada) além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`).
+- _`DP-04` (RLS no PostgreSQL) reavaliada em 2026-12-23: mantida sem RLS durante o MVP e registrada como tarefa pós-MVP em [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md)._
 
 ## 6. Próximas tarefas
 
-- **Pronta agora (`Ready` — Fatia M3):** [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) — Compartilhamento de transações, `Share Invitation`, `Split Rule` e **Field Projector** *(reavaliar `DP-04` antes de codificar)*.
-- **Sequência da Fatia M3–M4 e E2E (`Backlog`):** `TASK-010` a `TASK-014` (ver [`docs/ROADMAP.md`](./ROADMAP.md)).
+- **Pronta agora (`Ready` — Fatia M3):** [`TASK-010`](../tasks/TASK-010-audit-reconfirmation-removal.md) — `Audit Entry` filtrado, reconfirmação pós-aceite (`DP-01`) e remoção/cancelamento (`DP-02`).
+- **Sequência da Fatia M3–M4, E2E e Pós-MVP (`Backlog`):** `TASK-011` a `TASK-015` (ver [`docs/ROADMAP.md`](./ROADMAP.md)).
 
 ## 7. Estado dos testes
 
-- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **63/63 testes passando** (`@bianchi-finance/shared`: 6, `@bianchi-finance/api`: 50 com PostgreSQL, MinIO e `unpdf` reais em Docker cobrindo `/health`, `CA-01`, `CA-02`, `CA-03`, `CA-05`, `VIEW`s SQL do Dashboard, upload/download/exclusão física de PDFs privados, extração determinística + revisão de `Import Batch` com duplicidades, confirmação concorrente idempotente, `DP-03`, `SEC-01`, `SEC-02`, `SEC-03`, `SEC-05`, `SEC-06`, `SEC-07`, `SEC-08`, `SEC-09` e constraints PostgreSQL Core, `@bianchi-finance/web`: 7).
+- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **68/68 testes passando** (`@bianchi-finance/shared`: 7, `@bianchi-finance/api`: 54 com PostgreSQL, MinIO e `unpdf` reais em Docker cobrindo `/health`, `CA-01`, `CA-02`, `CA-03`, `CA-04`, `CA-05`, `VIEW`s SQL do Dashboard, upload/download/exclusão física de PDFs privados, extração + revisão de `Import Batch` com duplicidades, compartilhamento assimétrico + **Authorizer / Field Projector** + `Share Invitation` + `Split Rule`, `DP-03`, `SEC-01`, `SEC-02`, `SEC-03`, `SEC-04`, `SEC-05`, `SEC-06`, `SEC-07`, `SEC-08`, `SEC-09` e constraints PostgreSQL Core, `@bianchi-finance/web`: 7).
 - **Build & Typecheck:** `pnpm typecheck` (`4/4`) e `pnpm build` (`3/3`) verdes.
 - **E2E (`Playwright`):** ainda não configurado (previsto na `TASK-014`).
 
 ## 8. Referência ao último commit relevante
 
+- `43bfe57` (2026-12-23) — `feat: implement decoupled PDF extractor and Import Batch review with duplicate detection (TASK-008)`
 - `3ea8826` (2026-12-23) — `feat: implement basic dashboard and private PDF upload storage (TASK-006, TASK-007)`
-- `0bf495a` (2026-12-23) — `feat: implement credit card installment purchases and installment tracking` (`TASK-005`)
-- _Este commit inclui a entrega completa e revisada de `TASK-008` (fechamento da Fatia M2)._
+- _Este commit inclui a entrega completa e revisada de `TASK-009` (início da Fatia M3) e criação de `TASK-015` (`DP-04` pós-MVP)._
 
 ---
 

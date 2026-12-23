@@ -10,6 +10,7 @@ import { HealthStatusPage } from './pages/HealthStatusPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SharedTransactionsPage } from './pages/SharedTransactionsPage';
 import { SupportPage } from './pages/SupportPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { fetchCurrentUser, logoutSession } from './services/authClient';
@@ -17,6 +18,7 @@ import { fetchCurrentUser, logoutSession } from './services/authClient';
 const AUTH_PATHS = new Set<AppRoutePath>([
   '/',
   '/transactions',
+  '/shared',
   '/accounts',
   '/credit-cards',
   '/categories',
@@ -111,6 +113,9 @@ export function App() {
     switch (activeRoute) {
       case '/transactions':
         pageContent = <TransactionsPage csrfToken={csrfToken} />;
+        break;
+      case '/shared':
+        pageContent = <SharedTransactionsPage csrfToken={csrfToken} />;
         break;
       case '/accounts':
         pageContent = <AccountsPage csrfToken={csrfToken} />;

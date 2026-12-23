@@ -38,6 +38,11 @@ export interface AuthPluginOptions {
   allowedOrigin: string;
   authRateLimitMax?: number;
   authRateLimitWindowMs?: number;
+  onUserRegistered?: (
+    tx: Parameters<Parameters<DatabaseClient['db']['transaction']>[0]>[0],
+    userId: string,
+    emailNormalized: string,
+  ) => Promise<void>;
 }
 
 const registerBodySchema = z.object({
@@ -196,6 +201,9 @@ export async function registerAuthModule(
           }
 
           await seedDefaultCategories(tx, inserted.id);
+          if (options.onUserRegistered) {
+            await options.onUserRegistered(tx, inserted.id, emailNormalized);
+          }
           return inserted;
         });
 

@@ -251,6 +251,8 @@ export const transactions = pgTable(
     importedDocumentId: uuid('imported_document_id').references(() => importedDocuments.id, {
       onDelete: 'set null',
     }),
+    splitRule: text('split_rule'),
+    privateNotes: text('private_notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -314,6 +316,93 @@ export const transactions = pgTable(
           AND ${table.installmentNumber} BETWEEN 1 AND ${table.totalInstallments}
         )
       )`,
+    ),
+    check(
+      'transactions_split_rule_valid',
+      sql`(${table.splitRule} IS NULL OR (${table.splitRule} IN ('equal', 'fixed_amount', 'percentage') AND ${table.type} IN ('income', 'expense')))`,
+    ),
+    check(
+      'transactions_private_notes_len',
+      sql`(${table.privateNotes} IS NULL OR length(${table.privateNotes}) <= 1000)`,
+    ),
+  ],
+);
+
+export const transactionShares = pgTable(
+  'transaction_shares',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    transactionId: uuid('transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    participantUserId: uuid('participant_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    invitedEmailNormalized: text('invited_email_normalized').notNull(),
+    role: text('role').notNull(),
+    visibilityScope: text('visibility_scope').notNull().default('full'),
+    invitationStatus: text('invitation_status').notNull().default('pending'),
+    shareAmountCents: bigint('share_amount_cents', { mode: 'number' }).notNull(),
+    sharePercentageBps: integer('share_percentage_bps'),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    privateNotes: text('private_notes'),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('transaction_shares_tx_email_uidx').on(
+      table.transactionId,
+      table.invitedEmailNormalized,
+    ),
+    uniqueIndex('transaction_shares_tx_participant_uidx')
+      .on(table.transactionId, table.participantUserId)
+      .where(sql`${table.participantUserId} IS NOT NULL`),
+    uniqueIndex('transaction_shares_tx_owner_role_uidx')
+      .on(table.transactionId)
+      .where(sql`${table.role} = 'owner'`),
+    index('transaction_shares_participant_status_idx').on(
+      table.participantUserId,
+      table.invitationStatus,
+    ),
+    index('transaction_shares_invited_email_unlinked_idx')
+      .on(table.invitedEmailNormalized)
+      .where(sql`${table.participantUserId} IS NULL`),
+    index('transaction_shares_owner_idx').on(table.ownerUserId),
+    check('transaction_shares_role_valid', sql`${table.role} IN ('owner', 'editor', 'viewer')`),
+    check(
+      'transaction_shares_visibility_valid',
+      sql`${table.visibilityScope} IN ('full', 'restricted')`,
+    ),
+    check(
+      'transaction_shares_visibility_by_role',
+      sql`(${table.role} = 'viewer' OR ${table.visibilityScope} = 'full')`,
+    ),
+    check(
+      'transaction_shares_status_valid',
+      sql`${table.invitationStatus} IN ('accepted', 'pending', 'declined', 'pending_reconfirmation')`,
+    ),
+    check(
+      'transaction_shares_owner_accepted',
+      sql`(${table.role} <> 'owner' OR (${table.invitationStatus} = 'accepted' AND ${table.participantUserId} = ${table.ownerUserId}))`,
+    ),
+    check('transaction_shares_amount_positive', sql`${table.shareAmountCents} > 0`),
+    check('transaction_shares_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check(
+      'transaction_shares_percentage_bps_valid',
+      sql`(${table.sharePercentageBps} IS NULL OR ${table.sharePercentageBps} BETWEEN 1 AND 9999)`,
+    ),
+    check(
+      'transaction_shares_email_valid',
+      sql`${table.invitedEmailNormalized} = lower(btrim(${table.invitedEmailNormalized})) AND position('@' in ${table.invitedEmailNormalized}) > 1`,
+    ),
+    check(
+      'transaction_shares_notes_len',
+      sql`(${table.privateNotes} IS NULL OR length(${table.privateNotes}) <= 1000)`,
     ),
   ],
 );
@@ -652,6 +741,7 @@ export type StatementRecord = typeof statements.$inferSelect;
 export type CategoryRecord = typeof categories.$inferSelect;
 export type InstallmentPurchaseRecord = typeof installmentPurchases.$inferSelect;
 export type TransactionRecord = typeof transactions.$inferSelect;
+export type TransactionShareRecord = typeof transactionShares.$inferSelect;
 export type ImportedDocumentRecord = typeof importedDocuments.$inferSelect;
 export type ImportBatchRecord = typeof importBatches.$inferSelect;
 export type ImportBatchItemRecord = typeof importBatchItems.$inferSelect;

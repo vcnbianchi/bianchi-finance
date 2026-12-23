@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CURRENCY_CODE,
   DEFAULT_LOCALE,
+  calculateEqualSplitCents,
+  calculatePercentageSplitCents,
   formatCentsBrl,
+  formatCentsForInput,
   formatFileSizeBr,
   formatIsoDateBr,
   maskBrlCurrencyInput,
   parseBrlInputToCents,
+  parsePercentToBps,
   shiftYearMonth,
   splitInstallmentCents,
+  validateExactSplitSum,
 } from './index.js';
 
 describe('shared constants and BRL helpers', () => {
@@ -79,5 +84,37 @@ describe('shared constants and BRL helpers', () => {
     expect(() => splitInstallmentCents(1, 2)).toThrow(RangeError);
     expect(() => splitInstallmentCents(0, 2)).toThrow(RangeError);
     expect(() => splitInstallmentCents(10.5, 2)).toThrow(RangeError);
+  });
+
+  it('calculates exact equal and percentage Split Rules with editable remainder recipient (CA-04)', () => {
+    // R$ 100,00 / 3 -> Owner (index 0) gets remainder by default
+    expect(calculateEqualSplitCents(10000, 3)).toEqual([3334, 3333, 3333]);
+    // Remainder moved to index 2
+    expect(calculateEqualSplitCents(10000, 3, 2)).toEqual([3333, 3333, 3334]);
+    expect(validateExactSplitSum(10000, [3334, 3333, 3333])).toBe(true);
+    expect(validateExactSplitSum(10000, [3333, 3333, 3333])).toBe(false);
+    expect(validateExactSplitSum(10000, [10000, 0])).toBe(false);
+
+    // Percentage split: 33.33% / 33.33% / 33.34% on R$ 100,01 (10001 cents)
+    const pctShares = calculatePercentageSplitCents(10001, [3334, 3333, 3333]);
+    expect(pctShares.reduce((a, b) => a + b, 0)).toBe(10001);
+    expect(pctShares[0]).toBe(3335); // Owner receives rounding remainder
+
+    const pctMoved = calculatePercentageSplitCents(10001, [3334, 3333, 3333], 1);
+    expect(pctMoved.reduce((a, b) => a + b, 0)).toBe(10001);
+    expect(pctMoved[1]).toBe(3334);
+
+    // Invalid percentages / amounts rejected
+    expect(() => calculatePercentageSplitCents(10000, [5000, 4999])).toThrow(RangeError);
+    expect(() => calculateEqualSplitCents(2, 3)).toThrow(RangeError);
+    expect(() => calculatePercentageSplitCents(10, [9900, 100])).toThrow(RangeError);
+
+    expect(formatCentsForInput(12345)).toBe('123,45');
+    expect(parsePercentToBps('50')).toBe(5000);
+    expect(parsePercentToBps('33,33%')).toBe(3333);
+    expect(parsePercentToBps('0,5')).toBe(50);
+    expect(parsePercentToBps('100')).toBeNull();
+    expect(parsePercentToBps('0')).toBeNull();
+    expect(parsePercentToBps('abc')).toBeNull();
   });
 });

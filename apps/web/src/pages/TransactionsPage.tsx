@@ -37,9 +37,11 @@ import {
   DismissRegular,
   EditRegular,
   MoreVerticalRegular,
+  PeopleRegular,
   ReceiptRegular,
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ShareTransactionDialog } from '../components/sharing/ShareTransactionDialog.js';
 import { InstallmentBadgeButton } from '../components/transactions/InstallmentBadgeButton.js';
 import { InstallmentPurchaseDetailsDialog } from '../components/transactions/InstallmentPurchaseDetailsDialog.js';
 import { TransactionFiltersBar } from '../components/transactions/TransactionFiltersBar.js';
@@ -182,6 +184,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
   const [editingTx, setEditingTx] = useState<TransactionDto | null>(null);
 
   const [deletingTx, setDeletingTx] = useState<TransactionDto | null>(null);
+  const [sharingTx, setSharingTx] = useState<TransactionDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [selectedInstallmentView, setSelectedInstallmentView] = useState<{
@@ -528,6 +531,9 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                       <span className={mergeClasses(styles.typeBadge, badgeToneClass[meta.tone])}>
                         {meta.label}
                       </span>
+                      {tx.splitRule ? (
+                        <span className={sharedStyles.infoBadge}>Compartilhada</span>
+                      ) : null}
                       {tx.installmentPurchaseId && tx.installmentNumber && tx.totalInstallments ? (
                         <InstallmentBadgeButton
                           installmentNumber={tx.installmentNumber}
@@ -572,6 +578,14 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                               }
                             >
                               Ver compra parcelada
+                            </MenuItem>
+                          ) : null}
+                          {(tx.type === 'expense' || tx.type === 'income') && !tx.splitRule ? (
+                            <MenuItem
+                              icon={<PeopleRegular />}
+                              onClick={() => setSharingTx(tx)}
+                            >
+                              Compartilhar
                             </MenuItem>
                           ) : null}
                           <MenuItem
@@ -641,6 +655,13 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
         statementById={statementById}
         onClose={() => setIsDialogOpen(false)}
         onSaved={refreshAfterMutation}
+      />
+
+      <ShareTransactionDialog
+        transaction={sharingTx}
+        csrfToken={csrfToken}
+        onClose={() => setSharingTx(null)}
+        onShared={() => setReloadNonce((n) => n + 1)}
       />
 
       <InstallmentPurchaseDetailsDialog

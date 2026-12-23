@@ -1,7 +1,7 @@
 # TASK-010 — Audit Entry filtrado, reconfirmação pós-aceite (DP-01) e remoção/cancelamento (DP-02)
 
 - **ID:** TASK-010
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M3 — Compartilhamento entre Usuários
 - **Dependências:** `TASK-009`

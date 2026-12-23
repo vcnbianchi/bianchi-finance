@@ -15,6 +15,7 @@ import {
   DocumentFilled,
   HomeFilled,
   PaymentFilled,
+  PeopleFilled,
   QuestionCircleRegular,
   SettingsFilled,
   SignOutRegular,
@@ -25,6 +26,7 @@ import type { ReactNode } from 'react';
 export type AppRoutePath =
   | '/'
   | '/transactions'
+  | '/shared'
   | '/accounts'
   | '/credit-cards'
   | '/categories'
@@ -273,6 +275,7 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
   const navItems: Array<{ path: AppRoutePath; label: string; icon: JSX.Element }> = [
     { path: '/', label: 'Início', icon: <HomeFilled /> },
     { path: '/transactions', label: 'Transações', icon: <ArrowSwapFilled /> },
+    { path: '/shared', label: 'Compartilhadas', icon: <PeopleFilled /> },
     { path: '/accounts', label: 'Contas', icon: <BuildingBankFilled /> },
     { path: '/credit-cards', label: 'Cartões', icon: <PaymentFilled /> },
     { path: '/categories', label: 'Categorias', icon: <TagFilled /> },
