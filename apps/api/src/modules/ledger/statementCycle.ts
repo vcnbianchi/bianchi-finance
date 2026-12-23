@@ -5,6 +5,13 @@ export interface StatementCycleInfo {
   dueDate: string;
 }
 
+const BRT_ISO_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
@@ -15,6 +22,24 @@ function pad2(value: number): string {
 
 export function formatIsoDate(year: number, month: number, day: number): string {
   return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+/**
+ * Returns today's calendar date (YYYY-MM-DD) in Brazil time (America/Sao_Paulo)
+ * so statement closing/opening transitions match pt-BR local days instead of UTC.
+ */
+export function getTodayIsoBrt(now: Date = new Date()): string {
+  return BRT_ISO_DATE_FORMATTER.format(now);
+}
+
+export function isValidIsoCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1) return false;
+  return day <= daysInMonth(year, month);
 }
 
 export function clampDayToMonth(year: number, month: number, day: number): string {
@@ -39,19 +64,11 @@ export function resolveStatementCycleForDate(
   closingDay: number,
   dueDay: number,
 ): StatementCycleInfo {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(purchaseIsoDate);
-  if (!match) {
-    throw new Error(`Invalid ISO date: ${purchaseIsoDate}`);
-  }
-
-  const purchaseYear = Number(match[1]);
-  const purchaseMonth = Number(match[2]);
-  const purchaseDay = Number(match[3]);
-
-  const maxDayInPurchaseMonth = daysInMonth(purchaseYear, purchaseMonth);
-  if (purchaseMonth < 1 || purchaseMonth > 12 || purchaseDay < 1 || purchaseDay > maxDayInPurchaseMonth) {
+  if (!isValidIsoCalendarDate(purchaseIsoDate)) {
     throw new Error(`Invalid calendar date: ${purchaseIsoDate}`);
   }
+
+  const [purchaseYear, purchaseMonth] = purchaseIsoDate.split('-').map(Number) as [number, number];
 
   const closingInPurchaseMonth = clampDayToMonth(purchaseYear, purchaseMonth, closingDay);
   const closingPeriod =

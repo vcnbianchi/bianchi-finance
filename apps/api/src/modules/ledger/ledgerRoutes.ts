@@ -11,32 +11,31 @@ import {
   type StatementDto,
   type StatementStatus,
 } from '@bianchi-finance/shared';
-import { and, asc, desc, eq } from 'drizzle-orm';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { DatabaseClient } from '../../db/client.js';
 import {
   categories,
   creditCards,
   financialAccounts,
   statements,
+  transactions,
   type CategoryRecord,
   type CreditCardRecord,
   type FinancialAccountRecord,
   type StatementRecord,
 } from '../../db/schema.js';
 import { normalizeCategoryName } from './defaultCategories.js';
-import { resolveStatementCycleForDate } from './statementCycle.js';
-
-export interface LedgerRoutesOptions {
-  db: DatabaseClient['db'];
-  requireAuth: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
-  requireCsrf: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
-}
-
-const uuidParamSchema = z.object({
-  id: z.string().uuid('Identificador inválido.'),
-});
+import {
+  getAccountTransactionDeltasMap,
+  getCategoryTransactionCountsMap,
+  getStatementTotalsMap,
+  uuidParamSchema,
+  type LedgerRoutesOptions,
+  type StatementTotals,
+} from './ledgerService.js';
+import { getTodayIsoBrt, resolveStatementCycleForDate } from './statementCycle.js';
+import { registerTransactionRoutes } from './transactionRoutes.js';
 
 const optionalShortText = z
   .string()
@@ -96,9 +95,13 @@ const updateCategorySchema = z.object({
 
 const deleteCategoryQuerySchema = z.object({
   replacementCategoryId: z.string().uuid().optional(),
+  uncategorize: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
 });
 
-function toAccountDto(row: FinancialAccountRecord): FinancialAccountDto {
+function toAccountDto(row: FinancialAccountRecord, transactionDeltaCents = 0): FinancialAccountDto {
   return {
     id: row.id,
     name: row.name,
@@ -108,6 +111,7 @@ function toAccountDto(row: FinancialAccountRecord): FinancialAccountDto {
     accountNumber: row.accountNumber,
     accountDigit: row.accountDigit,
     initialBalanceCents: row.initialBalanceCents,
+    currentBalanceCents: row.initialBalanceCents + transactionDeltaCents,
     currencyCode: row.currencyCode,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
@@ -129,7 +133,7 @@ function toCreditCardDto(row: CreditCardRecord): CreditCardDto {
   };
 }
 
-function toStatementDto(row: StatementRecord): StatementDto {
+function toStatementDto(row: StatementRecord, totals?: StatementTotals): StatementDto {
   return {
     id: row.id,
     creditCardId: row.creditCardId,
@@ -138,15 +142,19 @@ function toStatementDto(row: StatementRecord): StatementDto {
     closingDate: row.closingDate,
     dueDate: row.dueDate,
     status: row.status as StatementStatus,
+    totalExpensesCents: totals?.totalExpensesCents ?? 0,
+    paidAmountCents: totals?.paidAmountCents ?? 0,
+    remainingBalanceCents: totals?.remainingBalanceCents ?? 0,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-function toCategoryDto(row: CategoryRecord): CategoryDto {
+function toCategoryDto(row: CategoryRecord, transactionCount = 0): CategoryDto {
   return {
     id: row.id,
     name: row.name,
     isDefault: row.isDefault,
+    transactionCount,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -167,15 +175,41 @@ export async function registerLedgerRoutes(
   const authGuard = { preHandler: [requireAuth] };
   const mutationGuard = { preHandler: [requireAuth, requireCsrf] };
 
+  async function sendAccountWithBalance(
+    reply: FastifyReply,
+    account: FinancialAccountRecord,
+    ownerUserId: string,
+  ) {
+    const deltas = await getAccountTransactionDeltasMap(db, ownerUserId, account.id);
+    return reply.status(200).send({ account: toAccountDto(account, deltas.get(account.id) ?? 0) });
+  }
+
+  async function sendCategoryWithCount(
+    reply: FastifyReply,
+    category: CategoryRecord,
+    ownerUserId: string,
+  ) {
+    const counts = await getCategoryTransactionCountsMap(db, ownerUserId, category.id);
+    return reply
+      .status(200)
+      .send({ category: toCategoryDto(category, counts.get(category.id) ?? 0) });
+  }
+
   // --- Financial Accounts ---
   app.get('/financial-accounts', authGuard, async (request, reply) => {
-    const rows = await db
-      .select()
-      .from(financialAccounts)
-      .where(eq(financialAccounts.ownerUserId, request.authUser!.id))
-      .orderBy(asc(financialAccounts.createdAt));
+    const actorUserId = request.authUser!.id;
+    const [rows, deltas] = await Promise.all([
+      db
+        .select()
+        .from(financialAccounts)
+        .where(eq(financialAccounts.ownerUserId, actorUserId))
+        .orderBy(asc(financialAccounts.createdAt)),
+      getAccountTransactionDeltasMap(db, actorUserId),
+    ]);
 
-    return reply.status(200).send({ accounts: rows.map(toAccountDto) });
+    return reply
+      .status(200)
+      .send({ accounts: rows.map((row) => toAccountDto(row, deltas.get(row.id) ?? 0)) });
   });
 
   app.post('/financial-accounts', mutationGuard, async (request, reply) => {
@@ -240,7 +274,7 @@ export async function registerLedgerRoutes(
       return reply.status(404).send({ error: 'Conta financeira não encontrada.' });
     }
 
-    return reply.status(200).send({ account: toAccountDto(updated) });
+    return sendAccountWithBalance(reply, updated, request.authUser!.id);
   });
 
   app.post('/financial-accounts/:id/archive', mutationGuard, async (request, reply) => {
@@ -265,7 +299,7 @@ export async function registerLedgerRoutes(
       return reply.status(404).send({ error: 'Conta financeira não encontrada.' });
     }
 
-    return reply.status(200).send({ account: toAccountDto(updated) });
+    return sendAccountWithBalance(reply, updated, request.authUser!.id);
   });
 
   app.post('/financial-accounts/:id/unarchive', mutationGuard, async (request, reply) => {
@@ -289,7 +323,7 @@ export async function registerLedgerRoutes(
       return reply.status(404).send({ error: 'Conta financeira não encontrada.' });
     }
 
-    return reply.status(200).send({ account: toAccountDto(updated) });
+    return sendAccountWithBalance(reply, updated, request.authUser!.id);
   });
 
   // --- Credit Cards & Statements ---
@@ -309,7 +343,7 @@ export async function registerLedgerRoutes(
       return reply.status(400).send({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos.' });
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getTodayIsoBrt();
     const cycle = resolveStatementCycleForDate(
       todayIso,
       parsed.data.closingDay,
@@ -448,18 +482,32 @@ export async function registerLedgerRoutes(
       )
       .orderBy(desc(statements.referenceYear), desc(statements.referenceMonth));
 
-    return reply.status(200).send({ statements: rows.map(toStatementDto) });
+    const totalsMap = await getStatementTotalsMap(
+      db,
+      request.authUser!.id,
+      rows.map((r) => r.id),
+    );
+
+    return reply
+      .status(200)
+      .send({ statements: rows.map((row) => toStatementDto(row, totalsMap.get(row.id))) });
   });
 
   // --- Categories ---
   app.get('/categories', authGuard, async (request, reply) => {
-    const rows = await db
-      .select()
-      .from(categories)
-      .where(eq(categories.ownerUserId, request.authUser!.id))
-      .orderBy(asc(categories.name));
+    const actorUserId = request.authUser!.id;
+    const [rows, countsMap] = await Promise.all([
+      db
+        .select()
+        .from(categories)
+        .where(eq(categories.ownerUserId, actorUserId))
+        .orderBy(asc(categories.name)),
+      getCategoryTransactionCountsMap(db, actorUserId),
+    ]);
 
-    return reply.status(200).send({ categories: rows.map(toCategoryDto) });
+    return reply
+      .status(200)
+      .send({ categories: rows.map((row) => toCategoryDto(row, countsMap.get(row.id) ?? 0)) });
   });
 
   app.post('/categories', mutationGuard, async (request, reply) => {
@@ -516,7 +564,7 @@ export async function registerLedgerRoutes(
         return reply.status(404).send({ error: 'Categoria não encontrada.' });
       }
 
-      return reply.status(200).send({ category: toCategoryDto(updated) });
+      return sendCategoryWithCount(reply, updated, request.authUser!.id);
     } catch (error) {
       if (isPgUniqueViolation(error)) {
         return reply.status(409).send({ error: 'Já existe uma categoria ativa com esse nome.' });
@@ -544,7 +592,7 @@ export async function registerLedgerRoutes(
       return reply.status(404).send({ error: 'Categoria não encontrada.' });
     }
 
-    return reply.status(200).send({ category: toCategoryDto(updated) });
+    return sendCategoryWithCount(reply, updated, request.authUser!.id);
   });
 
   app.post('/categories/:id/unarchive', mutationGuard, async (request, reply) => {
@@ -566,7 +614,7 @@ export async function registerLedgerRoutes(
         return reply.status(404).send({ error: 'Categoria não encontrada.' });
       }
 
-      return reply.status(200).send({ category: toCategoryDto(updated) });
+      return sendCategoryWithCount(reply, updated, request.authUser!.id);
     } catch (error) {
       if (isPgUniqueViolation(error)) {
         return reply
@@ -585,41 +633,115 @@ export async function registerLedgerRoutes(
 
     const query = deleteCategoryQuerySchema.safeParse(request.query);
     if (!query.success) {
-      return reply.status(400).send({ error: 'Parâmetro de categoria substituta inválido.' });
+      return reply.status(400).send({ error: 'Parâmetros de exclusão de categoria inválidos.' });
     }
 
+    const actorUserId = request.authUser!.id;
     const replacementId = query.data.replacementCategoryId;
-    if (replacementId) {
-      if (replacementId === params.data.id) {
-        return reply
-          .status(400)
-          .send({ error: 'A categoria substituta deve ser diferente da categoria excluída.' });
-      }
+    const uncategorize = query.data.uncategorize === true;
 
-      const [replacement] = await db
+    if (replacementId && uncategorize) {
+      return reply.status(400).send({
+        error: 'Escolha reatribuir para outra categoria ou manter como "Sem categoria", não ambos.',
+      });
+    }
+
+    if (replacementId && replacementId === params.data.id) {
+      return reply
+        .status(400)
+        .send({ error: 'A categoria substituta deve ser diferente da categoria excluída.' });
+    }
+
+    const outcome = await db.transaction(async (tx) => {
+      // Lock the category row to serialize concurrent FK inserts referencing it before counting/deleting.
+      const [existingCategory] = await tx
         .select({ id: categories.id })
         .from(categories)
-        .where(
-          and(eq(categories.id, replacementId), eq(categories.ownerUserId, request.authUser!.id)),
-        )
+        .where(and(eq(categories.id, params.data.id), eq(categories.ownerUserId, actorUserId)))
+        .for('update')
         .limit(1);
 
-      if (!replacement) {
-        return reply.status(404).send({ error: 'Categoria substituta não encontrada.' });
+      if (!existingCategory) {
+        return { kind: 'not_found' as const, error: 'Categoria não encontrada.' };
       }
+
+      if (replacementId) {
+        const [replacement] = await tx
+          .select({ id: categories.id, archivedAt: categories.archivedAt })
+          .from(categories)
+          .where(and(eq(categories.id, replacementId), eq(categories.ownerUserId, actorUserId)))
+          .limit(1);
+
+        if (!replacement) {
+          return { kind: 'not_found' as const, error: 'Categoria substituta não encontrada.' };
+        }
+        if (replacement.archivedAt !== null) {
+          return {
+            kind: 'invalid_replacement' as const,
+            error: 'Escolha uma categoria substituta ativa (não arquivada).',
+          };
+        }
+      }
+
+      const [usage] = await tx
+        .select({ count: sql<string>`COUNT(*)` })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.ownerUserId, actorUserId),
+            eq(transactions.categoryId, params.data.id),
+          ),
+        );
+
+      const inUseCount = Number(usage?.count ?? 0);
+
+      if (inUseCount > 0 && !replacementId && !uncategorize) {
+        return {
+          kind: 'in_use' as const,
+          transactionCount: inUseCount,
+        };
+      }
+
+      if (inUseCount > 0) {
+        await tx
+          .update(transactions)
+          .set({
+            categoryId: replacementId ?? null,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(transactions.ownerUserId, actorUserId),
+              eq(transactions.categoryId, params.data.id),
+            ),
+          );
+      }
+
+      await tx
+        .delete(categories)
+        .where(and(eq(categories.id, params.data.id), eq(categories.ownerUserId, actorUserId)));
+
+      return { kind: 'deleted' as const };
+    });
+
+    if (outcome.kind === 'not_found') {
+      return reply.status(404).send({ error: outcome.error });
     }
 
-    const [deleted] = await db
-      .delete(categories)
-      .where(
-        and(eq(categories.id, params.data.id), eq(categories.ownerUserId, request.authUser!.id)),
-      )
-      .returning({ id: categories.id });
+    if (outcome.kind === 'invalid_replacement') {
+      return reply.status(400).send({ error: outcome.error });
+    }
 
-    if (!deleted) {
-      return reply.status(404).send({ error: 'Categoria não encontrada.' });
+    if (outcome.kind === 'in_use') {
+      return reply.status(409).send({
+        error:
+          'Esta categoria está em uso por transações. Escolha reatribuí-las para outra categoria ou mantê-las como "Sem categoria".',
+        transactionCount: outcome.transactionCount,
+      });
     }
 
     return reply.status(204).send();
   });
+
+  await registerTransactionRoutes(app, options);
 }

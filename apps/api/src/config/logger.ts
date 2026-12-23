@@ -1,4 +1,4 @@
-import type { FastifyLoggerOptions } from 'fastify';
+import type { FastifyLoggerOptions, FastifyRequest } from 'fastify';
 import type { PinoLoggerOptions } from 'fastify/types/logger.js';
 
 export const REDACTED_PATHS = [
@@ -13,6 +13,9 @@ export const REDACTED_PATHS = [
   'cookie',
   'authorization',
   'email',
+  'description',
+  'amountCents',
+  'amount_cents',
   '*.password',
   '*.passwordHash',
   '*.token',
@@ -21,7 +24,16 @@ export const REDACTED_PATHS = [
   '*.cookie',
   '*.authorization',
   '*.email',
+  '*.description',
+  '*.amountCents',
+  '*.amount_cents',
 ];
+
+function stripQueryString(rawUrl: string | undefined): string | undefined {
+  if (!rawUrl) return rawUrl;
+  const queryIndex = rawUrl.indexOf('?');
+  return queryIndex >= 0 ? rawUrl.slice(0, queryIndex) : rawUrl;
+}
 
 export function createLoggerOptions(
   level: string = 'info',
@@ -32,6 +44,17 @@ export function createLoggerOptions(
     redact: {
       paths: REDACTED_PATHS,
       censor: '[REDACTED]',
+    },
+    serializers: {
+      req(request: FastifyRequest) {
+        return {
+          method: request.method,
+          // Strip query params so financial filters like ?search=... never leak into logs (SEC-09).
+          url: stripQueryString(request.url),
+          hostname: request.hostname,
+          remoteAddress: request.ip,
+        };
+      },
     },
     ...(stream ? { stream } : {}),
   };

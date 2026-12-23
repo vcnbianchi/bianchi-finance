@@ -51,6 +51,7 @@ import {
   listFinancialAccounts,
   updateFinancialAccount,
 } from '../services/ledgerClient.js';
+import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
 
 const ACCOUNT_TYPE_LABELS: Record<FinancialAccountType, string> = {
   checking: 'Conta corrente',
@@ -60,59 +61,6 @@ const ACCOUNT_TYPE_LABELS: Record<FinancialAccountType, string> = {
 };
 
 const useStyles = makeStyles({
-  headerRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '12px',
-  },
-  headerText: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  pageTitle: {
-    margin: 0,
-    color: '#242424',
-    fontSize: '24px',
-    fontWeight: 600,
-    lineHeight: '32px',
-  },
-  pageSubtitle: {
-    color: '#616161',
-    fontSize: '13px',
-    lineHeight: '18px',
-  },
-  primaryButton: {
-    height: '36px',
-    borderRadius: '4px',
-    fontSize: '13px',
-    fontWeight: 600,
-  },
-  listCard: {
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E0E0E0',
-    borderRadius: '8px',
-    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.06)',
-    padding: '24px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  rowItem: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FAFAFA',
-    border: '1px solid #EDEBE9',
-    borderRadius: '6px',
-    paddingTop: '12px',
-    paddingBottom: '12px',
-    paddingLeft: '16px',
-    paddingRight: '16px',
-    gap: '12px',
-  },
   rowLeft: {
     display: 'flex',
     alignItems: 'center',
@@ -125,52 +73,29 @@ const useStyles = makeStyles({
     gap: '2px',
     minWidth: 0,
   },
-  rowTitle: {
-    color: '#242424',
-    fontWeight: 600,
-    fontSize: '14px',
-    lineHeight: '18px',
+  rowRight: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '14px',
+    flexShrink: 0,
   },
-  rowMeta: {
-    fontSize: '12px',
-    color: '#616161',
-    lineHeight: '16px',
-  },
-  actionMenuButton: {
-    width: '32px',
-    minWidth: '32px',
-    height: '32px',
-    padding: 0,
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #D1D1D1',
-    borderRadius: '4px',
-    color: '#424242',
-  },
-  actionPopover: {
-    minWidth: '170px',
-    padding: '6px',
-    borderRadius: '6px',
-    border: '1px solid #E0E0E0',
-    boxShadow: '0px 6px 16px rgba(0, 0, 0, 0.14)',
-  },
-  dialogSurface: {
-    maxWidth: '560px',
-    width: '100%',
-    padding: '24px',
-    borderRadius: '8px',
-    border: '1px solid #D1D1D1',
-    boxShadow: '0px 16px 36px rgba(0, 0, 0, 0.24)',
-  },
-  formGrid: {
+  balanceBox: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '14px',
-    paddingTop: '8px',
+    alignItems: 'flex-end',
+    gap: '2px',
   },
-  twoColGrid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '12px',
+  balanceLabel: {
+    fontSize: '11px',
+    color: '#616161',
+    lineHeight: '14px',
+  },
+  balanceValue: {
+    fontSize: '15px',
+    fontWeight: 600,
+    color: '#242424',
+    lineHeight: '20px',
+    whiteSpace: 'nowrap',
   },
   bankDetailsGrid: {
     display: 'grid',
@@ -182,10 +107,6 @@ const useStyles = makeStyles({
     alignItems: 'center',
     gap: '8px',
   },
-  fullWidthControl: {
-    width: '100%',
-    minWidth: 0,
-  },
 });
 
 interface AccountsPageProps {
@@ -193,6 +114,7 @@ interface AccountsPageProps {
 }
 
 export function AccountsPage({ csrfToken }: AccountsPageProps) {
+  const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
   const [accounts, setAccounts] = useState<FinancialAccountDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -328,10 +250,10 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
 
   return (
     <>
-      <div className={styles.headerRow}>
-        <div className={styles.headerText}>
-          <h1 className={styles.pageTitle}>Contas Financeiras</h1>
-          <span className={styles.pageSubtitle}>
+      <div className={sharedStyles.headerRow}>
+        <div className={sharedStyles.headerText}>
+          <h1 className={sharedStyles.pageTitle}>Contas Financeiras</h1>
+          <span className={sharedStyles.pageSubtitle}>
             Gerencie contas correntes, poupanças, dinheiro ou carteiras digitais em BRL.
           </span>
         </div>
@@ -339,7 +261,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
         <Button
           appearance="primary"
           icon={<AddRegular />}
-          className={styles.primaryButton}
+          className={sharedStyles.primaryButton}
           onClick={openCreateDialog}
         >
           Adicionar conta
@@ -352,7 +274,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
         </MessageBar>
       ) : null}
 
-      <section className={styles.listCard} aria-label="Lista de contas financeiras">
+      <section className={sharedStyles.listCard} aria-label="Lista de contas financeiras">
         {isLoading ? (
           <div style={{ padding: '16px', display: 'flex', justifyContent: 'center' }}>
             <Spinner label="Carregando contas..." />
@@ -363,45 +285,54 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
           </div>
         ) : (
           activeAccounts.map((account) => (
-            <div key={account.id} className={styles.rowItem}>
+            <div key={account.id} className={sharedStyles.rowItem}>
               <div className={styles.rowLeft}>
                 <BankLogo bankCode={account.bankCode} size={36} />
                 <div className={styles.rowInfo}>
-                  <span className={styles.rowTitle}>{account.name}</span>
-                  <span className={styles.rowMeta}>{formatAccountMetadata(account)}</span>
+                  <span className={sharedStyles.rowTitle}>{account.name}</span>
+                  <span className={sharedStyles.rowMeta}>{formatAccountMetadata(account)}</span>
                 </div>
               </div>
 
-              <Menu>
-                <MenuTrigger disableButtonEnhancement>
-                  <Button
-                    appearance="secondary"
-                    className={styles.actionMenuButton}
-                    icon={<MoreVerticalRegular />}
-                    aria-label={`Ações para ${account.name}`}
-                  />
-                </MenuTrigger>
-                <MenuPopover className={styles.actionPopover}>
-                  <MenuList>
-                    <MenuItem icon={<EditRegular />} onClick={() => openEditDialog(account)}>
-                      Editar
-                    </MenuItem>
-                    <MenuItem
-                      icon={<ArchiveRegular />}
-                      onClick={() => void handleArchive(account)}
-                    >
-                      Arquivar
-                    </MenuItem>
-                  </MenuList>
-                </MenuPopover>
-              </Menu>
+              <div className={styles.rowRight}>
+                <div className={styles.balanceBox}>
+                  <span className={styles.balanceLabel}>Saldo atual</span>
+                  <span className={styles.balanceValue}>
+                    {formatCentsBrl(account.currentBalanceCents)}
+                  </span>
+                </div>
+
+                <Menu>
+                  <MenuTrigger disableButtonEnhancement>
+                    <Button
+                      appearance="secondary"
+                      className={sharedStyles.actionMenuButton}
+                      icon={<MoreVerticalRegular />}
+                      aria-label={`Ações para ${account.name}`}
+                    />
+                  </MenuTrigger>
+                  <MenuPopover className={sharedStyles.actionPopover}>
+                    <MenuList>
+                      <MenuItem icon={<EditRegular />} onClick={() => openEditDialog(account)}>
+                        Editar
+                      </MenuItem>
+                      <MenuItem
+                        icon={<ArchiveRegular />}
+                        onClick={() => void handleArchive(account)}
+                      >
+                        Arquivar
+                      </MenuItem>
+                    </MenuList>
+                  </MenuPopover>
+                </Menu>
+              </div>
             </div>
           ))
         )}
       </section>
 
       <Dialog open={isDialogOpen} onOpenChange={(_ev, data) => setIsDialogOpen(data.open)}>
-        <DialogSurface className={styles.dialogSurface}>
+        <DialogSurface className={sharedStyles.dialogSurface}>
           <DialogBody>
             <DialogTitle
               action={
@@ -416,17 +347,17 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
               {editingAccount ? 'Editar Conta Financeira' : 'Nova Conta Financeira'}
             </DialogTitle>
             <DialogContent>
-              <div className={styles.formGrid}>
+              <div className={sharedStyles.formGrid}>
                 {formError ? (
                   <MessageBar intent="error">
                     <MessageBarBody>{formError}</MessageBarBody>
                   </MessageBar>
                 ) : null}
 
-                <div className={styles.twoColGrid}>
+                <div className={sharedStyles.twoColGrid}>
                   <Field label="Banco de origem" required>
                     <Dropdown
-                      className={styles.fullWidthControl}
+                      className={sharedStyles.fullWidthControl}
                       value={BANK_LABELS[bankCode]}
                       selectedOptions={[bankCode]}
                       onOptionSelect={(_ev, data) => {
@@ -448,7 +379,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
 
                   <Field label="Tipo de conta" required>
                     <Dropdown
-                      className={styles.fullWidthControl}
+                      className={sharedStyles.fullWidthControl}
                       value={ACCOUNT_TYPE_LABELS[type]}
                       selectedOptions={[type]}
                       onOptionSelect={(_ev, data) => {
@@ -475,7 +406,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
 
                 <Field label="Nome da conta" required>
                   <Input
-                    className={styles.fullWidthControl}
+                    className={sharedStyles.fullWidthControl}
                     contentBefore={<EditRegular />}
                     value={name}
                     onChange={(_ev, data) => setName(data.value)}
@@ -486,7 +417,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
                 <div className={styles.bankDetailsGrid}>
                   <Field label="Agência">
                     <Input
-                      className={styles.fullWidthControl}
+                      className={sharedStyles.fullWidthControl}
                       contentBefore={<NumberSymbolRegular />}
                       value={branchNumber}
                       onChange={(_ev, data) => setBranchNumber(data.value)}
@@ -495,7 +426,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
                   </Field>
                   <Field label="Conta">
                     <Input
-                      className={styles.fullWidthControl}
+                      className={sharedStyles.fullWidthControl}
                       contentBefore={<NumberSymbolRegular />}
                       value={accountNumber}
                       onChange={(_ev, data) => setAccountNumber(data.value)}
@@ -504,7 +435,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
                   </Field>
                   <Field label="Dígito">
                     <Input
-                      className={styles.fullWidthControl}
+                      className={sharedStyles.fullWidthControl}
                       contentBefore={<SubtractRegular />}
                       value={accountDigit}
                       onChange={(_ev, data) => setAccountDigit(data.value)}
@@ -515,7 +446,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
 
                 <Field label="Saldo inicial (BRL)">
                   <Input
-                    className={styles.fullWidthControl}
+                    className={sharedStyles.fullWidthControl}
                     contentBefore={<MoneyRegular />}
                     value={balanceDisplay}
                     onChange={(_ev, data) => handleBalanceChange(data.value)}

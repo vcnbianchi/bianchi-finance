@@ -1,6 +1,6 @@
 import type { AuthUser } from '@bianchi-finance/shared';
 import { Button, makeStyles } from '@fluentui/react-components';
-import { BuildingBankFilled, PaymentFilled, TagFilled } from '@fluentui/react-icons';
+import { ArrowSwapFilled, BuildingBankFilled, PaymentFilled, TagFilled } from '@fluentui/react-icons';
 
 const useStyles = makeStyles({
   pageHeader: {
@@ -97,6 +97,29 @@ export function AuthenticatedHomePage({ user, onNavigate }: AuthenticatedHomePag
       </div>
 
       <div className={styles.cardsGrid}>
+        <section className={styles.featureCard}>
+          <div className={styles.cardTop}>
+            <div className={styles.cardTitleRow}>
+              <span className={styles.iconBadge} aria-hidden="true">
+                <ArrowSwapFilled />
+              </span>
+              <h2 className={styles.cardTitle}>Transações</h2>
+            </div>
+            <span className={styles.cardDescription}>
+              Lance receitas, despesas, transferências e pagamentos de fatura com filtros combinados.
+            </span>
+          </div>
+          <div>
+            <Button
+              appearance="primary"
+              className={styles.cardAction}
+              onClick={() => onNavigate('/transactions')}
+            >
+              Ver transações
+            </Button>
+          </div>
+        </section>
+
         <section className={styles.featureCard}>
           <div className={styles.cardTop}>
             <div className={styles.cardTitleRow}>

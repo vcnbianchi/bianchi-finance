@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { clampDayToMonth, resolveStatementCycleForDate } from './statementCycle.js';
+import {
+  clampDayToMonth,
+  getTodayIsoBrt,
+  isValidIsoCalendarDate,
+  resolveStatementCycleForDate,
+} from './statementCycle.js';
 
 describe('statementCycle', () => {
+  it('computes today ISO date in America/Sao_Paulo rather than UTC', () => {
+    // 2026-03-11 01:30 UTC is still 2026-03-10 22:30 in Brazil (UTC-3)
+    expect(getTodayIsoBrt(new Date('2026-03-11T01:30:00.000Z'))).toBe('2026-03-10');
+    expect(isValidIsoCalendarDate('2026-02-28')).toBe(true);
+    expect(isValidIsoCalendarDate('2026-02-29')).toBe(false);
+  });
+
   it('clamps closing day 31 to February 28 or 29 in leap years', () => {
     expect(clampDayToMonth(2025, 2, 31)).toBe('2025-02-28');
     expect(clampDayToMonth(2024, 2, 31)).toBe('2024-02-29');

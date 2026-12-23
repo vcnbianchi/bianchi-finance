@@ -2,10 +2,14 @@ import type {
   BankCode,
   CardBrand,
   CategoryDto,
+  CategoryFilter,
   CreditCardDto,
   FinancialAccountDto,
   FinancialAccountType,
   StatementDto,
+  TransactionDto,
+  TransactionListResponse,
+  TransactionType,
 } from '@bianchi-finance/shared';
 import { AuthApiError, getCsrfTokenFromDocument } from './authClient.js';
 
@@ -15,6 +19,7 @@ async function requestJson<T>(
     method?: string;
     body?: unknown;
     csrfTokenOverride?: string | null;
+    signal?: AbortSignal;
   } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
@@ -36,6 +41,7 @@ async function requestJson<T>(
     credentials: 'include',
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
   });
 
   if (response.status === 204) {
@@ -45,10 +51,12 @@ async function requestJson<T>(
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
     const message =
-      typeof data.message === 'string'
-        ? data.message
-        : `Erro na requisição (${response.status}).`;
-    throw new AuthApiError(message, response.status);
+      typeof data.error === 'string'
+        ? data.error
+        : typeof data.message === 'string'
+          ? data.message
+          : `Erro na requisição (${response.status}).`;
+    throw new AuthApiError(message, response.status, data);
   }
 
   return data as T;
@@ -245,13 +253,97 @@ export async function unarchiveCategory(
 
 export async function deleteCategory(
   id: string,
-  replacementCategoryId?: string,
+  options?: { replacementCategoryId?: string; uncategorize?: boolean },
   csrfTokenOverride?: string | null,
 ): Promise<void> {
-  const query = replacementCategoryId
-    ? `?replacementCategoryId=${encodeURIComponent(replacementCategoryId)}`
-    : '';
+  const params = new URLSearchParams();
+  if (options?.replacementCategoryId) {
+    params.set('replacementCategoryId', options.replacementCategoryId);
+  } else if (options?.uncategorize) {
+    params.set('uncategorize', 'true');
+  }
+  const query = params.toString() ? `?${params.toString()}` : '';
   await requestJson<void>(`/categories/${id}${query}`, {
+    method: 'DELETE',
+    csrfTokenOverride,
+  });
+}
+
+export interface ListTransactionsFilters {
+  startDate?: string;
+  endDate?: string;
+  type?: TransactionType;
+  financialAccountId?: string;
+  creditCardId?: string;
+  statementId?: string;
+  categoryId?: CategoryFilter;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface TransactionWritePayload {
+  type: TransactionType;
+  description: string;
+  amountCents: number;
+  occurredOn: string;
+  financialAccountId?: string | null;
+  destinationFinancialAccountId?: string | null;
+  creditCardId?: string | null;
+  statementId?: string | null;
+  categoryId?: string | null;
+}
+
+export async function listTransactions(
+  filters: ListTransactionsFilters = {},
+  signal?: AbortSignal,
+): Promise<TransactionListResponse> {
+  const params = new URLSearchParams();
+  if (filters.startDate) params.set('startDate', filters.startDate);
+  if (filters.endDate) params.set('endDate', filters.endDate);
+  if (filters.type) params.set('type', filters.type);
+  if (filters.financialAccountId) params.set('financialAccountId', filters.financialAccountId);
+  if (filters.creditCardId) params.set('creditCardId', filters.creditCardId);
+  if (filters.statementId) params.set('statementId', filters.statementId);
+  if (filters.categoryId) params.set('categoryId', filters.categoryId);
+  if (filters.search?.trim()) params.set('search', filters.search.trim());
+  if (filters.page) params.set('page', String(filters.page));
+  if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
+
+  const query = params.toString() ? `?${params.toString()}` : '';
+  return requestJson<TransactionListResponse>(`/transactions${query}`, { signal });
+}
+
+export async function createTransaction(
+  payload: TransactionWritePayload,
+  csrfTokenOverride?: string | null,
+): Promise<TransactionDto> {
+  const data = await requestJson<{ transaction: TransactionDto }>('/transactions', {
+    method: 'POST',
+    body: payload,
+    csrfTokenOverride,
+  });
+  return data.transaction;
+}
+
+export async function updateTransaction(
+  id: string,
+  payload: Partial<TransactionWritePayload>,
+  csrfTokenOverride?: string | null,
+): Promise<TransactionDto> {
+  const data = await requestJson<{ transaction: TransactionDto }>(`/transactions/${id}`, {
+    method: 'PATCH',
+    body: payload,
+    csrfTokenOverride,
+  });
+  return data.transaction;
+}
+
+export async function deleteTransaction(
+  id: string,
+  csrfTokenOverride?: string | null,
+): Promise<void> {
+  await requestJson<void>(`/transactions/${id}`, {
     method: 'DELETE',
     csrfTokenOverride,
   });

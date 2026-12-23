@@ -19,6 +19,8 @@ import {
   MessageBar,
   MessageBarBody,
   Option,
+  Radio,
+  RadioGroup,
   Spinner,
   makeStyles,
   mergeClasses,
@@ -34,6 +36,7 @@ import {
   TagRegular,
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthApiError } from '../services/authClient.js';
 import {
   archiveCategory,
   createCategory,
@@ -41,72 +44,14 @@ import {
   listCategories,
   renameCategory,
 } from '../services/ledgerClient.js';
+import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
 
 const useStyles = makeStyles({
-  headerRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '12px',
-  },
-  headerText: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  pageTitle: {
-    margin: 0,
-    color: '#242424',
-    fontSize: '24px',
-    fontWeight: 600,
-    lineHeight: '32px',
-  },
-  pageSubtitle: {
-    color: '#616161',
-    fontSize: '13px',
-    lineHeight: '18px',
-  },
-  primaryButton: {
-    height: '36px',
-    borderRadius: '4px',
-    fontSize: '13px',
-    fontWeight: 600,
-  },
-  listCard: {
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E0E0E0',
-    borderRadius: '8px',
-    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.06)',
-    padding: '24px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  rowItem: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FAFAFA',
-    border: '1px solid #EDEBE9',
-    borderRadius: '6px',
-    paddingTop: '12px',
-    paddingBottom: '12px',
-    paddingLeft: '16px',
-    paddingRight: '16px',
-    gap: '12px',
-  },
   rowLeft: {
     display: 'flex',
     alignItems: 'center',
     gap: '10px',
     minWidth: 0,
-  },
-  rowTitle: {
-    color: '#242424',
-    fontWeight: 600,
-    fontSize: '14px',
-    lineHeight: '18px',
   },
   badge: {
     borderRadius: '4px',
@@ -126,54 +71,8 @@ const useStyles = makeStyles({
     backgroundColor: '#EBF3FC',
     color: '#0F6CBD',
   },
-  actionMenuButton: {
-    width: '32px',
-    minWidth: '32px',
-    height: '32px',
-    padding: 0,
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #D1D1D1',
-    borderRadius: '4px',
-    color: '#424242',
-  },
-  actionPopover: {
-    minWidth: '170px',
-    padding: '6px',
-    borderRadius: '6px',
-    border: '1px solid #E0E0E0',
-    boxShadow: '0px 6px 16px rgba(0, 0, 0, 0.14)',
-  },
-  dangerMenuItem: {
-    color: '#B10E1C',
-    ':hover': {
-      color: '#B10E1C',
-    },
-  },
-  dialogSurface: {
+  dialogCompact: {
     maxWidth: '460px',
-    width: '100%',
-    padding: '24px',
-    borderRadius: '8px',
-    border: '1px solid #D1D1D1',
-    boxShadow: '0px 16px 36px rgba(0, 0, 0, 0.24)',
-  },
-  formGrid: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '14px',
-    paddingTop: '8px',
-  },
-  fullWidthControl: {
-    width: '100%',
-    minWidth: 0,
-  },
-  dangerButton: {
-    backgroundColor: '#B10E1C',
-    color: '#FFFFFF',
-    ':hover': {
-      backgroundColor: '#960B18',
-      color: '#FFFFFF',
-    },
   },
 });
 
@@ -182,6 +81,7 @@ interface CategoriesPageProps {
 }
 
 export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
+  const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -194,7 +94,9 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [deletingCategory, setDeletingCategory] = useState<CategoryDto | null>(null);
+  const [deleteStrategy, setDeleteStrategy] = useState<'reassign' | 'uncategorize' | ''>('');
   const [replacementId, setReplacementId] = useState<string>('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const loadCategories = useCallback(async () => {
@@ -240,7 +142,9 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
 
   function openDeleteDialog(category: CategoryDto) {
     setDeletingCategory(category);
+    setDeleteStrategy('');
     setReplacementId('');
+    setDeleteError(null);
   }
 
   async function handleSave() {
@@ -278,14 +182,46 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
 
   async function handleConfirmDelete() {
     if (!deletingCategory) return;
+
+    const isInUse = deletingCategory.transactionCount > 0;
+    if (isInUse) {
+      if (!deleteStrategy) {
+        setDeleteError(
+          'Escolha se deseja reatribuir as transações para outra categoria ou mantê-las como "Sem categoria".',
+        );
+        return;
+      }
+      if (deleteStrategy === 'reassign' && !replacementId) {
+        setDeleteError('Selecione a categoria substituta.');
+        return;
+      }
+    }
+
     setIsDeleting(true);
+    setDeleteError(null);
     setErrorMessage(null);
     try {
-      await deleteCategory(deletingCategory.id, replacementId || undefined, csrfToken);
+      await deleteCategory(
+        deletingCategory.id,
+        isInUse
+          ? deleteStrategy === 'reassign'
+            ? { replacementCategoryId: replacementId }
+            : { uncategorize: true }
+          : undefined,
+        csrfToken,
+      );
       setDeletingCategory(null);
       await loadCategories();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao excluir categoria.');
+      if (error instanceof AuthApiError && error.status === 409) {
+        const serverCount =
+          typeof error.data?.transactionCount === 'number' && error.data.transactionCount > 0
+            ? error.data.transactionCount
+            : Math.max(1, deletingCategory.transactionCount);
+        setDeletingCategory({ ...deletingCategory, transactionCount: serverCount });
+        void loadCategories();
+      }
+      setDeleteError(error instanceof Error ? error.message : 'Erro ao excluir categoria.');
     } finally {
       setIsDeleting(false);
     }
@@ -293,10 +229,10 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
 
   return (
     <>
-      <div className={styles.headerRow}>
-        <div className={styles.headerText}>
-          <h1 className={styles.pageTitle}>Categorias</h1>
-          <span className={styles.pageSubtitle}>
+      <div className={sharedStyles.headerRow}>
+        <div className={sharedStyles.headerText}>
+          <h1 className={sharedStyles.pageTitle}>Categorias</h1>
+          <span className={sharedStyles.pageSubtitle}>
             Suas categorias são privadas. Você pode renomear, arquivar ou excluir sem apagar
             transações.
           </span>
@@ -305,7 +241,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
         <Button
           appearance="primary"
           icon={<AddRegular />}
-          className={styles.primaryButton}
+          className={sharedStyles.primaryButton}
           onClick={openCreateDialog}
         >
           Adicionar categoria
@@ -318,7 +254,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
         </MessageBar>
       ) : null}
 
-      <section className={styles.listCard} aria-label="Lista de categorias">
+      <section className={sharedStyles.listCard} aria-label="Lista de categorias">
         {isLoading ? (
           <div style={{ padding: '16px', display: 'flex', justifyContent: 'center' }}>
             <Spinner label="Carregando categorias..." />
@@ -329,9 +265,9 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
           </div>
         ) : (
           activeCategories.map((category) => (
-            <div key={category.id} className={styles.rowItem}>
+            <div key={category.id} className={sharedStyles.rowItem}>
               <div className={styles.rowLeft}>
-                <span className={styles.rowTitle}>{category.name}</span>
+                <span className={sharedStyles.rowTitle}>{category.name}</span>
                 <span
                   className={mergeClasses(
                     styles.badge,
@@ -340,18 +276,24 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
                 >
                   {category.isDefault ? 'Padrão' : 'Personalizada'}
                 </span>
+                {category.transactionCount > 0 ? (
+                  <span style={{ fontSize: '12px', color: '#616161' }}>
+                    {category.transactionCount}{' '}
+                    {category.transactionCount === 1 ? 'transação' : 'transações'}
+                  </span>
+                ) : null}
               </div>
 
               <Menu>
                 <MenuTrigger disableButtonEnhancement>
                   <Button
                     appearance="secondary"
-                    className={styles.actionMenuButton}
+                    className={sharedStyles.actionMenuButton}
                     icon={<MoreVerticalRegular />}
                     aria-label={`Ações para ${category.name}`}
                   />
                 </MenuTrigger>
-                <MenuPopover className={styles.actionPopover}>
+                <MenuPopover className={sharedStyles.actionPopover}>
                   <MenuList>
                     <MenuItem icon={<EditRegular />} onClick={() => openRenameDialog(category)}>
                       Renomear
@@ -363,7 +305,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
                       Arquivar
                     </MenuItem>
                     <MenuItem
-                      className={styles.dangerMenuItem}
+                      className={sharedStyles.dangerMenuItem}
                       icon={<DeleteRegular style={{ color: '#B10E1C' }} />}
                       onClick={() => openDeleteDialog(category)}
                     >
@@ -378,7 +320,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
       </section>
 
       <Dialog open={isEditOpen} onOpenChange={(_ev, data) => setIsEditOpen(data.open)}>
-        <DialogSurface className={styles.dialogSurface}>
+        <DialogSurface className={mergeClasses(sharedStyles.dialogSurface, styles.dialogCompact)}>
           <DialogBody>
             <DialogTitle
               action={
@@ -393,7 +335,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
               {editingCategory ? 'Renomear Categoria' : 'Nova Categoria'}
             </DialogTitle>
             <DialogContent>
-              <div className={styles.formGrid}>
+              <div className={sharedStyles.formGrid}>
                 {formError ? (
                   <MessageBar intent="error">
                     <MessageBarBody>{formError}</MessageBarBody>
@@ -402,7 +344,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
 
                 <Field label="Nome da categoria" required>
                   <Input
-                    className={styles.fullWidthControl}
+                    className={sharedStyles.fullWidthControl}
                     contentBefore={<TagRegular />}
                     value={name}
                     onChange={(_ev, data) => setName(data.value)}
@@ -436,7 +378,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
           }
         }}
       >
-        <DialogSurface className={styles.dialogSurface}>
+        <DialogSurface className={mergeClasses(sharedStyles.dialogSurface, styles.dialogCompact)}>
           <DialogBody>
             <DialogTitle
               action={
@@ -451,34 +393,71 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
               Excluir Categoria
             </DialogTitle>
             <DialogContent>
-              <div className={styles.formGrid}>
+              <div className={sharedStyles.formGrid}>
+                {deleteError ? (
+                  <MessageBar intent="error">
+                    <MessageBarBody>{deleteError}</MessageBarBody>
+                  </MessageBar>
+                ) : null}
+
                 <Body1>
                   Tem certeza que deseja excluir a categoria{' '}
                   <strong>{deletingCategory?.name}</strong>?
                 </Body1>
 
-                {replacementCandidates.length > 0 ? (
-                  <Field label="Categoria substituta (opcional)">
-                    <Dropdown
-                      className={styles.fullWidthControl}
-                      placeholder="Nenhuma (apenas remover)"
-                      value={
-                        replacementCandidates.find((c) => c.id === replacementId)?.name ??
-                        'Nenhuma (apenas remover)'
-                      }
-                      selectedOptions={replacementId ? [replacementId] : []}
-                      onOptionSelect={(_ev, data) => setReplacementId(data.optionValue ?? '')}
-                    >
-                      <Option value="" text="Nenhuma (apenas remover)">
-                        Nenhuma (apenas remover)
-                      </Option>
-                      {replacementCandidates.map((candidate) => (
-                        <Option key={candidate.id} value={candidate.id} text={candidate.name}>
-                          {candidate.name}
-                        </Option>
-                      ))}
-                    </Dropdown>
-                  </Field>
+                {deletingCategory && deletingCategory.transactionCount > 0 ? (
+                  <>
+                    <MessageBar intent="warning">
+                      <MessageBarBody>
+                        Esta categoria está vinculada a {deletingCategory.transactionCount}{' '}
+                        {deletingCategory.transactionCount === 1 ? 'transação' : 'transações'}.
+                        Nenhuma transação será apagada — escolha o destino delas:
+                      </MessageBarBody>
+                    </MessageBar>
+
+                    <Field label="O que fazer com as transações existentes?" required>
+                      <RadioGroup
+                        value={deleteStrategy}
+                        onChange={(_ev, data) => {
+                          setDeleteStrategy(data.value as 'reassign' | 'uncategorize');
+                          setDeleteError(null);
+                        }}
+                      >
+                        <Radio
+                          value="reassign"
+                          label="Reatribuir para outra categoria"
+                          disabled={replacementCandidates.length === 0}
+                        />
+                        <Radio
+                          value="uncategorize"
+                          label='Manter transações como "Sem categoria"'
+                        />
+                      </RadioGroup>
+                    </Field>
+
+                    {deleteStrategy === 'reassign' && replacementCandidates.length > 0 ? (
+                      <Field label="Categoria substituta" required>
+                        <Dropdown
+                          className={sharedStyles.fullWidthControl}
+                          placeholder="Selecione uma categoria"
+                          value={
+                            replacementCandidates.find((c) => c.id === replacementId)?.name ?? ''
+                          }
+                          selectedOptions={replacementId ? [replacementId] : []}
+                          onOptionSelect={(_ev, data) => {
+                            setReplacementId(data.optionValue ?? '');
+                            setDeleteError(null);
+                          }}
+                        >
+                          {replacementCandidates.map((candidate) => (
+                            <Option key={candidate.id} value={candidate.id} text={candidate.name}>
+                              {candidate.name}
+                            </Option>
+                          ))}
+                        </Dropdown>
+                      </Field>
+                    ) : null}
+                  </>
                 ) : null}
               </div>
             </DialogContent>
@@ -488,7 +467,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
               </Button>
               <Button
                 appearance="primary"
-                className={styles.dangerButton}
+                className={sharedStyles.dangerButton}
                 icon={<DeleteRegular />}
                 disabled={isDeleting}
                 onClick={() => void handleConfirmDelete()}

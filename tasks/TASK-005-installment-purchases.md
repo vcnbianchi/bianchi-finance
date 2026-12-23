@@ -1,7 +1,7 @@
 # TASK-005 — Compras parceladas no cartão (Installment Purchase e Installment)
 
 - **ID:** TASK-005
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M1 — Cadastro Manual de Transações
 - **Dependências:** `TASK-004`

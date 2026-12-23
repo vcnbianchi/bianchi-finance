@@ -28,6 +28,10 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/transactions': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 });

@@ -1,0 +1,396 @@
+import {
+  TRANSACTION_TYPES,
+  UNCATEGORIZED_CATEGORY_FILTER,
+  type TransactionListResponse,
+  type TransactionType,
+} from '@bianchi-finance/shared';
+import { and, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { statements, transactions } from '../../db/schema.js';
+import {
+  LedgerHttpError,
+  TRANSACTION_WITH_CARD_SELECT,
+  mergePatchTransactionLinks,
+  reconcileStatementStatus,
+  resolveAndValidateTransactionInput,
+  toTransactionDto,
+  uuidParamSchema,
+  type LedgerRoutesOptions,
+} from './ledgerService.js';
+import { isValidIsoCalendarDate } from './statementCycle.js';
+
+function escapeIlikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+const isoDateSchema = z
+  .string()
+  .refine(isValidIsoCalendarDate, { message: 'Data inválida. Use o formato AAAA-MM-DD.' });
+
+const optionalUuidOrNull = z.string().uuid('Identificador inválido.').nullable().optional();
+
+const createTransactionSchema = z.object({
+  type: z.enum(TRANSACTION_TYPES, {
+    errorMap: () => ({ message: 'Tipo de transação inválido.' }),
+  }),
+  description: z.string().trim().min(1, 'Informe a descrição da transação.').max(200),
+  amountCents: z
+    .number()
+    .int('O valor deve ser um número inteiro em centavos.')
+    .safe('Valor fora do limite suportado.')
+    .positive('O valor da transação deve ser maior que zero.'),
+  occurredOn: isoDateSchema,
+  financialAccountId: optionalUuidOrNull,
+  destinationFinancialAccountId: optionalUuidOrNull,
+  creditCardId: optionalUuidOrNull,
+  statementId: optionalUuidOrNull,
+  categoryId: optionalUuidOrNull,
+});
+
+const updateTransactionSchema = z
+  .object({
+    type: z
+      .enum(TRANSACTION_TYPES, {
+        errorMap: () => ({ message: 'Tipo de transação inválido.' }),
+      })
+      .optional(),
+    description: z.string().trim().min(1, 'Informe a descrição da transação.').max(200).optional(),
+    amountCents: z
+      .number()
+      .int('O valor deve ser um número inteiro em centavos.')
+      .safe('Valor fora do limite suportado.')
+      .positive('O valor da transação deve ser maior que zero.')
+      .optional(),
+    occurredOn: isoDateSchema.optional(),
+    financialAccountId: optionalUuidOrNull,
+    destinationFinancialAccountId: optionalUuidOrNull,
+    creditCardId: optionalUuidOrNull,
+    statementId: optionalUuidOrNull,
+    categoryId: optionalUuidOrNull,
+  })
+  .refine((v) => Object.keys(v).length > 0, {
+    message: 'Informe ao menos um campo para atualizar.',
+  });
+
+const listTransactionsQuerySchema = z.object({
+  startDate: isoDateSchema.optional(),
+  endDate: isoDateSchema.optional(),
+  type: z.enum(TRANSACTION_TYPES).optional(),
+  financialAccountId: z.string().uuid('Conta financeira inválida.').optional(),
+  creditCardId: z.string().uuid('Cartão de crédito inválido.').optional(),
+  statementId: z.string().uuid('Fatura inválida.').optional(),
+  categoryId: z
+    .union([z.literal(UNCATEGORIZED_CATEGORY_FILTER), z.string().uuid('Categoria inválida.')])
+    .optional(),
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export async function registerTransactionRoutes(
+  app: FastifyInstance,
+  options: LedgerRoutesOptions,
+): Promise<void> {
+  const { db, requireAuth, requireCsrf } = options;
+  const authGuard = { preHandler: [requireAuth] };
+  const mutationGuard = { preHandler: [requireAuth, requireCsrf] };
+
+  app.get('/transactions', authGuard, async (request, reply) => {
+    const parsedQuery = listTransactionsQuerySchema.safeParse(request.query);
+    if (!parsedQuery.success) {
+      return reply
+        .status(400)
+        .send({ error: parsedQuery.error.issues[0]?.message ?? 'Filtros inválidos.' });
+    }
+
+    const q = parsedQuery.data;
+    if (q.startDate && q.endDate && q.startDate > q.endDate) {
+      return reply
+        .status(400)
+        .send({ error: 'A data inicial deve ser anterior ou igual à data final.' });
+    }
+
+    const actorUserId = request.authUser!.id;
+    const conditions: SQL[] = [eq(transactions.ownerUserId, actorUserId)];
+
+    if (q.startDate) {
+      conditions.push(gte(transactions.occurredOn, q.startDate));
+    }
+    if (q.endDate) {
+      conditions.push(lte(transactions.occurredOn, q.endDate));
+    }
+    if (q.type) {
+      conditions.push(eq(transactions.type, q.type));
+    }
+    if (q.financialAccountId) {
+      conditions.push(
+        or(
+          eq(transactions.financialAccountId, q.financialAccountId),
+          eq(transactions.destinationFinancialAccountId, q.financialAccountId),
+        )!,
+      );
+    }
+    if (q.creditCardId) {
+      conditions.push(eq(statements.creditCardId, q.creditCardId));
+    }
+    if (q.statementId) {
+      conditions.push(eq(transactions.statementId, q.statementId));
+    }
+    if (q.categoryId === UNCATEGORIZED_CATEGORY_FILTER) {
+      // Transfers and statement payments cannot have categories, so exclude them from "Sem categoria".
+      conditions.push(isNull(transactions.categoryId));
+      conditions.push(inArray(transactions.type, ['income', 'expense']));
+    } else if (q.categoryId) {
+      conditions.push(eq(transactions.categoryId, q.categoryId));
+    }
+    if (q.search && q.search.length > 0) {
+      conditions.push(ilike(transactions.description, `%${escapeIlikePattern(q.search)}%`));
+    }
+
+    const whereClause = and(...conditions);
+
+    const [aggregateRow] = await db
+      .select({
+        totalItems: sql<string>`COUNT(*)`,
+        totalIncome: sql<string>`COALESCE(SUM(${transactions.amountCents}) FILTER (WHERE ${transactions.type} = 'income'), 0)`,
+        totalExpense: sql<string>`COALESCE(SUM(${transactions.amountCents}) FILTER (WHERE ${transactions.type} = 'expense'), 0)`,
+        totalTransfers: sql<string>`COALESCE(SUM(${transactions.amountCents}) FILTER (WHERE ${transactions.type} = 'transfer'), 0)`,
+        totalStatementPayments: sql<string>`COALESCE(SUM(${transactions.amountCents}) FILTER (WHERE ${transactions.type} = 'statement_payment'), 0)`,
+      })
+      .from(transactions)
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(whereClause);
+
+    const totalItems = Number(aggregateRow?.totalItems ?? 0);
+    const totalPages = totalItems === 0 ? 1 : Math.ceil(totalItems / q.pageSize);
+    const offset = (q.page - 1) * q.pageSize;
+
+    const rows = await db
+      .select(TRANSACTION_WITH_CARD_SELECT)
+      .from(transactions)
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(whereClause)
+      .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt), desc(transactions.id))
+      .limit(q.pageSize)
+      .offset(offset);
+
+    const totalIncomeCents = Number(aggregateRow?.totalIncome ?? 0);
+    const totalExpenseCents = Number(aggregateRow?.totalExpense ?? 0);
+
+    const response: TransactionListResponse = {
+      transactions: rows.map(toTransactionDto),
+      pagination: {
+        page: q.page,
+        pageSize: q.pageSize,
+        totalItems,
+        totalPages,
+      },
+      summary: {
+        totalIncomeCents,
+        totalExpenseCents,
+        netBalanceCents: totalIncomeCents - totalExpenseCents,
+        totalTransfersCents: Number(aggregateRow?.totalTransfers ?? 0),
+        totalStatementPaymentsCents: Number(aggregateRow?.totalStatementPayments ?? 0),
+      },
+    };
+
+    return reply.status(200).send(response);
+  });
+
+  app.get('/transactions/:id', authGuard, async (request, reply) => {
+    const params = uuidParamSchema.safeParse(request.params);
+    if (!params.success) {
+      return reply.status(404).send({ error: 'Transação não encontrada.' });
+    }
+
+    const [row] = await db
+      .select(TRANSACTION_WITH_CARD_SELECT)
+      .from(transactions)
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(
+        and(
+          eq(transactions.id, params.data.id),
+          eq(transactions.ownerUserId, request.authUser!.id),
+        ),
+      )
+      .limit(1);
+
+    if (!row) {
+      return reply.status(404).send({ error: 'Transação não encontrada.' });
+    }
+
+    return reply.status(200).send({ transaction: toTransactionDto(row) });
+  });
+
+  app.post('/transactions', mutationGuard, async (request, reply) => {
+    const parsed = createTransactionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply
+        .status(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Dados da transação inválidos.' });
+    }
+
+    const actorUserId = request.authUser!.id;
+
+    try {
+      const created = await db.transaction(async (tx) => {
+        const resolved = await resolveAndValidateTransactionInput(tx, actorUserId, {
+          type: parsed.data.type,
+          description: parsed.data.description,
+          amountCents: parsed.data.amountCents,
+          occurredOn: parsed.data.occurredOn,
+          financialAccountId: parsed.data.financialAccountId ?? null,
+          destinationFinancialAccountId: parsed.data.destinationFinancialAccountId ?? null,
+          creditCardId: parsed.data.creditCardId ?? null,
+          statementId: parsed.data.statementId ?? null,
+          categoryId: parsed.data.categoryId ?? null,
+        });
+
+        const [inserted] = await tx
+          .insert(transactions)
+          .values({
+            ownerUserId: actorUserId,
+            ...resolved.fields,
+          })
+          .returning();
+
+        if (resolved.fields.statementId) {
+          await reconcileStatementStatus(tx, resolved.fields.statementId, actorUserId);
+        }
+
+        return {
+          ...inserted!,
+          creditCardId: resolved.creditCardId,
+        };
+      });
+
+      return reply.status(201).send({ transaction: toTransactionDto(created) });
+    } catch (error) {
+      if (error instanceof LedgerHttpError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      throw error;
+    }
+  });
+
+  app.patch('/transactions/:id', mutationGuard, async (request, reply) => {
+    const params = uuidParamSchema.safeParse(request.params);
+    if (!params.success) {
+      return reply.status(404).send({ error: 'Transação não encontrada.' });
+    }
+
+    const parsed = updateTransactionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply
+        .status(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Dados da transação inválidos.' });
+    }
+
+    const actorUserId = request.authUser!.id;
+
+    try {
+      const updated = await db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select(TRANSACTION_WITH_CARD_SELECT)
+          .from(transactions)
+          .leftJoin(statements, eq(transactions.statementId, statements.id))
+          .where(
+            and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
+          )
+          .limit(1);
+
+        if (!existing) {
+          throw new LedgerHttpError(404, 'Transação não encontrada.');
+        }
+
+        const nextType = (parsed.data.type ?? existing.type) as TransactionType;
+        const mergedLinks = mergePatchTransactionLinks(
+          {
+            type: existing.type as TransactionType,
+            occurredOn: existing.occurredOn,
+            financialAccountId: existing.financialAccountId,
+            destinationFinancialAccountId: existing.destinationFinancialAccountId,
+            creditCardId: existing.creditCardId,
+            statementId: existing.statementId,
+            categoryId: existing.categoryId,
+          },
+          parsed.data,
+        );
+
+        const resolved = await resolveAndValidateTransactionInput(tx, actorUserId, {
+          type: nextType,
+          description: parsed.data.description ?? existing.description,
+          amountCents: parsed.data.amountCents ?? existing.amountCents,
+          occurredOn: parsed.data.occurredOn ?? existing.occurredOn,
+          ...mergedLinks,
+        });
+
+        const [saved] = await tx
+          .update(transactions)
+          .set({
+            ...resolved.fields,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
+          )
+          .returning();
+
+        const affectedStatements = new Set<string>();
+        if (existing.statementId) affectedStatements.add(existing.statementId);
+        if (resolved.fields.statementId) affectedStatements.add(resolved.fields.statementId);
+
+        for (const stmtId of affectedStatements) {
+          await reconcileStatementStatus(tx, stmtId, actorUserId);
+        }
+
+        return {
+          ...saved!,
+          creditCardId: resolved.creditCardId,
+        };
+      });
+
+      return reply.status(200).send({ transaction: toTransactionDto(updated) });
+    } catch (error) {
+      if (error instanceof LedgerHttpError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      throw error;
+    }
+  });
+
+  app.delete('/transactions/:id', mutationGuard, async (request, reply) => {
+    const params = uuidParamSchema.safeParse(request.params);
+    if (!params.success) {
+      return reply.status(404).send({ error: 'Transação não encontrada.' });
+    }
+
+    const actorUserId = request.authUser!.id;
+
+    const deleted = await db.transaction(async (tx) => {
+      const [removed] = await tx
+        .delete(transactions)
+        .where(
+          and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
+        )
+        .returning({ id: transactions.id, statementId: transactions.statementId });
+
+      if (!removed) {
+        return null;
+      }
+
+      if (removed.statementId) {
+        await reconcileStatementStatus(tx, removed.statementId, actorUserId);
+      }
+
+      return removed;
+    });
+
+    if (!deleted) {
+      return reply.status(404).send({ error: 'Transação não encontrada.' });
+    }
+
+    return reply.status(204).send();
+  });
+}

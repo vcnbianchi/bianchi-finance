@@ -1,0 +1,53 @@
+import type { buildApp } from '../../app.js';
+import { SESSION_COOKIE_NAME } from '../auth/sessionService.js';
+
+export const TEST_ORIGIN = 'http://localhost:5173';
+
+export interface TestActor {
+  user: { id: string; name: string; email: string };
+  cookie: string;
+  csrfToken: string;
+  mutationHeaders: Record<string, string>;
+}
+
+export function extractCookieValue(
+  setCookieHeader: string | string[] | undefined,
+  name: string,
+): string {
+  const headers = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader ?? ''];
+  for (const header of headers) {
+    const match = header.match(new RegExp(`^${name}=([^;]+)`));
+    if (match?.[1]) {
+      return decodeURIComponent(match[1]);
+    }
+  }
+  throw new Error(`Cookie ${name} not found`);
+}
+
+export async function registerTestUser(
+  app: Awaited<ReturnType<typeof buildApp>>,
+  name: string,
+  email: string,
+  origin: string = TEST_ORIGIN,
+): Promise<TestActor> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: { name, email, password: 'SenhaSuperSegura123!' },
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`Failed to register ${email}: ${res.statusCode} ${res.body}`);
+  }
+  const cookie = `${SESSION_COOKIE_NAME}=${extractCookieValue(res.headers['set-cookie'], SESSION_COOKIE_NAME)}`;
+  const csrfToken = res.json().csrfToken as string;
+  return {
+    user: res.json().user as { id: string; name: string; email: string },
+    cookie,
+    csrfToken,
+    mutationHeaders: {
+      cookie,
+      origin,
+      'x-csrf-token': csrfToken,
+    },
+  };
+}

@@ -179,9 +179,67 @@ export const categories = pgTable(
   ],
 );
 
+export const transactions = pgTable(
+  'transactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    description: text('description').notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+    financialAccountId: uuid('financial_account_id').references(() => financialAccounts.id, {
+      onDelete: 'cascade',
+    }),
+    destinationFinancialAccountId: uuid('destination_financial_account_id').references(
+      () => financialAccounts.id,
+      { onDelete: 'cascade' },
+    ),
+    statementId: uuid('statement_id').references(() => statements.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('transactions_owner_occurred_idx').on(
+      table.ownerUserId,
+      table.occurredOn,
+      table.createdAt,
+    ),
+    index('transactions_owner_type_idx').on(table.ownerUserId, table.type),
+    index('transactions_owner_account_idx').on(table.ownerUserId, table.financialAccountId),
+    index('transactions_owner_dest_account_idx').on(
+      table.ownerUserId,
+      table.destinationFinancialAccountId,
+    ),
+    index('transactions_owner_statement_idx').on(table.ownerUserId, table.statementId),
+    index('transactions_owner_category_idx').on(table.ownerUserId, table.categoryId),
+    check('transactions_description_not_empty', sql`length(btrim(${table.description})) >= 1`),
+    check('transactions_amount_positive', sql`${table.amountCents} > 0`),
+    check('transactions_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check(
+      'transactions_type_valid',
+      sql`${table.type} IN ('income', 'expense', 'transfer', 'statement_payment')`,
+    ),
+    check(
+      'transactions_links_consistent',
+      sql`(
+        (${table.type} = 'income' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NULL)
+        OR (${table.type} = 'expense' AND ${table.destinationFinancialAccountId} IS NULL AND ((${table.financialAccountId} IS NOT NULL AND ${table.statementId} IS NULL) OR (${table.financialAccountId} IS NULL AND ${table.statementId} IS NOT NULL)))
+        OR (${table.type} = 'transfer' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NOT NULL AND ${table.financialAccountId} <> ${table.destinationFinancialAccountId} AND ${table.statementId} IS NULL AND ${table.categoryId} IS NULL)
+        OR (${table.type} = 'statement_payment' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NOT NULL AND ${table.categoryId} IS NULL)
+      )`,
+    ),
+  ],
+);
+
 export type UserRecord = typeof users.$inferSelect;
 export type SessionRecord = typeof sessions.$inferSelect;
 export type FinancialAccountRecord = typeof financialAccounts.$inferSelect;
 export type CreditCardRecord = typeof creditCards.$inferSelect;
 export type StatementRecord = typeof statements.$inferSelect;
 export type CategoryRecord = typeof categories.$inferSelect;
+export type TransactionRecord = typeof transactions.$inferSelect;

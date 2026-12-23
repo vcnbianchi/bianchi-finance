@@ -2,42 +2,11 @@ import { DEFAULT_CATEGORY_NAMES } from '@bianchi-finance/shared';
 import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
-import { SESSION_COOKIE_NAME } from '../auth/sessionService.js';
+import { registerTestUser } from './testHelpers.js';
 
 const TEST_DATABASE_URL =
   process.env.DATABASE_TEST_URL ??
   'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
-
-function extractCookieValue(setCookieHeader: string | string[] | undefined, name: string): string {
-  const headers = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader ?? ''];
-  for (const header of headers) {
-    const match = header.match(new RegExp(`^${name}=([^;]+)`));
-    if (match?.[1]) {
-      return decodeURIComponent(match[1]);
-    }
-  }
-  throw new Error(`Cookie ${name} not found`);
-}
-
-async function registerTestUser(
-  app: Awaited<ReturnType<typeof buildApp>>,
-  name: string,
-  email: string,
-) {
-  const res = await app.inject({
-    method: 'POST',
-    url: '/auth/register',
-    payload: { name, email, password: 'SenhaSuperSegura123!' },
-  });
-  if (res.statusCode !== 201) {
-    throw new Error(`Failed to register ${email}: ${res.statusCode} ${res.body}`);
-  }
-  return {
-    user: res.json().user as { id: string; name: string; email: string },
-    cookie: `${SESSION_COOKIE_NAME}=${extractCookieValue(res.headers['set-cookie'], SESSION_COOKIE_NAME)}`,
-    csrfToken: res.json().csrfToken as string,
-  };
-}
 
 describe('Ledger & Accounts (Financial Accounts, Credit Cards, Statements, Categories)', () => {
   const pool = new Pool({

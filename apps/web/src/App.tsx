@@ -10,10 +10,12 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SupportPage } from './pages/SupportPage';
+import { TransactionsPage } from './pages/TransactionsPage';
 import { fetchCurrentUser, logoutSession } from './services/authClient';
 
 const AUTH_PATHS = new Set<AppRoutePath>([
   '/',
+  '/transactions',
   '/accounts',
   '/credit-cards',
   '/categories',
@@ -105,6 +107,9 @@ export function App() {
 
     let pageContent: JSX.Element;
     switch (activeRoute) {
+      case '/transactions':
+        pageContent = <TransactionsPage csrfToken={csrfToken} />;
+        break;
       case '/accounts':
         pageContent = <AccountsPage csrfToken={csrfToken} />;
         break;

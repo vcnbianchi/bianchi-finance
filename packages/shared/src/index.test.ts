@@ -3,6 +3,7 @@ import {
   DEFAULT_CURRENCY_CODE,
   DEFAULT_LOCALE,
   formatCentsBrl,
+  formatIsoDateBr,
   maskBrlCurrencyInput,
   parseBrlInputToCents,
 } from './index.js';
@@ -19,11 +20,12 @@ describe('shared constants and BRL helpers', () => {
     expect(formatted).toContain('R$');
   });
 
-  it('parses pt-BR and decimal strings into exact integer cents', () => {
+  it('parses pt-BR and decimal strings into exact integer cents without float drift', () => {
     expect(parseBrlInputToCents('1.234,56')).toBe(123456);
     expect(parseBrlInputToCents('R$ 50,00')).toBe(5000);
     expect(parseBrlInputToCents('-10,05')).toBe(-1005);
     expect(parseBrlInputToCents('19.99')).toBe(1999);
+    expect(parseBrlInputToCents('0,10')! + parseBrlInputToCents('0,20')!).toBe(30);
     expect(parseBrlInputToCents('0')).toBe(0);
     expect(parseBrlInputToCents('abc')).toBeNull();
     expect(parseBrlInputToCents('10,123')).toBeNull();
@@ -35,5 +37,10 @@ describe('shared constants and BRL helpers', () => {
     expect(masked.formatted).toContain('2.500,00');
     expect(maskBrlCurrencyInput('-123456').cents).toBe(-123456);
     expect(maskBrlCurrencyInput('').cents).toBe(0);
+  });
+
+  it('formats ISO dates as pt-BR DD/MM/YYYY', () => {
+    expect(formatIsoDateBr('2026-03-08')).toBe('08/03/2026');
+    expect(formatIsoDateBr('invalid')).toBe('invalid');
   });
 });

@@ -1,0 +1,122 @@
+import { makeStyles } from '@fluentui/react-components';
+
+export const useLedgerPageStyles = makeStyles({
+  headerRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '12px',
+  },
+  headerText: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+  },
+  pageTitle: {
+    margin: 0,
+    color: '#242424',
+    fontSize: '24px',
+    fontWeight: 600,
+    lineHeight: '32px',
+  },
+  pageSubtitle: {
+    color: '#616161',
+    fontSize: '13px',
+    lineHeight: '18px',
+  },
+  primaryButton: {
+    height: '36px',
+    borderRadius: '4px',
+    fontSize: '13px',
+    fontWeight: 600,
+  },
+  listCard: {
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E0E0E0',
+    borderRadius: '8px',
+    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.06)',
+    padding: '24px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+  },
+  rowItem: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FAFAFA',
+    border: '1px solid #EDEBE9',
+    borderRadius: '6px',
+    paddingTop: '12px',
+    paddingBottom: '12px',
+    paddingLeft: '16px',
+    paddingRight: '16px',
+    gap: '12px',
+  },
+  rowTitle: {
+    color: '#242424',
+    fontWeight: 600,
+    fontSize: '14px',
+    lineHeight: '18px',
+  },
+  rowMeta: {
+    fontSize: '12px',
+    color: '#616161',
+    lineHeight: '16px',
+  },
+  actionMenuButton: {
+    width: '32px',
+    minWidth: '32px',
+    height: '32px',
+    padding: 0,
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #D1D1D1',
+    borderRadius: '4px',
+    color: '#424242',
+  },
+  actionPopover: {
+    minWidth: '170px',
+    padding: '6px',
+    borderRadius: '6px',
+    border: '1px solid #E0E0E0',
+    boxShadow: '0px 6px 16px rgba(0, 0, 0, 0.14)',
+  },
+  dangerMenuItem: {
+    color: '#B10E1C',
+    ':hover': {
+      color: '#B10E1C',
+    },
+  },
+  dangerButton: {
+    backgroundColor: '#B10E1C',
+    color: '#FFFFFF',
+    ':hover': {
+      backgroundColor: '#960B18',
+      color: '#FFFFFF',
+    },
+  },
+  dialogSurface: {
+    maxWidth: '560px',
+    width: '100%',
+    padding: '24px',
+    borderRadius: '8px',
+    border: '1px solid #D1D1D1',
+    boxShadow: '0px 16px 36px rgba(0, 0, 0, 0.24)',
+  },
+  formGrid: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+    paddingTop: '8px',
+  },
+  twoColGrid: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '12px',
+  },
+  fullWidthControl: {
+    width: '100%',
+    minWidth: 0,
+  },
+});

@@ -1,6 +1,8 @@
 import {
   CARD_BRANDS,
   CARD_BRAND_LABELS,
+  formatCentsBrl,
+  formatIsoDateBr,
   type CardBrand,
   type CreditCardDto,
   type StatementDto,
@@ -49,6 +51,7 @@ import {
   listCreditCards,
   updateCreditCard,
 } from '../services/ledgerClient.js';
+import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
 
 const STATEMENT_STATUS_LABELS: Record<StatementDto['status'], string> = {
   open: 'Aberta',
@@ -56,53 +59,7 @@ const STATEMENT_STATUS_LABELS: Record<StatementDto['status'], string> = {
   paid: 'Paga',
 };
 
-function formatIsoDateBr(isoDate: string): string {
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
 const useStyles = makeStyles({
-  headerRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '12px',
-  },
-  headerText: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  pageTitle: {
-    margin: 0,
-    color: '#242424',
-    fontSize: '24px',
-    fontWeight: 600,
-    lineHeight: '32px',
-  },
-  pageSubtitle: {
-    color: '#616161',
-    fontSize: '13px',
-    lineHeight: '18px',
-  },
-  primaryButton: {
-    height: '36px',
-    borderRadius: '4px',
-    fontSize: '13px',
-    fontWeight: 600,
-  },
-  listCard: {
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E0E0E0',
-    borderRadius: '8px',
-    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.06)',
-    padding: '24px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
   cardSubItem: {
     display: 'flex',
     flexDirection: 'column',
@@ -129,34 +86,6 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     gap: '2px',
     minWidth: 0,
-  },
-  rowTitle: {
-    color: '#242424',
-    fontWeight: 600,
-    fontSize: '14px',
-    lineHeight: '18px',
-  },
-  rowMeta: {
-    fontSize: '12px',
-    color: '#616161',
-    lineHeight: '16px',
-  },
-  actionMenuButton: {
-    width: '32px',
-    minWidth: '32px',
-    height: '32px',
-    padding: 0,
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #D1D1D1',
-    borderRadius: '4px',
-    color: '#424242',
-  },
-  actionPopover: {
-    minWidth: '170px',
-    padding: '6px',
-    borderRadius: '6px',
-    border: '1px solid #E0E0E0',
-    boxShadow: '0px 6px 16px rgba(0, 0, 0, 0.14)',
   },
   inlineStatementBox: {
     display: 'flex',
@@ -198,33 +127,13 @@ const useStyles = makeStyles({
     border: '1px solid #E0E0E0',
     color: '#616161',
   },
-  dialogSurface: {
+  dialogCompact: {
     maxWidth: '520px',
-    width: '100%',
-    padding: '24px',
-    borderRadius: '8px',
-    border: '1px solid #D1D1D1',
-    boxShadow: '0px 16px 36px rgba(0, 0, 0, 0.24)',
-  },
-  formGrid: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '14px',
-    paddingTop: '8px',
-  },
-  daysGrid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '12px',
   },
   optionRow: {
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
-  },
-  fullWidthControl: {
-    width: '100%',
-    minWidth: 0,
   },
   statementRow: {
     display: 'flex',
@@ -245,6 +154,7 @@ interface CreditCardsPageProps {
 }
 
 export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
+  const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
   const [cards, setCards] = useState<CreditCardDto[]>([]);
   const [latestStatementsByCard, setLatestStatementsByCard] = useState<
@@ -392,10 +302,10 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
 
   return (
     <>
-      <div className={styles.headerRow}>
-        <div className={styles.headerText}>
-          <h1 className={styles.pageTitle}>Cartões de Crédito</h1>
-          <span className={styles.pageSubtitle}>
+      <div className={sharedStyles.headerRow}>
+        <div className={sharedStyles.headerText}>
+          <h1 className={sharedStyles.pageTitle}>Cartões de Crédito</h1>
+          <span className={sharedStyles.pageSubtitle}>
             Acompanhe bandeiras, datas de fechamento, vencimento e faturas mensais.
           </span>
         </div>
@@ -403,7 +313,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
         <Button
           appearance="primary"
           icon={<AddRegular />}
-          className={styles.primaryButton}
+          className={sharedStyles.primaryButton}
           onClick={openCreateDialog}
         >
           Adicionar cartão
@@ -416,7 +326,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
         </MessageBar>
       ) : null}
 
-      <section className={styles.listCard} aria-label="Lista de cartões de crédito">
+      <section className={sharedStyles.listCard} aria-label="Lista de cartões de crédito">
         {isLoading ? (
           <div style={{ padding: '16px', display: 'flex', justifyContent: 'center' }}>
             <Spinner label="Carregando cartões..." />
@@ -434,8 +344,8 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                   <div className={styles.rowLeft}>
                     <CardBrandLogo brand={card.brand} size={28} />
                     <div className={styles.rowInfo}>
-                      <span className={styles.rowTitle}>{card.name}</span>
-                      <span className={styles.rowMeta}>
+                      <span className={sharedStyles.rowTitle}>{card.name}</span>
+                      <span className={sharedStyles.rowMeta}>
                         {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia{' '}
                         {card.dueDay} · BRL
                       </span>
@@ -446,12 +356,12 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                     <MenuTrigger disableButtonEnhancement>
                       <Button
                         appearance="secondary"
-                        className={styles.actionMenuButton}
+                        className={sharedStyles.actionMenuButton}
                         icon={<MoreVerticalRegular />}
                         aria-label={`Ações para ${card.name}`}
                       />
                     </MenuTrigger>
-                    <MenuPopover className={styles.actionPopover}>
+                    <MenuPopover className={sharedStyles.actionPopover}>
                       <MenuList>
                         <MenuItem
                           icon={<ReceiptRegular />}
@@ -479,7 +389,8 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                       Fatura {String(currentStatement.referenceMonth).padStart(2, '0')}/
                       {currentStatement.referenceYear} (Fecha{' '}
                       {formatIsoDateBr(currentStatement.closingDate)} · Vence{' '}
-                      {formatIsoDateBr(currentStatement.dueDate)})
+                      {formatIsoDateBr(currentStatement.dueDate)}) · Em aberto:{' '}
+                      {formatCentsBrl(currentStatement.remainingBalanceCents)}
                     </span>
                     <span
                       className={mergeClasses(
@@ -500,7 +411,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
       </section>
 
       <Dialog open={isDialogOpen} onOpenChange={(_ev, data) => setIsDialogOpen(data.open)}>
-        <DialogSurface className={styles.dialogSurface}>
+        <DialogSurface className={mergeClasses(sharedStyles.dialogSurface, styles.dialogCompact)}>
           <DialogBody>
             <DialogTitle
               action={
@@ -515,7 +426,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
               {editingCard ? 'Editar Cartão de Crédito' : 'Novo Cartão de Crédito'}
             </DialogTitle>
             <DialogContent>
-              <div className={styles.formGrid}>
+              <div className={sharedStyles.formGrid}>
                 {formError ? (
                   <MessageBar intent="error">
                     <MessageBarBody>{formError}</MessageBarBody>
@@ -524,7 +435,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
 
                 <Field label="Bandeira" required>
                   <Dropdown
-                    className={styles.fullWidthControl}
+                    className={sharedStyles.fullWidthControl}
                     value={CARD_BRAND_LABELS[brand]}
                     selectedOptions={[brand]}
                     onOptionSelect={(_ev, data) => {
@@ -550,7 +461,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
 
                 <Field label="Nome do cartão" required>
                   <Input
-                    className={styles.fullWidthControl}
+                    className={sharedStyles.fullWidthControl}
                     contentBefore={<PaymentRegular />}
                     value={name}
                     onChange={(_ev, data) => setName(data.value)}
@@ -558,10 +469,10 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                   />
                 </Field>
 
-                <div className={styles.daysGrid}>
+                <div className={sharedStyles.twoColGrid}>
                   <Field label="Dia de fechamento" required>
                     <Input
-                      className={styles.fullWidthControl}
+                      className={sharedStyles.fullWidthControl}
                       type="number"
                       min={1}
                       max={31}
@@ -572,7 +483,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                   </Field>
                   <Field label="Dia de vencimento" required>
                     <Input
-                      className={styles.fullWidthControl}
+                      className={sharedStyles.fullWidthControl}
                       type="number"
                       min={1}
                       max={31}
@@ -609,7 +520,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
           }
         }}
       >
-        <DialogSurface className={styles.dialogSurface}>
+        <DialogSurface className={mergeClasses(sharedStyles.dialogSurface, styles.dialogCompact)}>
           <DialogBody>
             <DialogTitle
               action={
@@ -631,16 +542,19 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
               ) : statements.length === 0 ? (
                 <Body1>Nenhuma fatura registrada para este cartão.</Body1>
               ) : (
-                <div className={styles.formGrid}>
+                <div className={sharedStyles.formGrid}>
                   {statements.map((stmt) => (
                     <div key={stmt.id} className={styles.statementRow}>
                       <div>
-                        <div className={styles.rowTitle}>
+                        <div className={sharedStyles.rowTitle}>
                           Fatura {String(stmt.referenceMonth).padStart(2, '0')}/{stmt.referenceYear}
                         </div>
-                        <div className={styles.rowMeta}>
+                        <div className={sharedStyles.rowMeta}>
                           Fecha em {formatIsoDateBr(stmt.closingDate)} · Vence em{' '}
-                          {formatIsoDateBr(stmt.dueDate)}
+                          {formatIsoDateBr(stmt.dueDate)} · Compras:{' '}
+                          {formatCentsBrl(stmt.totalExpensesCents)} · Pago:{' '}
+                          {formatCentsBrl(stmt.paidAmountCents)} · Em aberto:{' '}
+                          {formatCentsBrl(stmt.remainingBalanceCents)}
                         </div>
                       </div>
                       <span

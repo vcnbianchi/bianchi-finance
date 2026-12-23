@@ -9,6 +9,7 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import {
+  ArrowSwapFilled,
   BuildingBankFilled,
   ChevronRightRegular,
   HomeFilled,
@@ -22,6 +23,7 @@ import type { ReactNode } from 'react';
 
 export type AppRoutePath =
   | '/'
+  | '/transactions'
   | '/accounts'
   | '/credit-cards'
   | '/categories'
@@ -268,6 +270,7 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
 
   const navItems: Array<{ path: AppRoutePath; label: string; icon: JSX.Element }> = [
     { path: '/', label: 'Início', icon: <HomeFilled /> },
+    { path: '/transactions', label: 'Transações', icon: <ArrowSwapFilled /> },
     { path: '/accounts', label: 'Contas', icon: <BuildingBankFilled /> },
     { path: '/credit-cards', label: 'Cartões', icon: <PaymentFilled /> },
     { path: '/categories', label: 'Categorias', icon: <TagFilled /> },

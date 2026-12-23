@@ -93,6 +93,7 @@ export interface FinancialAccountDto {
   accountNumber: string | null;
   accountDigit: string | null;
   initialBalanceCents: number;
+  currentBalanceCents: number;
   currencyCode: string;
   archivedAt: string | null;
   createdAt: string;
@@ -121,6 +122,9 @@ export interface StatementDto {
   closingDate: string;
   dueDate: string;
   status: StatementStatus;
+  totalExpensesCents: number;
+  paidAmountCents: number;
+  remainingBalanceCents: number;
   createdAt: string;
 }
 
@@ -128,9 +132,59 @@ export interface CategoryDto {
   id: string;
   name: string;
   isDefault: boolean;
+  transactionCount: number;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export const TRANSACTION_TYPES = [
+  'income',
+  'expense',
+  'transfer',
+  'statement_payment',
+] as const;
+
+export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+
+export const UNCATEGORIZED_CATEGORY_FILTER = 'uncategorized' as const;
+export type CategoryFilter = typeof UNCATEGORIZED_CATEGORY_FILTER | (string & {});
+
+export interface TransactionDto {
+  id: string;
+  type: TransactionType;
+  description: string;
+  amountCents: number;
+  currencyCode: string;
+  occurredOn: string;
+  financialAccountId: string | null;
+  destinationFinancialAccountId: string | null;
+  creditCardId: string | null;
+  statementId: string | null;
+  categoryId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransactionSummaryDto {
+  totalIncomeCents: number;
+  totalExpenseCents: number;
+  netBalanceCents: number;
+  totalTransfersCents: number;
+  totalStatementPaymentsCents: number;
+}
+
+export interface PaginationDto {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface TransactionListResponse {
+  transactions: TransactionDto[];
+  pagination: PaginationDto;
+  summary: TransactionSummaryDto;
 }
 
 export const DEFAULT_CATEGORY_NAMES = [
@@ -197,4 +251,13 @@ export function parseBrlInputToCents(raw: string): number | null {
   if (!Number.isSafeInteger(cents)) return null;
 
   return isNegative ? -cents : cents;
+}
+
+/**
+ * Formats an ISO calendar date ("YYYY-MM-DD") to pt-BR ("DD/MM/YYYY").
+ */
+export function formatIsoDateBr(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
