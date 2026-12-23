@@ -127,6 +127,20 @@
       "when": 1798069010069,
       "tag": "0017_cute_quasimodo",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798069186631,
+      "tag": "0018_free_trauma",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798069718636,
+      "tag": "0019_tighten_audit_anonymization_trigger",
+      "breakpoints": true
     }
   ]
 }

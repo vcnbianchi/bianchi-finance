@@ -1,7 +1,7 @@
 # TASK-013 — Exclusão definitiva de conta e anonimização em transações compartilhadas
 
 - **ID:** TASK-013
-- **Status:** Backlog
+- **Status:** Done
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M4 — Ciclo de Vida da Conta (Fecha a Fatia M4)
 - **Dependências:** `TASK-007`, `TASK-009`
@@ -21,9 +21,9 @@ Permitir que o usuário exclua definitivamente sua conta no Bianchi Finance (con
 
 ## Critérios de aceite
 
-- [ ] Exclusão de conta exige sessão válida, confirmação de senha e proteção CSRF.
-- [ ] Após exclusão, o usuário não consegue mais autenticar e todas as suas sessões, contas, cartões, categorias, transações privadas e PDFs físicos no MinIO/S3 são removidos definitivamente (`CA-06`, `SEC-10`).
-- [ ] Transações compartilhadas onde outros usuários participam continuam íntegras para esses usuários, exibindo o usuário excluído como `"Usuário removido"` sem expor nome ou e-mail antigo (`CA-06`, `SEC-10`).
+- [x] Exclusão de conta exige sessão válida, confirmação de senha e proteção CSRF.
+- [x] Após exclusão, o usuário não consegue mais autenticar e todas as suas sessões, contas, cartões, categorias, transações privadas e PDFs físicos no MinIO/S3 são removidos definitivamente (`CA-06`, `SEC-10`).
+- [x] Transações compartilhadas onde outros usuários participam continuam íntegras para esses usuários, exibindo o usuário excluído como `"Usuário removido"` sem expor nome ou e-mail antigo (`CA-06`, `SEC-10`).
 
 ## Estratégia de testes
 
@@ -35,7 +35,21 @@ Permitir que o usuário exclua definitivamente sua conta no Bianchi Finance (con
 
 ## Arquivos relacionados
 
-- A definir na execução (módulo *Identity & Access*, *Document Import*, *Sharing & Settlements* e tela de conta no frontend).
+- [`packages/shared/src/index.ts`](../packages/shared/src/index.ts)
+- [`apps/api/src/db/schema.ts`](../apps/api/src/db/schema.ts)
+- [`apps/api/drizzle/0018_free_trauma.sql`](../apps/api/drizzle/0018_free_trauma.sql)
+- [`apps/api/drizzle/0019_tighten_audit_anonymization_trigger.sql`](../apps/api/drizzle/0019_tighten_audit_anonymization_trigger.sql)
+- [`apps/api/src/app.ts`](../apps/api/src/app.ts)
+- [`apps/api/src/modules/auth/accountDeletionService.ts`](../apps/api/src/modules/auth/accountDeletionService.ts)
+- [`apps/api/src/modules/auth/authPlugin.ts`](../apps/api/src/modules/auth/authPlugin.ts)
+- [`apps/api/src/modules/auth/accountDeletion.test.ts`](../apps/api/src/modules/auth/accountDeletion.test.ts)
+- [`apps/api/src/modules/sharing/fieldProjector.ts`](../apps/api/src/modules/sharing/fieldProjector.ts)
+- [`apps/api/src/modules/sharing/sharingService.ts`](../apps/api/src/modules/sharing/sharingService.ts)
+- [`apps/api/src/modules/sharing/sharingAdjustmentFacade.ts`](../apps/api/src/modules/sharing/sharingAdjustmentFacade.ts)
+- [`apps/api/src/modules/ledger/installmentRoutes.ts`](../apps/api/src/modules/ledger/installmentRoutes.ts)
+- [`apps/web/src/services/authClient.ts`](../apps/web/src/services/authClient.ts)
+- [`apps/web/src/pages/SettingsPage.tsx`](../apps/web/src/pages/SettingsPage.tsx)
+- [`apps/web/src/App.tsx`](../apps/web/src/App.tsx)
 
 ## Evidências esperadas
 
@@ -43,7 +57,12 @@ Permitir que o usuário exclua definitivamente sua conta no Bianchi Finance (con
 
 ## Evidências de validação
 
-- Pendente.
+- Migrações `0018_free_trauma.sql` e `0019_tighten_audit_anonymization_trigger.sql` aplicadas em `bianchi_finance` e `bianchi_finance_test` (`db:migrate` com exit code `0`).
+- `mise exec -- pnpm typecheck`: **4/4** pacotes aprovados.
+- `mise exec -- pnpm build`: **3/3** pacotes compilados com sucesso.
+- `mise exec -- pnpm test`: **81/81 testes passando** (`@bianchi-finance/shared`: 8, `@bianchi-finance/web`: 7, `@bianchi-finance/api`: 66 em 17 arquivos, incluindo `accountDeletion.test.ts` contra PostgreSQL e MinIO reais comprovando exigência de sessão + CSRF + senha, remoção definitiva de registros privados e exclusão física do PDF no MinIO, anonimização de `Owner` e convidado como `"Usuário removido"` sem vazamento de nome/e-mail em transações compartilhadas, `Audit Entry` e `Settlement`, edição pós-exclusão do `Owner` por `Editor`, recadastro do e-mail e expurgo de compartilhadas órfãs após exclusão do último participante ativo).
+- Revisões `$ponytail-review` e `$code-review` (`Standards` e `Spec`) executadas e todos os apontamentos resolvidos e revalidados.
+- _Nota:_ etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário para finalização do MVP.
 
 ## Decisões relevantes
 

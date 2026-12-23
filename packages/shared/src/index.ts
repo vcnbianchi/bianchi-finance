@@ -1,6 +1,12 @@
 export const DEFAULT_CURRENCY_CODE = 'BRL' as const;
 export const DEFAULT_LOCALE = 'pt-BR' as const;
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo' as const;
+export const ANONYMIZED_USER_LABEL = 'Usuário removido' as const;
+export const ANONYMIZED_EMAIL_DOMAIN = '@anonymized.local' as const;
+
+export function isAnonymizedPlaceholderEmail(email: string): boolean {
+  return email.endsWith(ANONYMIZED_EMAIL_DOMAIN);
+}
 export const PASSWORD_MIN_LENGTH = 10 as const;
 export const MIN_INSTALLMENTS = 2 as const;
 export const MAX_INSTALLMENTS = 120 as const;
@@ -298,7 +304,7 @@ export interface SharedTransactionOwnerViewDto {
   currencyCode: string;
   totalAmountCents: number;
   splitRule: SplitRule;
-  sharedBy: { id: string; name: string };
+  sharedBy: { id: string | null; name: string };
   viewerRole: 'owner';
   visibilityScope: 'full';
   myShare: MyShareDto;
@@ -318,7 +324,7 @@ export interface SharedTransactionFullParticipantViewDto {
   currencyCode: string;
   totalAmountCents: number;
   splitRule: SplitRule;
-  sharedBy: { id: string; name: string };
+  sharedBy: { id: string | null; name: string };
   viewerRole: 'editor' | 'viewer';
   visibilityScope: 'full';
   myShare: MyShareDto;
@@ -335,7 +341,7 @@ export interface SharedTransactionRestrictedViewerDto {
   description: string;
   occurredOn: string;
   currencyCode: string;
-  sharedBy: { id: string; name: string };
+  sharedBy: { id: string | null; name: string };
   viewerRole: 'viewer';
   visibilityScope: 'restricted';
   myShare: Omit<MyShareDto, 'sharePercentageBps'>;
@@ -357,7 +363,7 @@ export interface ShareInvitationFullDto {
   description: string;
   occurredOn: string;
   currencyCode: string;
-  sharedBy: { id: string; name: string };
+  sharedBy: { id: string | null; name: string };
   role: InvitableParticipantRole;
   visibilityScope: 'full';
   invitationStatus: 'pending';
@@ -375,7 +381,7 @@ export interface ShareInvitationRestrictedDto {
   description: string;
   occurredOn: string;
   currencyCode: string;
-  sharedBy: { id: string; name: string };
+  sharedBy: { id: string | null; name: string };
   role: 'viewer';
   visibilityScope: 'restricted';
   invitationStatus: 'pending';

@@ -1,5 +1,7 @@
-import type {
-  AuditAction,
+import {
+  ANONYMIZED_USER_LABEL,
+  isAnonymizedPlaceholderEmail,
+  type AuditAction,
   AuditShareDiffDto,
   InvitableParticipantRole,
   InvitationStatus,
@@ -21,7 +23,7 @@ import type { StoredAuditChanges } from '../../db/schema.js';
 export interface ShareRecordWithUser {
   id: string;
   transactionId: string;
-  ownerUserId: string;
+  ownerUserId: string | null;
   participantUserId: string | null;
   participantName: string | null;
   invitedEmailNormalized: string;
@@ -39,7 +41,7 @@ export interface ShareRecordWithUser {
 
 export interface SharedTransactionProjectionSource {
   id: string;
-  ownerUserId: string;
+  ownerUserId: string | null;
   ownerName: string;
   type: ShareableTransactionType;
   description: string;
@@ -114,16 +116,21 @@ function projectParticipantSummaries(
   viewerIsOwner: boolean,
 ): SharedParticipantSummaryDto[] {
   return shares.map((share) => {
+    const isAnonymized =
+      share.participantUserId === null && isAnonymizedPlaceholderEmail(share.invitedEmailNormalized);
     const hasAccepted =
       share.invitationStatus === 'accepted' ||
       share.invitationStatus === 'pending_reconfirmation';
 
-    // Anti-enumeration (T-06 / Scenario 2): never reveal a pending/declined user's registered name.
-    const displayName = hasAccepted
-      ? (share.participantName ?? 'Usuário removido')
-      : viewerIsOwner
-        ? share.invitedEmailNormalized
-        : 'Participante convidado';
+    // Anti-enumeration (T-06 / Scenario 2) & LGPD anonymization (SEC-10):
+    // never reveal a pending/declined user's registered name or a deleted user's old name/email.
+    const displayName = isAnonymized
+      ? ANONYMIZED_USER_LABEL
+      : hasAccepted
+        ? (share.participantName ?? ANONYMIZED_USER_LABEL)
+        : viewerIsOwner
+          ? share.invitedEmailNormalized
+          : 'Participante convidado';
 
     const base: SharedParticipantSummaryDto = {
       shareId: share.id,
@@ -137,7 +144,7 @@ function projectParticipantSummaries(
       sharePercentageBps: share.sharePercentageBps,
     };
 
-    if (viewerIsOwner) {
+    if (viewerIsOwner && !isAnonymized) {
       base.invitedEmail = share.invitedEmailNormalized;
     }
 
@@ -345,7 +352,9 @@ export function projectAuditEntries(
       if (raw.shares && raw.shares.length > 0) {
         projectedChanges.shares = raw.shares.map((s): AuditShareDiffDto => ({
           shareId: s.shareId,
-          displayName: s.displayName,
+          displayName: isAnonymizedPlaceholderEmail(s.displayName)
+            ? ANONYMIZED_USER_LABEL
+            : s.displayName,
           role: s.role,
           visibilityScope: s.visibilityScope,
           shareAmountCentsBefore: s.shareAmountCentsBefore,
@@ -363,7 +372,9 @@ export function projectAuditEntries(
       if (raw.removedParticipant) {
         projectedChanges.removedParticipant = {
           shareId: raw.removedParticipant.shareId,
-          displayName: raw.removedParticipant.displayName,
+          displayName: isAnonymizedPlaceholderEmail(raw.removedParticipant.displayName)
+            ? ANONYMIZED_USER_LABEL
+            : raw.removedParticipant.displayName,
           shareAmountCentsBefore: raw.removedParticipant.shareAmountCentsBefore,
         };
       }

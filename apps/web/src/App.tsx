@@ -133,7 +133,17 @@ export function App() {
         pageContent = <SupportPage onNavigate={navigate} />;
         break;
       case '/settings':
-        pageContent = <SettingsPage user={user} csrfToken={csrfToken} />;
+        pageContent = (
+          <SettingsPage
+            user={user}
+            csrfToken={csrfToken}
+            onAccountDeleted={() => {
+              setUser(null);
+              setCsrfToken(null);
+              navigate('/login');
+            }}
+          />
+        );
         break;
       default:
         pageContent = <DashboardPage user={user} onNavigate={navigate} />;

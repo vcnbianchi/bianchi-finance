@@ -73,8 +73,18 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     return reply.status(dbUp ? 200 : 503).send(body);
   });
 
+  const ownsFileStorage = !options.fileStorage;
+  const fileStorage = options.fileStorage ?? createS3FileStorageFromEnv(loadEnv());
+
+  if (ownsFileStorage) {
+    app.addHook('onClose', async () => {
+      fileStorage.destroy?.();
+    });
+  }
+
   const { requireAuth, requireCsrf } = await registerAuthModule(app, {
     db,
+    fileStorage,
     isProduction: options.isProduction ?? false,
     allowedOrigin: options.allowedOrigin ?? 'http://localhost:5173',
     authRateLimitMax: options.authRateLimitMax,
@@ -92,15 +102,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     db,
     requireAuth,
   });
-
-  const ownsFileStorage = !options.fileStorage;
-  const fileStorage = options.fileStorage ?? createS3FileStorageFromEnv(loadEnv());
-
-  if (ownsFileStorage) {
-    app.addHook('onClose', async () => {
-      fileStorage.destroy?.();
-    });
-  }
 
   await registerDocumentRoutes(app, {
     db,

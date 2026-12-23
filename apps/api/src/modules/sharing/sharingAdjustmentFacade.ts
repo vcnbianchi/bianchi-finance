@@ -1,5 +1,7 @@
 import {
+  ANONYMIZED_USER_LABEL,
   calculateProportionalRefundCents,
+  isAnonymizedPlaceholderEmail,
   type InvitationStatus,
   type ParticipantRole,
   type VisibilityScope,
@@ -169,14 +171,18 @@ export async function applySharedExpenseAdjustmentInTx(
       })
       .where(eq(transactionShares.id, s.id));
 
+    const isAnonymized =
+      s.participantUserId === null && isAnonymizedPlaceholderEmail(s.invitedEmailNormalized);
     const hasAccepted = s.invitationStatus === 'accepted';
     auditShareDiffs.push({
       shareId: s.id,
       participantUserId: s.participantUserId,
-      displayName: hasAccepted
-        ? (s.participantName ?? 'Usuário removido')
-        : s.invitedEmailNormalized,
-      invitedEmail: s.invitedEmailNormalized,
+      displayName: isAnonymized
+        ? ANONYMIZED_USER_LABEL
+        : hasAccepted
+          ? (s.participantName ?? ANONYMIZED_USER_LABEL)
+          : s.invitedEmailNormalized,
+      ...(isAnonymized ? {} : { invitedEmail: s.invitedEmailNormalized }),
       role: s.role as ParticipantRole,
       visibilityScope: s.visibilityScope as VisibilityScope,
       shareAmountCentsBefore: prevNet,

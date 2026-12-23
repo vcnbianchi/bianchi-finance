@@ -225,26 +225,24 @@ export const transactions = pgTable(
   'transactions',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    ownerUserId: uuid('owner_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
     type: text('type').notNull(),
     description: text('description').notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
     financialAccountId: uuid('financial_account_id').references(() => financialAccounts.id, {
-      onDelete: 'cascade',
+      onDelete: 'set null',
     }),
     destinationFinancialAccountId: uuid('destination_financial_account_id').references(
       () => financialAccounts.id,
-      { onDelete: 'cascade' },
+      { onDelete: 'set null' },
     ),
-    statementId: uuid('statement_id').references(() => statements.id, { onDelete: 'cascade' }),
+    statementId: uuid('statement_id').references(() => statements.id, { onDelete: 'set null' }),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
     installmentPurchaseId: uuid('installment_purchase_id').references(
       () => installmentPurchases.id,
-      { onDelete: 'cascade' },
+      { onDelete: 'set null' },
     ),
     installmentNumber: integer('installment_number'),
     totalInstallments: integer('total_installments'),
@@ -300,12 +298,17 @@ export const transactions = pgTable(
       sql`${table.type} IN ('income', 'expense', 'transfer', 'statement_payment')`,
     ),
     check(
+      'transactions_owner_or_shared',
+      sql`(${table.ownerUserId} IS NOT NULL OR ${table.splitRule} IS NOT NULL)`,
+    ),
+    check(
       'transactions_links_consistent',
       sql`(
-        (${table.type} = 'income' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NULL)
-        OR (${table.type} = 'expense' AND ${table.destinationFinancialAccountId} IS NULL AND ((${table.financialAccountId} IS NOT NULL AND ${table.statementId} IS NULL) OR (${table.financialAccountId} IS NULL AND ${table.statementId} IS NOT NULL)))
-        OR (${table.type} = 'transfer' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NOT NULL AND ${table.financialAccountId} <> ${table.destinationFinancialAccountId} AND ${table.statementId} IS NULL AND ${table.categoryId} IS NULL)
-        OR (${table.type} = 'statement_payment' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NOT NULL AND ${table.categoryId} IS NULL)
+        (${table.ownerUserId} IS NULL AND ${table.splitRule} IS NOT NULL AND ${table.type} IN ('income', 'expense') AND ${table.financialAccountId} IS NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NULL AND ${table.categoryId} IS NULL AND ${table.importedDocumentId} IS NULL AND ${table.privateNotes} IS NULL)
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'income' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NULL)
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'expense' AND ${table.destinationFinancialAccountId} IS NULL AND ((${table.financialAccountId} IS NOT NULL AND ${table.statementId} IS NULL) OR (${table.financialAccountId} IS NULL AND ${table.statementId} IS NOT NULL)))
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'transfer' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NOT NULL AND ${table.financialAccountId} <> ${table.destinationFinancialAccountId} AND ${table.statementId} IS NULL AND ${table.categoryId} IS NULL)
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'statement_payment' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NOT NULL AND ${table.categoryId} IS NULL)
       )`,
     ),
     check(
@@ -348,9 +351,7 @@ export const transactionShares = pgTable(
     transactionId: uuid('transaction_id')
       .notNull()
       .references(() => transactions.id, { onDelete: 'cascade' }),
-    ownerUserId: uuid('owner_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
     participantUserId: uuid('participant_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -405,7 +406,11 @@ export const transactionShares = pgTable(
     ),
     check(
       'transaction_shares_owner_accepted',
-      sql`(${table.role} <> 'owner' OR (${table.invitationStatus} IN ('accepted', 'pending_reconfirmation') AND ${table.participantUserId} = ${table.ownerUserId}))`,
+      sql`(
+        ${table.role} <> 'owner'
+        OR (${table.ownerUserId} IS NULL AND ${table.participantUserId} IS NULL AND ${table.invitationStatus} = 'accepted')
+        OR (${table.invitationStatus} IN ('accepted', 'pending_reconfirmation') AND ${table.participantUserId} = ${table.ownerUserId})
+      )`,
     ),
     check('transaction_shares_amount_positive', sql`${table.shareAmountCents} > 0`),
     check(
@@ -883,7 +888,8 @@ export const effectivePersonalTransactionsView = pgView('v_effective_personal_tr
       ELSE t.amount_cents::bigint
     END AS effective_amount_cents
   FROM transactions t
-  WHERE t.type IN ('income', 'expense')
+  WHERE t.owner_user_id IS NOT NULL
+    AND t.type IN ('income', 'expense')
     AND t.cancelled_at IS NULL
     AND t.split_rule IS NULL
   UNION ALL
@@ -926,7 +932,8 @@ export const effectivePersonalTransactionsView = pgView('v_effective_personal_tr
       )::bigint
     END AS effective_amount_cents
   FROM transactions t
-  WHERE t.type IN ('income', 'expense')
+  WHERE t.owner_user_id IS NOT NULL
+    AND t.type IN ('income', 'expense')
     AND t.cancelled_at IS NULL
     AND t.split_rule IS NOT NULL
   UNION ALL
@@ -1030,7 +1037,8 @@ export const participantBalancesView = pgView('v_participant_balances', {
     FROM transaction_shares ts
     INNER JOIN transactions t
       ON t.id = ts.transaction_id
-    WHERE t.cancelled_at IS NULL
+    WHERE t.owner_user_id IS NOT NULL
+      AND t.cancelled_at IS NULL
       AND t.split_rule IS NOT NULL
       AND t.type IN ('income', 'expense')
       AND ts.role <> 'owner'
@@ -1049,7 +1057,8 @@ export const participantBalancesView = pgView('v_participant_balances', {
     FROM transaction_shares ts
     INNER JOIN transactions t
       ON t.id = ts.transaction_id
-    WHERE t.cancelled_at IS NULL
+    WHERE t.owner_user_id IS NOT NULL
+      AND t.cancelled_at IS NULL
       AND t.split_rule IS NOT NULL
       AND t.type IN ('income', 'expense')
       AND ts.role <> 'owner'

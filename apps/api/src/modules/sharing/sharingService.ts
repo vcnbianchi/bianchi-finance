@@ -1,6 +1,8 @@
 import {
+  ANONYMIZED_USER_LABEL,
   calculateEqualSplitCents,
   calculatePercentageSplitCents,
+  isAnonymizedPlaceholderEmail,
   validateExactSplitSum,
   type AuditAction,
   type InvitableParticipantRole,
@@ -57,15 +59,22 @@ function normalizeEmail(raw: string): string {
 }
 
 function getAuditShareDisplayName(share: {
+  participantUserId?: string | null;
   invitationStatus: InvitationStatus;
   participantName: string | null;
   invitedEmailNormalized: string;
 }): string {
   if (
+    share.participantUserId === null &&
+    isAnonymizedPlaceholderEmail(share.invitedEmailNormalized)
+  ) {
+    return ANONYMIZED_USER_LABEL;
+  }
+  if (
     share.invitationStatus === 'accepted' ||
     share.invitationStatus === 'pending_reconfirmation'
   ) {
-    return share.participantName ?? 'Usuário removido';
+    return share.participantName ?? ANONYMIZED_USER_LABEL;
   }
   return share.invitedEmailNormalized;
 }
@@ -185,7 +194,7 @@ async function loadProjectionSourcesForActor(
       updatedAt: transactions.updatedAt,
     })
     .from(transactions)
-    .innerJoin(users, eq(transactions.ownerUserId, users.id))
+    .leftJoin(users, eq(transactions.ownerUserId, users.id))
     .leftJoin(statements, eq(transactions.statementId, statements.id))
     .where(
       and(
@@ -261,7 +270,7 @@ async function loadProjectionSourcesForActor(
     map.set(row.id, {
       id: row.id,
       ownerUserId: row.ownerUserId,
-      ownerName: row.ownerName,
+      ownerName: row.ownerName ?? 'Usuário removido',
       type: row.type as ShareableTransactionType,
       description: row.description,
       amountCents: Number(row.amountCents),
@@ -935,6 +944,7 @@ export async function updateSharedTransactionFields(
       const ownerEntersPendingReconfirmation =
         access.role !== 'owner' &&
         ownerPrev !== undefined &&
+        ownerPrev.participantUserId !== null &&
         ownerPatch !== undefined &&
         (totalChanged || ownerPatch.shareAmountCents !== ownerPrev.shareAmountCents);
 
@@ -953,11 +963,9 @@ export async function updateSharedTransactionFields(
         const shareAmountChanged = sharePatch.shareAmountCents !== prev.shareAmountCents;
         const shareBpsChanged = nextBps !== prev.sharePercentageBps;
 
-        // DP-01 (Scenario 8): material financial change transitions affected accepted participants
+        // DP-01 (Scenario 8): material financial change transitions affected accepted active participants
         // (other than the actor making the edit) to `pending_reconfirmation`, keeping `confirmedShareAmountCents` unchanged.
-        // If an Editor proposes a split change that puts the Owner in `pending_reconfirmation`, the Editor's own
-        // `confirmedShareAmountCents` is also held at its previous confirmed value until the Owner reconfirms so
-        // the Owner's receivable/payable and total personal balance are never altered unilaterally.
+        // Anonymized deleted-user shares (participantUserId === null) cannot reconfirm and keep `accepted`.
         let nextStatus: InvitationStatus = prev.invitationStatus;
         let nextConfirmedAmount: number | null = prev.confirmedShareAmountCents;
 
@@ -966,6 +974,15 @@ export async function updateSharedTransactionFields(
           nextConfirmedAmount = ownerEntersPendingReconfirmation
             ? (prev.confirmedShareAmountCents ?? prev.shareAmountCents)
             : sharePatch.shareAmountCents;
+        } else if (
+          prev.participantUserId === null &&
+          isAnonymizedPlaceholderEmail(prev.invitedEmailNormalized)
+        ) {
+          nextStatus = prev.role === 'owner' ? 'accepted' : prev.invitationStatus;
+          nextConfirmedAmount =
+            prev.invitationStatus === 'accepted'
+              ? sharePatch.shareAmountCents
+              : prev.confirmedShareAmountCents;
         } else if (
           (prev.invitationStatus === 'accepted' ||
             prev.invitationStatus === 'pending_reconfirmation') &&
@@ -1029,7 +1046,7 @@ export async function updateSharedTransactionFields(
       })
       .where(eq(transactions.id, source.id));
 
-    if (totalChanged && source.statementId) {
+    if (totalChanged && source.statementId && source.ownerUserId) {
       await reconcileStatementStatusForOwner(tx, source.statementId, source.ownerUserId);
     }
 
@@ -1304,18 +1321,25 @@ export async function removeSharedParticipant(
       );
     }
 
-    // DP-02 (Scenario 4): block participant removal if any Settlement is already linked to this transaction + participant.
-    if (targetShare.participantUserId !== null) {
+    // DP-02 (Scenario 4): block participant removal if any Settlement is already linked to this transaction + participant
+    // (including anonymized deleted participants whose payer/receiver userId was set to NULL).
+    const isAnonymizedTarget =
+      targetShare.participantUserId === null &&
+      isAnonymizedPlaceholderEmail(targetShare.invitedEmailNormalized);
+
+    if (targetShare.participantUserId !== null || isAnonymizedTarget) {
       const linkedSettlement = await tx
         .select({ id: settlements.id })
         .from(settlements)
         .where(
           and(
             eq(settlements.transactionId, source.id),
-            or(
-              eq(settlements.payerUserId, targetShare.participantUserId),
-              eq(settlements.receiverUserId, targetShare.participantUserId),
-            ),
+            targetShare.participantUserId !== null
+              ? or(
+                  eq(settlements.payerUserId, targetShare.participantUserId),
+                  eq(settlements.receiverUserId, targetShare.participantUserId),
+                )
+              : or(isNull(settlements.payerUserId), isNull(settlements.receiverUserId)),
           ),
         )
         .limit(1);
@@ -1586,8 +1610,10 @@ export async function cancelSharedTransaction(
     for (const row of adjStatementRows) {
       if (row.statementId) statementIdsToReconcile.add(row.statementId);
     }
-    for (const stmtId of statementIdsToReconcile) {
-      await reconcileStatementStatusForOwner(tx, stmtId, source.ownerUserId);
+    if (source.ownerUserId) {
+      for (const stmtId of statementIdsToReconcile) {
+        await reconcileStatementStatusForOwner(tx, stmtId, source.ownerUserId);
+      }
     }
 
     await recordAuditEntry(tx, {

@@ -132,3 +132,27 @@ export async function logoutSession(csrfTokenOverride?: string | null): Promise<
     );
   }
 }
+
+export async function deleteAccountPermanently(
+  password: string,
+  csrfTokenOverride?: string | null,
+): Promise<void> {
+  const csrfToken = csrfTokenOverride ?? getCsrfTokenFromDocument();
+  const response = await fetch('/auth/account/delete', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+    },
+    body: JSON.stringify({ password }),
+  });
+
+  if (!response.ok) {
+    throw new AuthApiError(
+      await parseErrorMessage(response, 'Não foi possível excluir sua conta.'),
+      response.status,
+    );
+  }
+}

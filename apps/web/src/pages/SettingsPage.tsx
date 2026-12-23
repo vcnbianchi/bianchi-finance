@@ -11,6 +11,14 @@ import {
 import {
   Body1,
   Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  Field,
+  Input,
   MessageBar,
   MessageBarBody,
   Spinner,
@@ -20,10 +28,12 @@ import {
 import {
   ArchiveFilled,
   ArrowUndoRegular,
+  DeleteRegular,
   PersonFilled,
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BankLogo, CardBrandLogo } from '../components/BrandLogos.js';
+import { AuthApiError, deleteAccountPermanently } from '../services/authClient.js';
 import {
   listCategories,
   listCreditCards,
@@ -256,17 +266,55 @@ const useStyles = makeStyles({
     fontWeight: 600,
     flexShrink: 0,
   },
+  dangerCard: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #F1BBBC',
+    borderRadius: '8px',
+    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.06)',
+    padding: '24px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+  },
+  dangerTitle: {
+    margin: 0,
+    color: '#A4262C',
+    fontSize: '16px',
+    fontWeight: 600,
+    lineHeight: '20px',
+  },
+  dangerButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#C50F1F',
+    color: '#FFFFFF',
+    ':hover': {
+      backgroundColor: '#B10E1C',
+      color: '#FFFFFF',
+    },
+  },
+  dialogStack: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+  },
 });
 
 interface SettingsPageProps {
   user: AuthUser;
   csrfToken: string | null;
+  onAccountDeleted: () => void;
 }
 
-export function SettingsPage({ user, csrfToken }: SettingsPageProps) {
+export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPageProps) {
   const styles = useStyles();
   const [section, setSection] = useState<SettingsSection>('profile');
   const [archivedTab, setArchivedTab] = useState<ArchivedTab>('accounts');
+
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const [accounts, setAccounts] = useState<FinancialAccountDto[]>([]);
   const [cards, setCards] = useState<CreditCardDto[]>([]);
@@ -354,6 +402,28 @@ export function SettingsPage({ user, csrfToken }: SettingsPageProps) {
     }
   }
 
+  async function handleConfirmDeleteAccount() {
+    if (!deletePassword) {
+      setDeleteError('Informe sua senha atual para confirmar a exclusão definitiva da conta.');
+      return;
+    }
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      await deleteAccountPermanently(deletePassword, csrfToken);
+      setIsDeleteDialogOpen(false);
+      onAccountDeleted();
+    } catch (error) {
+      setDeleteError(
+        error instanceof AuthApiError
+          ? error.message
+          : 'Não foi possível excluir sua conta. Verifique sua senha e tente novamente.',
+      );
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  }
+
   return (
     <>
       <div className={styles.pageHeader}>
@@ -392,6 +462,7 @@ export function SettingsPage({ user, csrfToken }: SettingsPageProps) {
 
         <div className={styles.panelColumn}>
           {section === 'profile' ? (
+            <>
             <section className={styles.panelCard} aria-label="Perfil conectado">
               <div className={styles.cardHeader}>
                 <h2 className={styles.cardTitle}>Perfil conectado</h2>
@@ -413,6 +484,33 @@ export function SettingsPage({ user, csrfToken }: SettingsPageProps) {
 
               <span className={styles.footerNote}>Moeda padrão: BRL (R$) · pt-BR</span>
             </section>
+
+            <section className={styles.dangerCard} aria-label="Exclusão definitiva da conta">
+              <h2 className={styles.dangerTitle}>Excluir conta definitivamente</h2>
+              <Body1>
+                Esta ação é <strong>irreversível</strong>. Todas as suas contas financeiras,
+                cartões, faturas, categorias, transações privadas, sessões e arquivos PDF enviados
+                serão apagados definitivamente.
+              </Body1>
+              <Body1 className={styles.cardSubtitle}>
+                Em transações compartilhadas mantidas por outras pessoas, sua identificação será
+                anonimizada como &ldquo;Usuário removido&rdquo; para preservar a integridade dos
+                registros delas, sem expor seu nome ou e-mail.
+              </Body1>
+              <Button
+                appearance="primary"
+                icon={<DeleteRegular />}
+                className={styles.dangerButton}
+                onClick={() => {
+                  setDeletePassword('');
+                  setDeleteError(null);
+                  setIsDeleteDialogOpen(true);
+                }}
+              >
+                Excluir minha conta
+              </Button>
+            </section>
+            </>
           ) : (
             <section className={styles.panelCard} aria-label="Itens arquivados">
               <div className={styles.cardHeader}>
@@ -568,6 +666,74 @@ export function SettingsPage({ user, csrfToken }: SettingsPageProps) {
           )}
         </div>
       </div>
+
+      <Dialog
+        open={isDeleteDialogOpen}
+        onOpenChange={(_ev, data) => {
+          if (!data.open && !isDeletingAccount) {
+            setIsDeleteDialogOpen(false);
+            setDeletePassword('');
+            setDeleteError(null);
+          }
+        }}
+      >
+        <DialogSurface>
+          <form
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              void handleConfirmDeleteAccount();
+            }}
+          >
+            <DialogBody>
+              <DialogTitle>Confirmar exclusão definitiva da conta</DialogTitle>
+              <DialogContent>
+                <div className={styles.dialogStack}>
+                  {deleteError ? (
+                    <MessageBar intent="error">
+                      <MessageBarBody>{deleteError}</MessageBarBody>
+                    </MessageBar>
+                  ) : null}
+                  <Body1>
+                    Para proteger sua conta (<strong>{user.email}</strong>), confirme sua senha
+                    atual antes de apagar definitivamente seus dados privados e arquivos PDF.
+                  </Body1>
+                  <Field label="Senha atual">
+                    <Input
+                      type="password"
+                      autoComplete="current-password"
+                      value={deletePassword}
+                      disabled={isDeletingAccount}
+                      onChange={(_ev, data) => setDeletePassword(data.value)}
+                    />
+                  </Field>
+                </div>
+              </DialogContent>
+              <DialogActions>
+                <Button
+                  type="button"
+                  appearance="secondary"
+                  disabled={isDeletingAccount}
+                  onClick={() => {
+                    setIsDeleteDialogOpen(false);
+                    setDeletePassword('');
+                    setDeleteError(null);
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  appearance="primary"
+                  className={styles.dangerButton}
+                  disabled={isDeletingAccount || !deletePassword}
+                >
+                  {isDeletingAccount ? 'Excluindo conta...' : 'Excluir definitivamente'}
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </form>
+        </DialogSurface>
+      </Dialog>
     </>
   );
 }

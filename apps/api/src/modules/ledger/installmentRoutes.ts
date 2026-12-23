@@ -340,6 +340,17 @@ export async function registerInstallmentRoutes(
               )
           : [];
 
+      if (childIds.length > 0) {
+        await tx
+          .delete(transactions)
+          .where(
+            and(
+              eq(transactions.ownerUserId, actorUserId),
+              inArray(transactions.id, childIds),
+            ),
+          );
+      }
+
       await tx
         .delete(installmentPurchases)
         .where(
