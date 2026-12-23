@@ -887,6 +887,14 @@ export async function updateSharedTransactionFields(
         );
       }
 
+      const ownerPatch = input.shares.find((s) => existingById.get(s.shareId)?.role === 'owner');
+      const ownerPrev = source.shares.find((s) => s.role === 'owner');
+      const ownerEntersPendingReconfirmation =
+        access.role !== 'owner' &&
+        ownerPrev !== undefined &&
+        ownerPatch !== undefined &&
+        (totalChanged || ownerPatch.shareAmountCents !== ownerPrev.shareAmountCents);
+
       for (const sharePatch of input.shares) {
         const prev = existingById.get(sharePatch.shareId)!;
         const nextBps =
@@ -897,13 +905,18 @@ export async function updateSharedTransactionFields(
         const shareBpsChanged = nextBps !== prev.sharePercentageBps;
 
         // DP-01 (Scenario 8): material financial change transitions affected accepted participants
-        // (other than the actor making the edit) to `pending_reconfirmation`, keeping `confirmedShareAmountCents` unchanged!
+        // (other than the actor making the edit) to `pending_reconfirmation`, keeping `confirmedShareAmountCents` unchanged.
+        // If an Editor proposes a split change that puts the Owner in `pending_reconfirmation`, the Editor's own
+        // `confirmedShareAmountCents` is also held at its previous confirmed value until the Owner reconfirms so
+        // the Owner's receivable/payable and total personal balance are never altered unilaterally.
         let nextStatus: InvitationStatus = prev.invitationStatus;
         let nextConfirmedAmount: number | null = prev.confirmedShareAmountCents;
 
         if (prev.id === access.actorShare.id) {
           nextStatus = 'accepted';
-          nextConfirmedAmount = sharePatch.shareAmountCents;
+          nextConfirmedAmount = ownerEntersPendingReconfirmation
+            ? (prev.confirmedShareAmountCents ?? prev.shareAmountCents)
+            : sharePatch.shareAmountCents;
         } else if (
           (prev.invitationStatus === 'accepted' ||
             prev.invitationStatus === 'pending_reconfirmation') &&
@@ -1059,6 +1072,24 @@ export async function reconfirmSharedTransaction(
         updatedAt: now,
       })
       .where(eq(transactionShares.id, share.id));
+
+    // When the Owner reconfirms an Editor-proposed split, also commit the confirmed share amount for
+    // already-accepted guest shares (e.g. the Editor whose confirmed balance was held until Owner consent).
+    if (share.role === 'owner') {
+      await tx
+        .update(transactionShares)
+        .set({
+          confirmedShareAmountCents: sql`${transactionShares.shareAmountCents}`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(transactionShares.transactionId, transactionId),
+            eq(transactionShares.invitationStatus, 'accepted'),
+            ne(transactionShares.role, 'owner'),
+          ),
+        );
+    }
 
     await recordAuditEntry(tx, {
       entityType: 'transaction',

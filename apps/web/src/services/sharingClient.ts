@@ -1,7 +1,11 @@
 import type {
   InvitableParticipantRole,
+  ParticipantBalanceDto,
+  SettlementDirection,
+  SettlementDto,
   ShareInvitationDto,
   SharedAuditEntryDto,
+  SharedBalancesResponse,
   SharedTransactionViewDto,
   SplitRule,
   VisibilityScope,
@@ -182,4 +186,46 @@ export async function updateMyShareMetadata(
     },
   );
   return data.transaction;
+}
+
+export async function fetchSharedBalances(signal?: AbortSignal): Promise<SharedBalancesResponse> {
+  return requestJson<SharedBalancesResponse>('/shared-balances', { signal });
+}
+
+export async function createSettlement(
+  payload: {
+    direction: SettlementDirection;
+    counterpartyUserId: string;
+    amountCents: number;
+    settledOn: string;
+    financialAccountId?: string | null;
+    transactionId?: string | null;
+    notes?: string | null;
+  },
+  csrfTokenOverride?: string | null,
+): Promise<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }> {
+  return requestJson<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }>(
+    '/settlements',
+    {
+      method: 'POST',
+      body: payload,
+      csrfTokenOverride,
+    },
+  );
+}
+
+export async function updateMySettlementAccount(
+  settlementId: string,
+  financialAccountId: string | null,
+  csrfTokenOverride?: string | null,
+): Promise<SettlementDto> {
+  const data = await requestJson<{ settlement: SettlementDto }>(
+    `/settlements/${settlementId}/my-account`,
+    {
+      method: 'PATCH',
+      body: { financialAccountId },
+      csrfTokenOverride,
+    },
+  );
+  return data.settlement;
 }

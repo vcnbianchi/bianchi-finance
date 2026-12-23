@@ -6,6 +6,9 @@ import {
   formatCentsBrl,
   formatIsoDateBr,
   type CategoryDto,
+  type FinancialAccountDto,
+  type ParticipantBalanceDto,
+  type SettlementDto,
   type ShareInvitationDto,
   type SharedParticipantSummaryDto,
   type SharedTransactionOwnerViewDto,
@@ -26,6 +29,7 @@ import {
   MessageBarBody,
   Spinner,
   makeStyles,
+  mergeClasses,
 } from '@fluentui/react-components';
 import {
   CheckmarkRegular,
@@ -33,6 +37,7 @@ import {
   DismissRegular,
   EditRegular,
   HistoryRegular,
+  MoneyRegular,
   PersonDeleteRegular,
   TagRegular,
 } from '@fluentui/react-icons';
@@ -41,14 +46,17 @@ import {
   EditSharedTransactionDialog,
   type EditableSharedTransaction,
 } from '../components/sharing/EditSharedTransactionDialog.js';
+import { LinkSettlementAccountDialog } from '../components/sharing/LinkSettlementAccountDialog.js';
 import { MyShareMetadataDialog } from '../components/sharing/MyShareMetadataDialog.js';
+import { RecordSettlementDialog } from '../components/sharing/RecordSettlementDialog.js';
 import { SharedAuditHistoryDialog } from '../components/sharing/SharedAuditHistoryDialog.js';
 import { AuthApiError } from '../services/authClient.js';
-import { listCategories } from '../services/ledgerClient.js';
+import { listCategories, listFinancialAccounts } from '../services/ledgerClient.js';
 import {
   acceptShareInvitation,
   cancelSharedTransaction,
   declineShareInvitation,
+  fetchSharedBalances,
   listShareInvitations,
   listSharedTransactions,
   reconfirmSharedTransaction,
@@ -121,6 +129,11 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
 
   const [invitations, setInvitations] = useState<ShareInvitationDto[]>([]);
   const [sharedTransactions, setSharedTransactions] = useState<SharedTransactionViewDto[]>([]);
+  const [participantBalances, setParticipantBalances] = useState<ParticipantBalanceDto[]>([]);
+  const [settlementsList, setSettlementsList] = useState<SettlementDto[]>([]);
+  const [totalReceivableCents, setTotalReceivableCents] = useState(0);
+  const [totalPayableCents, setTotalPayableCents] = useState(0);
+  const [accounts, setAccounts] = useState<FinancialAccountDto[]>([]);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -134,6 +147,8 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
   const [myShareTarget, setMyShareTarget] = useState<SharedTransactionViewDto | null>(null);
   const [editTarget, setEditTarget] = useState<EditableSharedTransaction | null>(null);
   const [auditTarget, setAuditTarget] = useState<SharedTransactionViewDto | null>(null);
+  const [settlementTarget, setSettlementTarget] = useState<ParticipantBalanceDto | null>(null);
+  const [linkAccountSettlement, setLinkAccountSettlement] = useState<SettlementDto | null>(null);
 
   const [removeTarget, setRemoveTarget] = useState<{
     transaction: SharedTransactionOwnerViewDto;
@@ -151,15 +166,22 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     setIsLoading(true);
     setLoadError(null);
     try {
-      const [invList, txList, catList] = await Promise.all([
+      const [invList, txList, balancesData, catList, accountList] = await Promise.all([
         listShareInvitations(signal),
         listSharedTransactions(signal),
+        fetchSharedBalances(signal),
         listCategories(signal),
+        listFinancialAccounts(signal),
       ]);
       if (signal?.aborted) return;
       setInvitations(invList);
       setSharedTransactions(txList);
+      setParticipantBalances(balancesData.balances);
+      setSettlementsList(balancesData.settlements);
+      setTotalReceivableCents(balancesData.totalReceivableCents);
+      setTotalPayableCents(balancesData.totalPayableCents);
       setCategories(catList);
+      setAccounts(accountList);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       setLoadError(
@@ -179,6 +201,11 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
   }, [loadData]);
 
   const activeCategories = useMemo(() => categories.filter((c) => !c.archivedAt), [categories]);
+  const activeAccounts = useMemo(() => accounts.filter((a) => !a.archivedAt), [accounts]);
+  const accountNameById = useMemo(
+    () => new Map(accounts.map((a) => [a.id, a.name])),
+    [accounts],
+  );
   const categoryNameById = useMemo(
     () => new Map(categories.map((c) => [c.id, c.name])),
     [categories],
@@ -234,6 +261,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         intent: 'success',
         message: `Alteração em "${tx.description}" reconfirmada com sucesso.`,
       });
+      void loadData();
     } catch (err) {
       setFeedback({
         intent: 'error',
@@ -263,6 +291,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         message: `Participante "${removeTarget.participant.displayName}" removido e divisão recalculada atomicamente.`,
       });
       setRemoveTarget(null);
+      void loadData();
     } catch (err) {
       setRemoveError(
         err instanceof AuthApiError
@@ -291,6 +320,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       });
       setCancelTarget(null);
       setCancelReason('');
+      void loadData();
     } catch (err) {
       setCancelError(
         err instanceof AuthApiError
@@ -343,6 +373,120 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         </MessageBar>
       ) : (
         <>
+          <section className={sharedStyles.summaryGrid} aria-label="Resumo de saldos entre participantes">
+            <div className={sharedStyles.summaryCard}>
+              <span className={sharedStyles.summaryLabel}>Total a receber</span>
+              <span className={mergeClasses(sharedStyles.summaryValue, sharedStyles.summaryIncome)}>
+                {formatCentsBrl(totalReceivableCents)}
+              </span>
+              <span className={sharedStyles.summaryNote}>
+                Cotas aceitas que outros participantes devem a você
+              </span>
+            </div>
+            <div className={sharedStyles.summaryCard}>
+              <span className={sharedStyles.summaryLabel}>Total a pagar</span>
+              <span className={mergeClasses(sharedStyles.summaryValue, sharedStyles.summaryExpense)}>
+                {formatCentsBrl(totalPayableCents)}
+              </span>
+              <span className={sharedStyles.summaryNote}>
+                Cotas aceitas que você deve a outros participantes
+              </span>
+            </div>
+          </section>
+
+          <section className={sharedStyles.listCard} aria-label="Saldos entre participantes">
+            <div className={sharedStyles.headerRow}>
+              <span className={sharedStyles.rowTitle}>
+                Saldos entre participantes ({participantBalances.length})
+              </span>
+            </div>
+
+            {participantBalances.length === 0 ? (
+              <Body1 className={styles.emptyState}>
+                Nenhum saldo pendente entre participantes. Quando você dividir despesas ou receitas
+                aceitas, os valores a pagar e a receber aparecerão aqui.
+              </Body1>
+            ) : (
+              participantBalances.map((balance) => {
+                const isReceivable = balance.netBalanceCents > 0;
+                return (
+                  <div key={balance.counterpartyUserId} className={sharedStyles.rowItem}>
+                    <div className={styles.cardBody}>
+                      <div className={styles.badgesRow}>
+                        <span className={sharedStyles.rowTitle}>{balance.counterpartyName}</span>
+                        <span
+                          className={
+                            isReceivable ? sharedStyles.infoBadge : sharedStyles.warningBadge
+                          }
+                        >
+                          {isReceivable ? 'A receber' : 'A pagar'}
+                        </span>
+                      </div>
+                      <span className={sharedStyles.rowMeta}>
+                        Saldo líquido:{' '}
+                        <strong>{formatCentsBrl(Math.abs(balance.netBalanceCents))}</strong>
+                      </span>
+                    </div>
+                    <div className={styles.actionsRow}>
+                      <Button
+                        appearance="primary"
+                        size="small"
+                        icon={<MoneyRegular />}
+                        onClick={() => setSettlementTarget(balance)}
+                      >
+                        Registrar acerto
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          {settlementsList.length > 0 && (
+            <section className={sharedStyles.listCard} aria-label="Histórico de acertos de contas">
+              <div className={sharedStyles.headerRow}>
+                <span className={sharedStyles.rowTitle}>
+                  Acertos registrados ({settlementsList.length})
+                </span>
+              </div>
+              {settlementsList.map((settlement) => (
+                <div key={settlement.id} className={sharedStyles.rowItem}>
+                  <div className={styles.cardBody}>
+                    <div className={styles.badgesRow}>
+                      <span className={sharedStyles.rowTitle}>
+                        {settlement.direction === 'pay'
+                          ? `Pago para ${settlement.counterpartyName}`
+                          : `Recebido de ${settlement.counterpartyName}`}
+                      </span>
+                      <span className={sharedStyles.infoBadge}>
+                        {formatCentsBrl(settlement.amountCents)}
+                      </span>
+                    </div>
+                    <span className={sharedStyles.rowMeta}>
+                      Data: {formatIsoDateBr(settlement.settledOn)} · Minha conta:{' '}
+                      <strong>
+                        {settlement.myFinancialAccountId
+                          ? (accountNameById.get(settlement.myFinancialAccountId) ?? 'Conta vinculada')
+                          : 'Não vinculada'}
+                      </strong>
+                      {settlement.notes ? ` · ${settlement.notes}` : ''}
+                    </span>
+                  </div>
+                  <div className={styles.actionsRow}>
+                    <Button
+                      appearance="secondary"
+                      size="small"
+                      onClick={() => setLinkAccountSettlement(settlement)}
+                    >
+                      {settlement.myFinancialAccountId ? 'Alterar conta' : 'Vincular conta'}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
           <section className={sharedStyles.listCard} aria-label="Convites pendentes">
             <div className={sharedStyles.headerRow}>
               <span className={sharedStyles.rowTitle}>
@@ -635,10 +779,40 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
             intent: 'success',
             message: 'Campos compartilhados atualizados com sucesso.',
           });
+          void loadData();
         }}
       />
 
       <SharedAuditHistoryDialog target={auditTarget} onClose={() => setAuditTarget(null)} />
+
+      <RecordSettlementDialog
+        target={settlementTarget}
+        accounts={activeAccounts}
+        csrfToken={csrfToken}
+        onClose={() => setSettlementTarget(null)}
+        onRecorded={() => {
+          setFeedback({
+            intent: 'success',
+            message: 'Acerto de contas registrado com sucesso. Saldos atualizados.',
+          });
+          void loadData();
+        }}
+      />
+
+      <LinkSettlementAccountDialog
+        target={linkAccountSettlement}
+        activeAccounts={activeAccounts}
+        allAccounts={accounts}
+        csrfToken={csrfToken}
+        onClose={() => setLinkAccountSettlement(null)}
+        onSaved={() => {
+          setFeedback({
+            intent: 'success',
+            message: 'Conta financeira vinculada ao acerto atualizada com sucesso.',
+          });
+          void loadData();
+        }}
+      />
 
       <Dialog
         open={Boolean(removeTarget)}

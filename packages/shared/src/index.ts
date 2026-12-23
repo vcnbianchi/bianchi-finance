@@ -616,6 +616,38 @@ export interface DashboardCategoryExpenseDto {
   transactionCount: number;
 }
 
+export interface ParticipantBalanceDto {
+  counterpartyUserId: string;
+  counterpartyName: string;
+  /** Positive = counterparty owes actor (receivable); Negative = actor owes counterparty (payable). */
+  netBalanceCents: number;
+}
+
+export const SETTLEMENT_DIRECTIONS = ['pay', 'receive'] as const;
+export type SettlementDirection = (typeof SETTLEMENT_DIRECTIONS)[number];
+
+export interface SettlementDto {
+  id: string;
+  direction: SettlementDirection;
+  counterpartyUserId: string | null;
+  counterpartyName: string;
+  transactionId: string | null;
+  amountCents: number;
+  currencyCode: string;
+  /** Strictly projected for the authenticated actor; never reveals the other party's account (SEC-03/SEC-04). */
+  myFinancialAccountId: string | null;
+  settledOn: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface SharedBalancesResponse {
+  totalReceivableCents: number;
+  totalPayableCents: number;
+  balances: ParticipantBalanceDto[];
+  settlements: SettlementDto[];
+}
+
 export interface DashboardStatementSummaryDto {
   statementId: string;
   creditCardId: string;
@@ -642,6 +674,9 @@ export interface DashboardResponse {
   statements: DashboardStatementSummaryDto[];
   totalStatementsExpensesCents: number;
   totalStatementsRemainingCents: number;
+  participantBalances: ParticipantBalanceDto[];
+  totalReceivableCents: number;
+  totalPayableCents: number;
 }
 
 export interface TransactionSummaryDto {

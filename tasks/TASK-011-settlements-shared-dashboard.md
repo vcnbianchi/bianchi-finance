@@ -1,7 +1,7 @@
 # TASK-011 — Saldos entre participantes, Settlement e atualização do Dashboard
 
 - **ID:** TASK-011
-- **Status:** Ready
+- **Status:** Done
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M3 — Compartilhamento entre Usuários (Fecha a Fatia M3)
 - **Dependências:** `TASK-006`, `TASK-009`, `TASK-010`
@@ -22,10 +22,10 @@ Consolidar os saldos a pagar/a receber entre participantes de despesas e receita
 
 ## Critérios de aceite
 
-- [ ] Em uma despesa de R\$ 200,00 paga por Alice e dividida 50/50 com Bob (aceita): fatura/extrato de Alice mostra R\$ 200,00; gasto pessoal de Alice e de Bob no Dashboard mostra R\$ 100,00 cada; Alice vê R\$ 100,00 a receber e Bob vê R\$ 100,00 a pagar (`CA-04`, `CA-05`).
-- [ ] Registrar `Settlement` de R\$ 100,00 de Bob para Alice atualiza os saldos bancários e zera a pendência entre eles com impacto **zero** nos totais de `Income` e `Expense` (`CA-04`, `CA-05`).
-- [ ] Receitas compartilhadas funcionam de forma simétrica (dono recebe valor integral, repassa cota via `Settlement` sem duplicar despesa/receita).
-- [ ] Participações em `pending`, `declined` ou `pending_reconfirmation` não distorcem os totais nem os saldos do convidado.
+- [x] Em uma despesa de R\$ 200,00 paga por Alice e dividida 50/50 com Bob (aceita): fatura/extrato de Alice mostra R\$ 200,00; gasto pessoal de Alice e de Bob no Dashboard mostra R\$ 100,00 cada; Alice vê R\$ 100,00 a receber e Bob vê R\$ 100,00 a pagar (`CA-04`, `CA-05`).
+- [x] Registrar `Settlement` de R\$ 100,00 de Bob para Alice atualiza os saldos bancários e zera a pendência entre eles com impacto **zero** nos totais de `Income` e `Expense` (`CA-04`, `CA-05`).
+- [x] Receitas compartilhadas funcionam de forma simétrica (dono recebe valor integral, repassa cota via `Settlement` sem duplicar despesa/receita).
+- [x] Participações em `pending`, `declined` ou `pending_reconfirmation` não distorcem os totais nem os saldos do convidado.
 
 ## Estratégia de testes
 
@@ -37,7 +37,22 @@ Consolidar os saldos a pagar/a receber entre participantes de despesas e receita
 
 ## Arquivos relacionados
 
-- A definir na execução (módulos *Sharing & Settlements* e *Reporting*, migrações SQL/views e telas de acertos/Dashboard).
+- [`apps/api/src/db/schema.ts`](../apps/api/src/db/schema.ts)
+- [`apps/api/drizzle/0014_mushy_runaways.sql`](../apps/api/drizzle/0014_mushy_runaways.sql)
+- [`apps/api/drizzle/0015_mysterious_pixie.sql`](../apps/api/drizzle/0015_mysterious_pixie.sql)
+- [`apps/api/src/modules/ledger/ledgerFacade.ts`](../apps/api/src/modules/ledger/ledgerFacade.ts)
+- [`apps/api/src/modules/sharing/settlementService.ts`](../apps/api/src/modules/sharing/settlementService.ts)
+- [`apps/api/src/modules/sharing/settlementRoutes.ts`](../apps/api/src/modules/sharing/settlementRoutes.ts)
+- [`apps/api/src/modules/sharing/sharingService.ts`](../apps/api/src/modules/sharing/sharingService.ts)
+- [`apps/api/src/modules/sharing/sharingRoutes.ts`](../apps/api/src/modules/sharing/sharingRoutes.ts)
+- [`apps/api/src/modules/sharing/settlements.test.ts`](../apps/api/src/modules/sharing/settlements.test.ts)
+- [`apps/api/src/modules/reporting/reportingRoutes.ts`](../apps/api/src/modules/reporting/reportingRoutes.ts)
+- [`packages/shared/src/index.ts`](../packages/shared/src/index.ts)
+- [`apps/web/src/services/sharingClient.ts`](../apps/web/src/services/sharingClient.ts)
+- [`apps/web/src/components/sharing/RecordSettlementDialog.tsx`](../apps/web/src/components/sharing/RecordSettlementDialog.tsx)
+- [`apps/web/src/components/sharing/LinkSettlementAccountDialog.tsx`](../apps/web/src/components/sharing/LinkSettlementAccountDialog.tsx)
+- [`apps/web/src/pages/SharedTransactionsPage.tsx`](../apps/web/src/pages/SharedTransactionsPage.tsx)
+- [`apps/web/src/pages/DashboardPage.tsx`](../apps/web/src/pages/DashboardPage.tsx)
 
 ## Evidências esperadas
 
@@ -45,7 +60,12 @@ Consolidar os saldos a pagar/a receber entre participantes de despesas e receita
 
 ## Evidências de validação
 
-- Pendente.
+- Migrações `0014_mushy_runaways.sql` e `0015_mysterious_pixie.sql` aplicadas em `bianchi_finance` e `bianchi_finance_test` (`db:migrate` com exit code `0`).
+- `mise exec -- pnpm typecheck`: **4/4** pacotes aprovados.
+- `mise exec -- pnpm build`: **3/3** pacotes compilados com sucesso.
+- `mise exec -- pnpm test`: **76/76 testes passando** (`@bianchi-finance/shared`: 7, `@bianchi-finance/web`: 7, `@bianchi-finance/api`: 62 em 15 arquivos, incluindo `settlements.test.ts` com 3 cenários reais provando despesa compartilhada + fatura integral, receita compartilhada simétrica, `Settlement` parcial/total sem distorcer `Income`/`Expense`, isolamento `SEC-02`/`SEC-03`/`SEC-04`, preservação `DP-01` para `Owner` e convidados e cancelamento lógico pós-acerto).
+- Revisões `$ponytail-review` e `$code-review` (`Standards` e `Spec`) executadas e todos os apontamentos resolvidos e revalidados.
+- _Nota:_ etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário para finalização do MVP.
 
 ## Decisões relevantes
 

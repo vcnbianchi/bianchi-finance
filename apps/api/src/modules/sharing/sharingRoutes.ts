@@ -6,6 +6,7 @@ import {
 import type { FastifyInstance, FastifyReply, preHandlerHookHandler } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
+import { registerSettlementRoutes } from './settlementRoutes.js';
 import {
   SharingHttpError,
   cancelSharedTransaction,
@@ -462,4 +463,6 @@ export async function registerSharingRoutes(
       }
     },
   );
+
+  await registerSettlementRoutes(app, options);
 }
