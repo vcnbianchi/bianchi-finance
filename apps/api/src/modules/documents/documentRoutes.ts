@@ -7,11 +7,15 @@ import {
 } from '@bianchi-finance/shared';
 import multipart from '@fastify/multipart';
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
-import { importedDocuments, type ImportedDocumentRecord } from '../../db/schema.js';
+import {
+  importBatches,
+  importedDocuments,
+  type ImportedDocumentRecord,
+} from '../../db/schema.js';
 import type { FileStoragePort } from './fileStoragePort.js';
 import {
   PdfValidationError,
@@ -336,16 +340,35 @@ export async function registerDocumentRoutes(
         // Remove the physical binary from private S3/MinIO first (SEC-06).
         await fileStorage.deleteObject(record.storageKey);
 
-        await db
-          .update(importedDocuments)
-          .set({ deletedAt: new Date() })
-          .where(
-            and(
-              eq(importedDocuments.id, record.id),
-              eq(importedDocuments.ownerUserId, actorUserId),
-              isNull(importedDocuments.deletedAt),
-            ),
-          );
+        const now = new Date();
+        await db.transaction(async (tx) => {
+          await tx
+            .update(importedDocuments)
+            .set({ deletedAt: now })
+            .where(
+              and(
+                eq(importedDocuments.id, record.id),
+                eq(importedDocuments.ownerUserId, actorUserId),
+                isNull(importedDocuments.deletedAt),
+              ),
+            );
+
+          // Cancel any open unconfirmed Import Batch tied to this deleted PDF.
+          await tx
+            .update(importBatches)
+            .set({
+              status: 'cancelled',
+              cancelledAt: now,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(importBatches.importedDocumentId, record.id),
+                eq(importBatches.ownerUserId, actorUserId),
+                inArray(importBatches.status, ['processing', 'ready_for_review', 'failed']),
+              ),
+            );
+        });
 
         return reply.status(204).send();
       },

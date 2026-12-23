@@ -11,7 +11,12 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
 import { loadEnv } from '../../config/env.js';
-import { TEST_ORIGIN, createMinimalValidPdf, registerTestUser } from '../../test/testHelpers.js';
+import {
+  TEST_ORIGIN,
+  buildMultipartPayload,
+  createMinimalValidPdf,
+  registerTestUser,
+} from '../../test/testHelpers.js';
 import type { FileStoragePort } from './fileStoragePort.js';
 import { createS3FileStorageFromEnv } from './s3FileStorage.js';
 
@@ -21,47 +26,6 @@ const TEST_DATABASE_URL =
 
 const env = loadEnv();
 const TEST_S3_BUCKET = 'bianchi-finance-documents-test';
-
-function buildMultipartPayload(params: {
-  boundary?: string;
-  fields?: Record<string, string>;
-  file?: {
-    fieldName?: string;
-    filename: string;
-    contentType: string;
-    content: Buffer;
-  };
-}): { body: Buffer; contentType: string } {
-  const boundary = params.boundary ?? '----BianchiFinanceTestBoundary987654';
-  const chunks: Buffer[] = [];
-
-  for (const [key, value] of Object.entries(params.fields ?? {})) {
-    chunks.push(
-      Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`,
-        'utf8',
-      ),
-    );
-  }
-
-  if (params.file) {
-    const fieldName = params.file.fieldName ?? 'file';
-    chunks.push(
-      Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${params.file.filename}"\r\nContent-Type: ${params.file.contentType}\r\n\r\n`,
-        'utf8',
-      ),
-    );
-    chunks.push(params.file.content);
-    chunks.push(Buffer.from('\r\n', 'utf8'));
-  }
-
-  chunks.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'));
-  return {
-    body: Buffer.concat(chunks),
-    contentType: `multipart/form-data; boundary=${boundary}`,
-  };
-}
 
 describe('Imported Documents — Private PDF Upload, Storage & Security (TASK-007)', () => {
   const pool = new Pool({

@@ -1,6 +1,6 @@
-import { getTodayIsoBrt, shiftYearMonth } from '@bianchi-finance/shared';
+import { getTodayIsoBrt, isValidIsoCalendarDate, shiftYearMonth } from '@bianchi-finance/shared';
 
-export { getTodayIsoBrt };
+export { getTodayIsoBrt, isValidIsoCalendarDate };
 
 export interface StatementCycleInfo {
   referenceYear: number;
@@ -19,16 +19,6 @@ function pad2(value: number): string {
 
 export function formatIsoDate(year: number, month: number, day: number): string {
   return `${year}-${pad2(month)}-${pad2(day)}`;
-}
-
-export function isValidIsoCalendarDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1) return false;
-  return day <= daysInMonth(year, month);
 }
 
 export function clampDayToMonth(year: number, month: number, day: number): string {

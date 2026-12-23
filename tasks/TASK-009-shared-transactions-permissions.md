@@ -1,7 +1,7 @@
 # TASK-009 — Compartilhamento de transações, Share Invitation, Split Rule e Field Projector
 
 - **ID:** TASK-009
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M3 — Compartilhamento entre Usuários
 - **Dependências:** `TASK-004`

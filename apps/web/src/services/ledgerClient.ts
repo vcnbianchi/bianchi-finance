@@ -14,8 +14,12 @@ import type {
 } from '@bianchi-finance/shared';
 import { requestJson } from './httpClient.js';
 
-export async function listFinancialAccounts(): Promise<FinancialAccountDto[]> {
-  const data = await requestJson<{ accounts: FinancialAccountDto[] }>('/financial-accounts');
+export async function listFinancialAccounts(
+  signal?: AbortSignal,
+): Promise<FinancialAccountDto[]> {
+  const data = await requestJson<{ accounts: FinancialAccountDto[] }>('/financial-accounts', {
+    signal,
+  });
   return data.accounts;
 }
 
@@ -82,8 +86,8 @@ export async function unarchiveFinancialAccount(
   return data.account;
 }
 
-export async function listCreditCards(): Promise<CreditCardDto[]> {
-  const data = await requestJson<{ creditCards: CreditCardDto[] }>('/credit-cards');
+export async function listCreditCards(signal?: AbortSignal): Promise<CreditCardDto[]> {
+  const data = await requestJson<{ creditCards: CreditCardDto[] }>('/credit-cards', { signal });
   return data.creditCards;
 }
 
@@ -151,8 +155,8 @@ export async function listCardStatements(creditCardId: string): Promise<Statemen
   return data.statements;
 }
 
-export async function listCategories(): Promise<CategoryDto[]> {
-  const data = await requestJson<{ categories: CategoryDto[] }>('/categories');
+export async function listCategories(signal?: AbortSignal): Promise<CategoryDto[]> {
+  const data = await requestJson<{ categories: CategoryDto[] }>('/categories', { signal });
   return data.categories;
 }
 

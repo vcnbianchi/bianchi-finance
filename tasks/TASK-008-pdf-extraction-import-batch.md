@@ -1,7 +1,7 @@
 # TASK-008 — Extrator desacoplado (DocumentExtractorPort) e revisão de Import Batch com duplicidades
 
 - **ID:** TASK-008
-- **Status:** Ready
+- **Status:** Done
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M2 — Extração e Revisão de Dados (Fecha a Fatia M2)
 - **Dependências:** `TASK-004`, `TASK-005`, `TASK-007`
@@ -23,11 +23,11 @@ Implementar a extração determinística local de PDFs desacoplada atrás de `Do
 
 ## Critérios de aceite
 
-- [ ] Upload + extração criam `Import Batch` em `ready_for_review` sem alterar nenhum saldo, fatura ou Dashboard antes da confirmação humana (`CA-03`).
-- [ ] Reenviar o mesmo PDF ou extrair item semelhante dispara alerta explícito de duplicidade sem descartar nem mesclar automaticamente (`CA-03`, Cenário 6).
-- [ ] Confirmação grava exatamente segundo a ação escolhida (*Importar* cria, *Ignorar* omite, *Vincular* associa o `Imported Document` à transação existente sem duplicar valor) e duas confirmações simultâneas com a mesma chave de idempotência gravam apenas uma vez (`SEC-07`).
-- [ ] Saídas malformadas ou com payload HTML/JS vindas do `DocumentExtractorPort` são rejeitadas/sanitizadas e nunca corrompem o financeiro (`SEC-08`, Cenário 7).
-- [ ] Cancelar o lote remove o PDF fisicamente no storage imediatamente (`DP-03`) e texto bruto do PDF nunca aparece nos logs (`SEC-09`, Cenário 5).
+- [x] Upload + extração criam `Import Batch` em `ready_for_review` sem alterar nenhum saldo, fatura ou Dashboard antes da confirmação humana (`CA-03`).
+- [x] Reenviar o mesmo PDF ou extrair item semelhante dispara alerta explícito de duplicidade sem descartar nem mesclar automaticamente (`CA-03`, Cenário 6).
+- [x] Confirmação grava exatamente segundo a ação escolhida (*Importar* cria, *Ignorar* omite, *Vincular* associa o `Imported Document` à transação existente sem duplicar valor) e duas confirmações simultâneas com a mesma chave de idempotência gravam apenas uma vez (`SEC-07`).
+- [x] Saídas malformadas ou com payload HTML/JS vindas do `DocumentExtractorPort` são rejeitadas/sanitizadas e nunca corrompem o financeiro (`SEC-08`, Cenário 7).
+- [x] Cancelar o lote remove o PDF fisicamente no storage imediatamente (`DP-03`) e texto bruto do PDF nunca aparece nos logs (`SEC-09`, Cenário 5).
 
 ## Estratégia de testes
 
@@ -40,7 +40,15 @@ Implementar a extração determinística local de PDFs desacoplada atrás de `Do
 
 ## Arquivos relacionados
 
-- A definir na execução (módulo *Document Import*, `DocumentExtractorPort`, parsers locais, migrações SQL, fixtures sintéticas e UI de revisão).
+- `packages/shared/src/index.ts`
+- `apps/api/package.json`, `apps/api/src/db/schema.ts`, `apps/api/src/db/pgErrors.ts`, `apps/api/drizzle/0009_dapper_jocasta.sql`, `apps/api/drizzle/0010_concerned_mulholland_black.sql`
+- `apps/api/src/modules/ledger/statementCycle.ts`, `apps/api/src/modules/ledger/ledgerService.ts`, `apps/api/src/modules/ledger/ledgerImportFacade.ts`
+- `apps/api/src/modules/documents/documentExtractorPort.ts`, `apps/api/src/modules/documents/extractorValidation.ts`, `apps/api/src/modules/documents/deterministicPdfExtractor.ts`, `apps/api/src/modules/documents/duplicateMatcher.ts`
+- `apps/api/src/modules/documents/documentRoutes.ts`, `apps/api/src/modules/documents/importBatchService.ts`, `apps/api/src/modules/documents/importBatchRoutes.ts`
+- `apps/api/src/app.ts`, `apps/api/src/server.ts`, `apps/api/src/test/testHelpers.ts`
+- `apps/api/src/modules/documents/documentExtractor.test.ts`, `apps/api/src/modules/documents/documents.test.ts`, `apps/api/src/modules/documents/importBatches.test.ts`
+- `apps/web/vite.config.ts`, `apps/web/src/styles/ledgerPageStyles.ts`, `apps/web/src/services/ledgerClient.ts`, `apps/web/src/services/documentsClient.ts`
+- `apps/web/src/components/documents/destinationSelect.ts`, `apps/web/src/components/documents/ImportBatchItemRow.tsx`, `apps/web/src/components/documents/ImportBatchReviewPanel.tsx`, `apps/web/src/pages/DocumentsPage.tsx`
 
 ## Evidências esperadas
 
@@ -48,7 +56,14 @@ Implementar a extração determinística local de PDFs desacoplada atrás de `Do
 
 ## Evidências de validação
 
-- Pendente.
+- **2026-12-23:**
+  - Documentação consultada via Context7 para `unpdf` (`/unjs/unpdf`: `getDocumentProxy`, `extractText`, destruição de `loadingTask` e limites de páginas/memória/timeout).
+  - Migrações `0009_dapper_jocasta.sql` e `0010_concerned_mulholland_black.sql` (`import_batches` com `warnings` em `jsonb`, `import_batch_items` com `currency_code = 'BRL'` e `CHECK` proibindo `income` em cartão de crédito, `transactions.imported_document_id` com `ON DELETE SET NULL` e índice único de idempotência) aplicadas em `bianchi_finance` e `bianchi_finance_test`.
+  - Revisada via `$ponytail-review` e `$code-review` (Standards + Spec), com todos os apontamentos resolvidos: fallback de destino exclusivo na confirmação, `SELECT ... FOR UPDATE` atômico em `cancelImportBatch` e `cleanupAbandonedImportBatches` (eliminando corrida com `confirm`), itens `income` sem herdar `defaultCreditCardId`, recálculo dinâmico de `possible_duplicate` em edições de item + seleção de destino padrão na UI, limite de 500k caracteres de texto extraído + destruição garantida de `loadingTask` em timeout, regex `R$ -`/`R$ +`, cancelamento automático de lote aberto ao apagar PDF manualmente, promoção de `isValidIsoCalendarDate` para `@bianchi-finance/shared`, extração de `duplicateMatcher.ts`/`ImportBatchItemRow.tsx`/`destinationSelect.ts` e flush de edições pendentes antes de confirmar.
+  - `mise exec -- pnpm typecheck`: **4/4** concluídos sem erros.
+  - `mise exec -- pnpm build`: **3/3** concluídos sem erros (`@bianchi-finance/shared`, `@bianchi-finance/api`, `@bianchi-finance/web`).
+  - `mise exec -- pnpm test`: **63/63** testes passando (`@bianchi-finance/shared`: 6, `@bianchi-finance/web`: 7, `@bianchi-finance/api`: 50, incluindo 3 testes de contrato/unidade em `documentExtractor.test.ts` e 5 testes de integração em `importBatches.test.ts` contra PostgreSQL e MinIO reais em Docker provando `CA-03`, `SEC-02`, `SEC-03`, `SEC-06` com vínculo real em `transactions.imported_document_id`, `SEC-07` com confirmações concorrentes e corrida confirmar×cancelar, `SEC-08`, `SEC-09`, `T-04` e `DP-03` no cancelamento imediato + exclusão manual + limpeza de lotes abandonados após 7 dias).
+  - _Observação:_ etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário (sincronização visual registrada como pendência em `docs/STATUS.md`).
 
 ## Decisões relevantes
 

@@ -7,8 +7,11 @@ import { createLoggerOptions } from './config/logger.js';
 import { checkDatabaseConnection } from './db/client.js';
 import * as schema from './db/schema.js';
 import { registerAuthModule } from './modules/auth/authPlugin.js';
+import { DeterministicPdfExtractor } from './modules/documents/deterministicPdfExtractor.js';
+import type { DocumentExtractorPort } from './modules/documents/documentExtractorPort.js';
 import { registerDocumentRoutes } from './modules/documents/documentRoutes.js';
 import type { FileStoragePort } from './modules/documents/fileStoragePort.js';
+import { registerImportBatchRoutes } from './modules/documents/importBatchRoutes.js';
 import { createS3FileStorageFromEnv } from './modules/documents/s3FileStorage.js';
 import { registerLedgerRoutes } from './modules/ledger/ledgerRoutes.js';
 import { registerReportingRoutes } from './modules/reporting/reportingRoutes.js';
@@ -16,6 +19,7 @@ import { registerReportingRoutes } from './modules/reporting/reportingRoutes.js'
 export interface BuildAppOptions {
   pool: Pool;
   fileStorage?: FileStoragePort;
+  documentExtractor?: DocumentExtractorPort;
   logLevel?: string;
   logStream?: NodeJS.WritableStream;
   isProduction?: boolean;
@@ -98,6 +102,16 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await registerDocumentRoutes(app, {
     db,
     fileStorage,
+    requireAuth,
+    requireCsrf,
+  });
+
+  const documentExtractor = options.documentExtractor ?? new DeterministicPdfExtractor();
+
+  await registerImportBatchRoutes(app, {
+    db,
+    fileStorage,
+    documentExtractor,
     requireAuth,
     requireCsrf,
   });

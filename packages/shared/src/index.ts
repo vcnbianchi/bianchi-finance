@@ -32,6 +32,101 @@ export interface UploadImportedDocumentResponse {
   duplicateOfDocumentId: string | null;
 }
 
+export const IMPORT_BATCH_STATUSES = [
+  'processing',
+  'ready_for_review',
+  'confirmed',
+  'cancelled',
+  'failed',
+] as const;
+
+export type ImportBatchStatus = (typeof IMPORT_BATCH_STATUSES)[number];
+
+export const IMPORT_BATCH_STATUS_LABELS: Record<ImportBatchStatus, string> = {
+  processing: 'Processando',
+  ready_for_review: 'Em revisão',
+  confirmed: 'Confirmado',
+  cancelled: 'Cancelado',
+  failed: 'Falhou',
+};
+
+export const IMPORT_BATCH_ITEM_ACTIONS = ['import', 'ignore', 'link'] as const;
+
+export type ImportBatchItemAction = (typeof IMPORT_BATCH_ITEM_ACTIONS)[number];
+
+export const IMPORT_BATCH_ITEM_ACTION_LABELS: Record<ImportBatchItemAction, string> = {
+  import: 'Importar',
+  ignore: 'Ignorar',
+  link: 'Vincular a existente',
+};
+
+export const IMPORT_BATCH_ITEM_TYPES = ['income', 'expense'] as const;
+
+export type ImportBatchItemType = (typeof IMPORT_BATCH_ITEM_TYPES)[number];
+
+export interface DuplicateCandidateTransactionDto {
+  id: string;
+  type: ImportBatchItemType;
+  description: string;
+  amountCents: number;
+  occurredOn: string;
+  financialAccountId: string | null;
+  creditCardId: string | null;
+}
+
+export interface ImportBatchItemDto {
+  id: string;
+  importBatchId: string;
+  lineOrder: number;
+  type: ImportBatchItemType;
+  description: string;
+  amountCents: number;
+  occurredOn: string;
+  financialAccountId: string | null;
+  creditCardId: string | null;
+  categoryId: string | null;
+  possibleDuplicate: boolean;
+  candidateTransactionId: string | null;
+  candidateTransaction: DuplicateCandidateTransactionDto | null;
+  action: ImportBatchItemAction;
+  linkedTransactionId: string | null;
+  createdTransactionId: string | null;
+}
+
+export interface ImportBatchSummaryDto {
+  id: string;
+  importedDocumentId: string;
+  documentFilename: string;
+  documentType: ImportedDocumentType;
+  documentDeletedAt: string | null;
+  status: ImportBatchStatus;
+  isDuplicateDocument: boolean;
+  duplicateOfDocumentId: string | null;
+  defaultFinancialAccountId: string | null;
+  defaultCreditCardId: string | null;
+  errorMessage: string | null;
+  warnings: string[];
+  totalItemsCount: number;
+  possibleDuplicatesCount: number;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ImportBatchDetailDto {
+  batch: ImportBatchSummaryDto;
+  items: ImportBatchItemDto[];
+}
+
+export interface ConfirmImportBatchResponse {
+  batch: ImportBatchSummaryDto;
+  importedCount: number;
+  linkedCount: number;
+  ignoredCount: number;
+  alreadyConfirmed: boolean;
+}
+
 export interface YearMonth {
   year: number;
   month: number;
@@ -207,6 +302,7 @@ export interface TransactionDto {
   installmentPurchaseId: string | null;
   installmentNumber: number | null;
   totalInstallments: number | null;
+  importedDocumentId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -415,6 +511,26 @@ export function formatFileSizeBr(sizeBytes: number): string {
     return `${(sizeBytes / 1024).toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 1 })} KB`;
   }
   return `${(sizeBytes / (1024 * 1024)).toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })} MB`;
+}
+
+/**
+ * Validates that a string is a real ISO calendar date ("YYYY-MM-DD") between 2000 and 2100.
+ */
+export function isValidIsoCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
 }
 
 /**

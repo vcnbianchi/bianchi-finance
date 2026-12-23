@@ -75,6 +75,7 @@ export interface TransactionRowWithCard {
   installmentPurchaseId: string | null;
   installmentNumber: number | null;
   totalInstallments: number | null;
+  importedDocumentId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -108,6 +109,7 @@ export const TRANSACTION_WITH_CARD_SELECT = {
   installmentPurchaseId: transactions.installmentPurchaseId,
   installmentNumber: transactions.installmentNumber,
   totalInstallments: transactions.totalInstallments,
+  importedDocumentId: transactions.importedDocumentId,
   createdAt: transactions.createdAt,
   updatedAt: transactions.updatedAt,
 } as const;
@@ -128,6 +130,7 @@ export function toTransactionDto(row: TransactionRowWithCard): TransactionDto {
     installmentPurchaseId: row.installmentPurchaseId,
     installmentNumber: row.installmentNumber,
     totalInstallments: row.totalInstallments,
+    importedDocumentId: row.importedDocumentId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -225,7 +228,7 @@ export async function getCategoryTransactionCountsMap(
   return map;
 }
 
-async function assertAccountOwned(
+export async function assertAccountOwned(
   tx: DbExecutor,
   accountId: string,
   ownerUserId: string,

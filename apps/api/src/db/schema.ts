@@ -7,6 +7,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   pgView,
   text,
@@ -247,6 +248,9 @@ export const transactions = pgTable(
     ),
     installmentNumber: integer('installment_number'),
     totalInstallments: integer('total_installments'),
+    importedDocumentId: uuid('imported_document_id').references(() => importedDocuments.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -268,6 +272,9 @@ export const transactions = pgTable(
       table.ownerUserId,
       table.installmentPurchaseId,
     ),
+    index('transactions_owner_imported_doc_idx')
+      .on(table.ownerUserId, table.importedDocumentId)
+      .where(sql`${table.importedDocumentId} IS NOT NULL`),
     index('transactions_owner_cashflow_period_idx')
       .on(
         table.ownerUserId,
@@ -344,6 +351,125 @@ export const importedDocuments = pgTable(
     check('imported_documents_mime_pdf', sql`${table.mimeType} = 'application/pdf'`),
     check('imported_documents_size_valid', sql`${table.sizeBytes} BETWEEN 1 AND 10485760`),
     check('imported_documents_sha256_hex', sql`${table.sha256Hash} ~ '^[0-9a-f]{64}$'`),
+  ],
+);
+
+export const importBatches = pgTable(
+  'import_batches',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    importedDocumentId: uuid('imported_document_id')
+      .notNull()
+      .references(() => importedDocuments.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('processing'),
+    isDuplicateDocument: boolean('is_duplicate_document').notNull().default(false),
+    duplicateOfDocumentId: uuid('duplicate_of_document_id').references(
+      () => importedDocuments.id,
+      { onDelete: 'set null' },
+    ),
+    defaultFinancialAccountId: uuid('default_financial_account_id').references(
+      () => financialAccounts.id,
+      { onDelete: 'set null' },
+    ),
+    defaultCreditCardId: uuid('default_credit_card_id').references(() => creditCards.id, {
+      onDelete: 'set null',
+    }),
+    idempotencyKey: text('idempotency_key'),
+    errorMessage: text('error_message'),
+    warnings: jsonb('warnings_json').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('import_batches_document_uidx').on(table.importedDocumentId),
+    uniqueIndex('import_batches_owner_idempotency_uidx')
+      .on(table.ownerUserId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
+    index('import_batches_owner_created_idx').on(table.ownerUserId, table.createdAt),
+    index('import_batches_status_created_idx').on(table.status, table.createdAt),
+    check(
+      'import_batches_status_valid',
+      sql`${table.status} IN ('processing', 'ready_for_review', 'confirmed', 'cancelled', 'failed')`,
+    ),
+    check(
+      'import_batches_default_destination_exclusive',
+      sql`NOT (${table.defaultFinancialAccountId} IS NOT NULL AND ${table.defaultCreditCardId} IS NOT NULL)`,
+    ),
+    check(
+      'import_batches_confirmed_has_idempotency',
+      sql`(${table.status} <> 'confirmed' OR (${table.idempotencyKey} IS NOT NULL AND length(btrim(${table.idempotencyKey})) >= 8 AND ${table.confirmedAt} IS NOT NULL))`,
+    ),
+  ],
+);
+
+export const importBatchItems = pgTable(
+  'import_batch_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    importBatchId: uuid('import_batch_id')
+      .notNull()
+      .references(() => importBatches.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lineOrder: integer('line_order').notNull(),
+    type: text('type').notNull(),
+    description: text('description').notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+    financialAccountId: uuid('financial_account_id').references(() => financialAccounts.id, {
+      onDelete: 'set null',
+    }),
+    creditCardId: uuid('credit_card_id').references(() => creditCards.id, {
+      onDelete: 'set null',
+    }),
+    categoryId: uuid('category_id').references(() => categories.id, {
+      onDelete: 'set null',
+    }),
+    possibleDuplicate: boolean('possible_duplicate').notNull().default(false),
+    candidateTransactionId: uuid('candidate_transaction_id').references(() => transactions.id, {
+      onDelete: 'set null',
+    }),
+    action: text('action').notNull().default('import'),
+    linkedTransactionId: uuid('linked_transaction_id').references(() => transactions.id, {
+      onDelete: 'set null',
+    }),
+    createdTransactionId: uuid('created_transaction_id').references(() => transactions.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('import_batch_items_batch_order_uidx').on(table.importBatchId, table.lineOrder),
+    index('import_batch_items_batch_idx').on(table.importBatchId),
+    index('import_batch_items_owner_idx').on(table.ownerUserId),
+    check('import_batch_items_line_order_positive', sql`${table.lineOrder} >= 1`),
+    check('import_batch_items_type_valid', sql`${table.type} IN ('income', 'expense')`),
+    check(
+      'import_batch_items_description_valid',
+      sql`length(btrim(${table.description})) BETWEEN 1 AND 200`,
+    ),
+    check('import_batch_items_amount_positive', sql`${table.amountCents} > 0`),
+    check('import_batch_items_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check(
+      'import_batch_items_action_valid',
+      sql`${table.action} IN ('import', 'ignore', 'link')`,
+    ),
+    check(
+      'import_batch_items_destination_exclusive',
+      sql`NOT (${table.financialAccountId} IS NOT NULL AND ${table.creditCardId} IS NOT NULL)`,
+    ),
+    check(
+      'import_batch_items_income_no_card',
+      sql`NOT (${table.type} = 'income' AND ${table.creditCardId} IS NOT NULL)`,
+    ),
   ],
 );
 
@@ -527,3 +653,5 @@ export type CategoryRecord = typeof categories.$inferSelect;
 export type InstallmentPurchaseRecord = typeof installmentPurchases.$inferSelect;
 export type TransactionRecord = typeof transactions.$inferSelect;
 export type ImportedDocumentRecord = typeof importedDocuments.$inferSelect;
+export type ImportBatchRecord = typeof importBatches.$inferSelect;
+export type ImportBatchItemRecord = typeof importBatchItems.$inferSelect;

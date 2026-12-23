@@ -1,4 +1,10 @@
 import type {
+  ConfirmImportBatchResponse,
+  ImportBatchDetailDto,
+  ImportBatchItemAction,
+  ImportBatchItemDto,
+  ImportBatchItemType,
+  ImportBatchSummaryDto,
   ImportedDocumentDto,
   ImportedDocumentType,
   UploadImportedDocumentResponse,
@@ -72,4 +78,91 @@ export async function deleteImportedDocument(
     method: 'DELETE',
     csrfTokenOverride,
   });
+}
+
+export async function createImportBatch(
+  documentId: string,
+  options: {
+    defaultFinancialAccountId?: string | null;
+    defaultCreditCardId?: string | null;
+  } = {},
+  csrfTokenOverride?: string | null,
+): Promise<ImportBatchDetailDto> {
+  return requestJson<ImportBatchDetailDto>(`/imported-documents/${documentId}/import-batch`, {
+    method: 'POST',
+    body: options,
+    csrfTokenOverride,
+  });
+}
+
+export async function listImportBatches(
+  signal?: AbortSignal,
+): Promise<ImportBatchSummaryDto[]> {
+  const data = await requestJson<{ batches: ImportBatchSummaryDto[] }>('/import-batches', {
+    signal,
+  });
+  return data.batches;
+}
+
+export async function getImportBatchDetail(
+  batchId: string,
+  signal?: AbortSignal,
+): Promise<ImportBatchDetailDto> {
+  return requestJson<ImportBatchDetailDto>(`/import-batches/${batchId}`, { signal });
+}
+
+export interface UpdateImportBatchItemInput {
+  type?: ImportBatchItemType;
+  description?: string;
+  amountCents?: number;
+  occurredOn?: string;
+  financialAccountId?: string | null;
+  creditCardId?: string | null;
+  categoryId?: string | null;
+  action?: ImportBatchItemAction;
+  linkedTransactionId?: string | null;
+}
+
+export async function updateImportBatchItem(
+  batchId: string,
+  itemId: string,
+  patch: UpdateImportBatchItemInput,
+  csrfTokenOverride?: string | null,
+): Promise<ImportBatchItemDto> {
+  const data = await requestJson<{ item: ImportBatchItemDto }>(
+    `/import-batches/${batchId}/items/${itemId}`,
+    {
+      method: 'PATCH',
+      body: patch,
+      csrfTokenOverride,
+    },
+  );
+  return data.item;
+}
+
+export async function confirmImportBatch(
+  batchId: string,
+  idempotencyKey: string,
+  csrfTokenOverride?: string | null,
+): Promise<ConfirmImportBatchResponse> {
+  return requestJson<ConfirmImportBatchResponse>(`/import-batches/${batchId}/confirm`, {
+    method: 'POST',
+    body: { idempotencyKey },
+    csrfTokenOverride,
+  });
+}
+
+export async function cancelImportBatch(
+  batchId: string,
+  csrfTokenOverride?: string | null,
+): Promise<ImportBatchSummaryDto> {
+  const data = await requestJson<{ batch: ImportBatchSummaryDto }>(
+    `/import-batches/${batchId}/cancel`,
+    {
+      method: 'POST',
+      body: {},
+      csrfTokenOverride,
+    },
+  );
+  return data.batch;
 }

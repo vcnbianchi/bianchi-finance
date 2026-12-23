@@ -44,6 +44,10 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/import-batches': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 });
