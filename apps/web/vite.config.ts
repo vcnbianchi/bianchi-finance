@@ -32,6 +32,10 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/installment-purchases': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 });

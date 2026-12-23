@@ -304,6 +304,30 @@ export async function registerTransactionRoutes(
           throw new LedgerHttpError(404, 'Transação não encontrada.');
         }
 
+        if (existing.installmentPurchaseId) {
+          const forbiddenStructuralEdit =
+            (parsed.data.type !== undefined && parsed.data.type !== existing.type) ||
+            (parsed.data.amountCents !== undefined &&
+              parsed.data.amountCents !== existing.amountCents) ||
+            (parsed.data.occurredOn !== undefined &&
+              parsed.data.occurredOn !== existing.occurredOn) ||
+            (parsed.data.financialAccountId !== undefined &&
+              parsed.data.financialAccountId !== null) ||
+            (parsed.data.destinationFinancialAccountId !== undefined &&
+              parsed.data.destinationFinancialAccountId !== null) ||
+            (parsed.data.creditCardId !== undefined &&
+              parsed.data.creditCardId !== existing.creditCardId) ||
+            (parsed.data.statementId !== undefined &&
+              parsed.data.statementId !== existing.statementId);
+
+          if (forbiddenStructuralEdit) {
+            throw new LedgerHttpError(
+              400,
+              'Para preservar a soma exata das parcelas, apenas descrição e categoria podem ser alteradas em uma parcela. Para mudar valor, data ou cartão, exclua e cadastre novamente a compra parcelada.',
+            );
+          }
+        }
+
         const nextType = (parsed.data.type ?? existing.type) as TransactionType;
         const mergedLinks = mergePatchTransactionLinks(
           {
@@ -368,27 +392,49 @@ export async function registerTransactionRoutes(
 
     const actorUserId = request.authUser!.id;
 
-    const deleted = await db.transaction(async (tx) => {
-      const [removed] = await tx
-        .delete(transactions)
+    const outcome = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: transactions.id,
+          statementId: transactions.statementId,
+          installmentPurchaseId: transactions.installmentPurchaseId,
+        })
+        .from(transactions)
         .where(
           and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
         )
-        .returning({ id: transactions.id, statementId: transactions.statementId });
+        .limit(1);
 
-      if (!removed) {
-        return null;
+      if (!existing) {
+        return { kind: 'not_found' as const };
       }
 
-      if (removed.statementId) {
-        await reconcileStatementStatus(tx, removed.statementId, actorUserId);
+      if (existing.installmentPurchaseId) {
+        return { kind: 'installment_protected' as const };
       }
 
-      return removed;
+      await tx
+        .delete(transactions)
+        .where(
+          and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
+        );
+
+      if (existing.statementId) {
+        await reconcileStatementStatus(tx, existing.statementId, actorUserId);
+      }
+
+      return { kind: 'deleted' as const };
     });
 
-    if (!deleted) {
+    if (outcome.kind === 'not_found') {
       return reply.status(404).send({ error: 'Transação não encontrada.' });
+    }
+
+    if (outcome.kind === 'installment_protected') {
+      return reply.status(400).send({
+        error:
+          'Não é possível excluir uma parcela isoladamente. Abra os detalhes da compra parcelada para excluí-la por completo.',
+      });
     }
 
     return reply.status(204).send();

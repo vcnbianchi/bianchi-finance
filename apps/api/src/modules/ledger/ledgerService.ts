@@ -1,5 +1,5 @@
 import type { StatementStatus, TransactionDto, TransactionType } from '@bianchi-finance/shared';
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
@@ -10,7 +10,11 @@ import {
   statements,
   transactions,
 } from '../../db/schema.js';
-import { getTodayIsoBrt, resolveStatementCycleForDate } from './statementCycle.js';
+import {
+  getTodayIsoBrt,
+  resolveStatementCycleForDate,
+  type StatementCycleInfo,
+} from './statementCycle.js';
 
 export interface LedgerRoutesOptions {
   db: DatabaseClient['db'];
@@ -66,6 +70,9 @@ export interface TransactionRowWithCard {
   creditCardId: string | null;
   statementId: string | null;
   categoryId: string | null;
+  installmentPurchaseId: string | null;
+  installmentNumber: number | null;
+  totalInstallments: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -96,6 +103,9 @@ export const TRANSACTION_WITH_CARD_SELECT = {
   creditCardId: statements.creditCardId,
   statementId: transactions.statementId,
   categoryId: transactions.categoryId,
+  installmentPurchaseId: transactions.installmentPurchaseId,
+  installmentNumber: transactions.installmentNumber,
+  totalInstallments: transactions.totalInstallments,
   createdAt: transactions.createdAt,
   updatedAt: transactions.updatedAt,
 } as const;
@@ -113,6 +123,9 @@ export function toTransactionDto(row: TransactionRowWithCard): TransactionDto {
     creditCardId: row.creditCardId,
     statementId: row.statementId,
     categoryId: row.categoryId,
+    installmentPurchaseId: row.installmentPurchaseId,
+    installmentNumber: row.installmentNumber,
+    totalInstallments: row.totalInstallments,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -247,7 +260,7 @@ async function assertAccountOwned(
   }
 }
 
-async function assertCategoryOwned(
+export async function assertCategoryOwned(
   tx: DbExecutor,
   categoryId: string,
   ownerUserId: string,
@@ -280,12 +293,11 @@ async function assertStatementOwned(
   return stmt;
 }
 
-async function ensureStatementForCardPurchase(
+export async function assertCreditCardOwned(
   tx: DbExecutor,
   creditCardId: string,
-  occurredOn: string,
   ownerUserId: string,
-): Promise<{ id: string; creditCardId: string }> {
+): Promise<{ id: string; closingDay: number; dueDay: number }> {
   const [card] = await tx
     .select({
       id: creditCards.id,
@@ -300,41 +312,147 @@ async function ensureStatementForCardPurchase(
     throw new LedgerHttpError(404, 'Cartão de crédito não encontrado.');
   }
 
-  const cycle = resolveStatementCycleForDate(occurredOn, card.closingDay, card.dueDay);
+  return card;
+}
+
+export interface EnsuredStatementRow {
+  id: string;
+  creditCardId: string;
+  referenceYear: number;
+  referenceMonth: number;
+  closingDate: string;
+  dueDate: string;
+  status: string;
+}
+
+export async function ensureStatementsForCycles(
+  tx: DbExecutor,
+  creditCardId: string,
+  ownerUserId: string,
+  cycles: readonly StatementCycleInfo[],
+): Promise<EnsuredStatementRow[]> {
+  if (cycles.length === 0) return [];
 
   await tx
     .insert(statements)
-    .values({
-      creditCardId: card.id,
-      ownerUserId,
-      referenceYear: cycle.referenceYear,
-      referenceMonth: cycle.referenceMonth,
-      closingDate: cycle.closingDate,
-      dueDate: cycle.dueDate,
-      status: 'open',
-    })
+    .values(
+      cycles.map((cycle) => ({
+        creditCardId,
+        ownerUserId,
+        referenceYear: cycle.referenceYear,
+        referenceMonth: cycle.referenceMonth,
+        closingDate: cycle.closingDate,
+        dueDate: cycle.dueDate,
+        status: 'open',
+      })),
+    )
     .onConflictDoNothing({
       target: [statements.creditCardId, statements.referenceYear, statements.referenceMonth],
     });
 
-  const [stmt] = await tx
-    .select({ id: statements.id, creditCardId: statements.creditCardId })
+  const periodFilters = cycles.map((cycle) =>
+    and(
+      eq(statements.referenceYear, cycle.referenceYear),
+      eq(statements.referenceMonth, cycle.referenceMonth),
+    ),
+  );
+
+  const rows = await tx
+    .select({
+      id: statements.id,
+      creditCardId: statements.creditCardId,
+      referenceYear: statements.referenceYear,
+      referenceMonth: statements.referenceMonth,
+      closingDate: statements.closingDate,
+      dueDate: statements.dueDate,
+      status: statements.status,
+    })
     .from(statements)
     .where(
       and(
-        eq(statements.creditCardId, card.id),
+        eq(statements.creditCardId, creditCardId),
         eq(statements.ownerUserId, ownerUserId),
-        eq(statements.referenceYear, cycle.referenceYear),
-        eq(statements.referenceMonth, cycle.referenceMonth),
+        or(...periodFilters),
       ),
-    )
-    .limit(1);
+    );
 
-  if (!stmt) {
-    throw new LedgerHttpError(500, 'Não foi possível localizar a fatura do cartão.');
+  const rowByKey = new Map(rows.map((r) => [`${r.referenceYear}-${r.referenceMonth}`, r]));
+  return cycles.map((cycle) => {
+    const matched = rowByKey.get(`${cycle.referenceYear}-${cycle.referenceMonth}`);
+    if (!matched) {
+      throw new LedgerHttpError(500, 'Não foi possível localizar a fatura do cartão.');
+    }
+    return matched;
+  });
+}
+
+async function ensureStatementForCardPurchase(
+  tx: DbExecutor,
+  creditCardId: string,
+  occurredOn: string,
+  ownerUserId: string,
+): Promise<{ id: string; creditCardId: string }> {
+  const card = await assertCreditCardOwned(tx, creditCardId, ownerUserId);
+  const cycle = resolveStatementCycleForDate(occurredOn, card.closingDay, card.dueDay);
+  const [stmt] = await ensureStatementsForCycles(tx, card.id, ownerUserId, [cycle]);
+  return stmt!;
+}
+
+export async function reconcileStatementsStatuses(
+  tx: DbExecutor,
+  statementIds: readonly string[],
+  ownerUserId: string,
+): Promise<Map<string, StatementStatus>> {
+  const uniqueIds = Array.from(new Set(statementIds));
+  const nextStatusById = new Map<string, StatementStatus>();
+  if (uniqueIds.length === 0) return nextStatusById;
+
+  const [stmtRows, totalsMap] = await Promise.all([
+    tx
+      .select({ id: statements.id, closingDate: statements.closingDate, status: statements.status })
+      .from(statements)
+      .where(and(eq(statements.ownerUserId, ownerUserId), inArray(statements.id, uniqueIds))),
+    getStatementTotalsMap(tx, ownerUserId, uniqueIds),
+  ]);
+
+  const todayIso = getTodayIsoBrt();
+  const idsToUpdateByStatus: Record<StatementStatus, string[]> = {
+    open: [],
+    closed: [],
+    paid: [],
+  };
+
+  for (const stmt of stmtRows) {
+    const totals = totalsMap.get(stmt.id);
+    const totalExpensesCents = totals?.totalExpensesCents ?? 0;
+    const paidAmountCents = totals?.paidAmountCents ?? 0;
+
+    let nextStatus: StatementStatus;
+    if (totalExpensesCents > 0 && paidAmountCents >= totalExpensesCents) {
+      nextStatus = 'paid';
+    } else if (todayIso > stmt.closingDate) {
+      nextStatus = 'closed';
+    } else {
+      nextStatus = 'open';
+    }
+
+    nextStatusById.set(stmt.id, nextStatus);
+    if (stmt.status !== nextStatus) {
+      idsToUpdateByStatus[nextStatus].push(stmt.id);
+    }
   }
 
-  return stmt;
+  for (const status of ['open', 'closed', 'paid'] as const) {
+    const ids = idsToUpdateByStatus[status];
+    if (ids.length > 0) {
+      await tx
+        .update(statements)
+        .set({ status })
+        .where(and(eq(statements.ownerUserId, ownerUserId), inArray(statements.id, ids)));
+    }
+  }
+
+  return nextStatusById;
 }
 
 export async function reconcileStatementStatus(
@@ -342,33 +460,7 @@ export async function reconcileStatementStatus(
   statementId: string,
   ownerUserId: string,
 ): Promise<void> {
-  const [stmt] = await tx
-    .select({ id: statements.id, closingDate: statements.closingDate })
-    .from(statements)
-    .where(and(eq(statements.id, statementId), eq(statements.ownerUserId, ownerUserId)))
-    .limit(1);
-
-  if (!stmt) return;
-
-  const totalsMap = await getStatementTotalsMap(tx, ownerUserId, [statementId]);
-  const totals = totalsMap.get(statementId);
-  const totalExpensesCents = totals?.totalExpensesCents ?? 0;
-  const paidAmountCents = totals?.paidAmountCents ?? 0;
-  const todayIso = getTodayIsoBrt();
-
-  let nextStatus: StatementStatus;
-  if (totalExpensesCents > 0 && paidAmountCents >= totalExpensesCents) {
-    nextStatus = 'paid';
-  } else if (todayIso > stmt.closingDate) {
-    nextStatus = 'closed';
-  } else {
-    nextStatus = 'open';
-  }
-
-  await tx
-    .update(statements)
-    .set({ status: nextStatus })
-    .where(and(eq(statements.id, statementId), eq(statements.ownerUserId, ownerUserId)));
+  await reconcileStatementsStatuses(tx, [statementId], ownerUserId);
 }
 
 type TypeResolver = (

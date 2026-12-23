@@ -18,6 +18,7 @@ import {
   categories,
   creditCards,
   financialAccounts,
+  installmentPurchases,
   statements,
   transactions,
   type CategoryRecord,
@@ -26,6 +27,7 @@ import {
   type StatementRecord,
 } from '../../db/schema.js';
 import { normalizeCategoryName } from './defaultCategories.js';
+import { registerInstallmentRoutes } from './installmentRoutes.js';
 import {
   getAccountTransactionDeltasMap,
   getCategoryTransactionCountsMap,
@@ -683,7 +685,7 @@ export async function registerLedgerRoutes(
         }
       }
 
-      const [usage] = await tx
+      const [txUsage] = await tx
         .select({ count: sql<string>`COUNT(*)` })
         .from(transactions)
         .where(
@@ -693,7 +695,7 @@ export async function registerLedgerRoutes(
           ),
         );
 
-      const inUseCount = Number(usage?.count ?? 0);
+      const inUseCount = Number(txUsage?.count ?? 0);
 
       if (inUseCount > 0 && !replacementId && !uncategorize) {
         return {
@@ -702,17 +704,34 @@ export async function registerLedgerRoutes(
         };
       }
 
+      const now = new Date();
       if (inUseCount > 0) {
         await tx
           .update(transactions)
           .set({
             categoryId: replacementId ?? null,
-            updatedAt: new Date(),
+            updatedAt: now,
           })
           .where(
             and(
               eq(transactions.ownerUserId, actorUserId),
               eq(transactions.categoryId, params.data.id),
+            ),
+          );
+      }
+
+      // Always propagate replacement/uncategorize to installment_purchases even if individual installments were recategorized.
+      if (replacementId || uncategorize || inUseCount > 0) {
+        await tx
+          .update(installmentPurchases)
+          .set({
+            categoryId: replacementId ?? null,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(installmentPurchases.ownerUserId, actorUserId),
+              eq(installmentPurchases.categoryId, params.data.id),
             ),
           );
       }
@@ -744,4 +763,5 @@ export async function registerLedgerRoutes(
   });
 
   await registerTransactionRoutes(app, options);
+  await registerInstallmentRoutes(app, options);
 }

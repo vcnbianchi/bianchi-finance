@@ -6,6 +6,7 @@ import type {
   CreditCardDto,
   FinancialAccountDto,
   FinancialAccountType,
+  InstallmentPurchaseDetailResponse,
   StatementDto,
   TransactionDto,
   TransactionListResponse,
@@ -344,6 +345,43 @@ export async function deleteTransaction(
   csrfTokenOverride?: string | null,
 ): Promise<void> {
   await requestJson<void>(`/transactions/${id}`, {
+    method: 'DELETE',
+    csrfTokenOverride,
+  });
+}
+
+export interface CreateInstallmentPurchasePayload {
+  description: string;
+  totalAmountCents: number;
+  totalInstallments: number;
+  purchaseDate: string;
+  creditCardId: string;
+  categoryId?: string | null;
+}
+
+export async function createInstallmentPurchase(
+  payload: CreateInstallmentPurchasePayload,
+  csrfTokenOverride?: string | null,
+): Promise<InstallmentPurchaseDetailResponse> {
+  return requestJson<InstallmentPurchaseDetailResponse>('/installment-purchases', {
+    method: 'POST',
+    body: payload,
+    csrfTokenOverride,
+  });
+}
+
+export async function getInstallmentPurchase(
+  id: string,
+  signal?: AbortSignal,
+): Promise<InstallmentPurchaseDetailResponse> {
+  return requestJson<InstallmentPurchaseDetailResponse>(`/installment-purchases/${id}`, { signal });
+}
+
+export async function deleteInstallmentPurchase(
+  id: string,
+  csrfTokenOverride?: string | null,
+): Promise<void> {
+  await requestJson<void>(`/installment-purchases/${id}`, {
     method: 'DELETE',
     csrfTokenOverride,
   });

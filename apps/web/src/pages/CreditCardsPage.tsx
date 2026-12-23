@@ -44,6 +44,11 @@ import {
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CardBrandLogo } from '../components/BrandLogos.js';
+import { CardStatementsDialog } from '../components/transactions/CardStatementsDialog.js';
+import {
+  STATEMENT_STATUS_LABELS,
+  selectCurrentOpenStatement,
+} from '../components/transactions/transactionMetadata.js';
 import {
   archiveCreditCard,
   createCreditCard,
@@ -52,12 +57,6 @@ import {
   updateCreditCard,
 } from '../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
-
-const STATEMENT_STATUS_LABELS: Record<StatementDto['status'], string> = {
-  open: 'Aberta',
-  closed: 'Fechada',
-  paid: 'Paga',
-};
 
 const useStyles = makeStyles({
   cardSubItem: {
@@ -135,18 +134,6 @@ const useStyles = makeStyles({
     alignItems: 'center',
     gap: '8px',
   },
-  statementRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: '10px',
-    paddingBottom: '10px',
-    paddingLeft: '14px',
-    paddingRight: '14px',
-    borderRadius: '6px',
-    backgroundColor: '#FAFAFA',
-    border: '1px solid #EDEBE9',
-  },
 });
 
 interface CreditCardsPageProps {
@@ -173,8 +160,6 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [statementsCard, setStatementsCard] = useState<CreditCardDto | null>(null);
-  const [statements, setStatements] = useState<StatementDto[]>([]);
-  const [isLoadingStatements, setIsLoadingStatements] = useState(false);
 
   const loadCards = useCallback(async () => {
     setIsLoading(true);
@@ -188,9 +173,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
         active.map(async (card) => {
           try {
             const cardStatements = await listCardStatements(card.id);
-            const openStmt =
-              cardStatements.find((stmt) => stmt.status === 'open') ?? cardStatements[0] ?? null;
-            return [card.id, openStmt] as const;
+            return [card.id, selectCurrentOpenStatement(cardStatements)] as const;
           } catch {
             return [card.id, null] as const;
           }
@@ -212,6 +195,10 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
     () => cards.filter((item) => item.archivedAt === null),
     [cards],
   );
+  const cardNameById = useMemo(
+    () => new Map(cards.map((c) => [c.id, c.name])),
+    [cards],
+  );
 
   function openCreateDialog() {
     setEditingCard(null);
@@ -231,21 +218,6 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
     setDueDay(String(card.dueDay));
     setFormError(null);
     setIsDialogOpen(true);
-  }
-
-  async function openStatementsDialog(card: CreditCardDto) {
-    setStatementsCard(card);
-    setStatements([]);
-    setIsLoadingStatements(true);
-    try {
-      const data = await listCardStatements(card.id);
-      setStatements(data);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar faturas.');
-      setStatementsCard(null);
-    } finally {
-      setIsLoadingStatements(false);
-    }
   }
 
   async function handleSave() {
@@ -365,7 +337,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                       <MenuList>
                         <MenuItem
                           icon={<ReceiptRegular />}
-                          onClick={() => void openStatementsDialog(card)}
+                          onClick={() => setStatementsCard(card)}
                         >
                           Ver faturas
                         </MenuItem>
@@ -512,74 +484,13 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
         </DialogSurface>
       </Dialog>
 
-      <Dialog
-        open={statementsCard !== null}
-        onOpenChange={(_ev, data) => {
-          if (!data.open) {
-            setStatementsCard(null);
-          }
-        }}
-      >
-        <DialogSurface className={mergeClasses(sharedStyles.dialogSurface, styles.dialogCompact)}>
-          <DialogBody>
-            <DialogTitle
-              action={
-                <Button
-                  appearance="subtle"
-                  aria-label="Fechar"
-                  icon={<DismissRegular />}
-                  onClick={() => setStatementsCard(null)}
-                />
-              }
-            >
-              Faturas — {statementsCard?.name}
-            </DialogTitle>
-            <DialogContent>
-              {isLoadingStatements ? (
-                <div style={{ padding: '16px', display: 'flex', justifyContent: 'center' }}>
-                  <Spinner label="Carregando faturas..." />
-                </div>
-              ) : statements.length === 0 ? (
-                <Body1>Nenhuma fatura registrada para este cartão.</Body1>
-              ) : (
-                <div className={sharedStyles.formGrid}>
-                  {statements.map((stmt) => (
-                    <div key={stmt.id} className={styles.statementRow}>
-                      <div>
-                        <div className={sharedStyles.rowTitle}>
-                          Fatura {String(stmt.referenceMonth).padStart(2, '0')}/{stmt.referenceYear}
-                        </div>
-                        <div className={sharedStyles.rowMeta}>
-                          Fecha em {formatIsoDateBr(stmt.closingDate)} · Vence em{' '}
-                          {formatIsoDateBr(stmt.dueDate)} · Compras:{' '}
-                          {formatCentsBrl(stmt.totalExpensesCents)} · Pago:{' '}
-                          {formatCentsBrl(stmt.paidAmountCents)} · Em aberto:{' '}
-                          {formatCentsBrl(stmt.remainingBalanceCents)}
-                        </div>
-                      </div>
-                      <span
-                        className={mergeClasses(
-                          styles.statementBadge,
-                          stmt.status === 'open'
-                            ? styles.statementBadgeOpen
-                            : styles.statementBadgeNeutral,
-                        )}
-                      >
-                        {STATEMENT_STATUS_LABELS[stmt.status]}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </DialogContent>
-            <DialogActions>
-              <Button appearance="primary" onClick={() => setStatementsCard(null)}>
-                Fechar
-              </Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
+      <CardStatementsDialog
+        card={statementsCard}
+        csrfToken={csrfToken}
+        cardNameById={cardNameById}
+        onClose={() => setStatementsCard(null)}
+        onCardStatementsChanged={loadCards}
+      />
     </>
   );
 }

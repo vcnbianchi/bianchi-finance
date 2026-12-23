@@ -6,6 +6,7 @@ import {
   formatIsoDateBr,
   maskBrlCurrencyInput,
   parseBrlInputToCents,
+  splitInstallmentCents,
 } from './index.js';
 
 describe('shared constants and BRL helpers', () => {
@@ -42,5 +43,34 @@ describe('shared constants and BRL helpers', () => {
   it('formats ISO dates as pt-BR DD/MM/YYYY', () => {
     expect(formatIsoDateBr('2026-03-08')).toBe('08/03/2026');
     expect(formatIsoDateBr('invalid')).toBe('invalid');
+  });
+
+  it('splits installment cents deterministically with exact sum across edge cases', () => {
+    // R$ 100,00 in 3x
+    const split100x3 = splitInstallmentCents(10000, 3);
+    expect(split100x3).toEqual([3334, 3333, 3333]);
+    expect(split100x3.reduce((a, b) => a + b, 0)).toBe(10000);
+
+    // R$ 1.000,00 in 7x
+    const split1000x7 = splitInstallmentCents(100000, 7);
+    expect(split1000x7).toEqual([14290, 14285, 14285, 14285, 14285, 14285, 14285]);
+    expect(split1000x7.reduce((a, b) => a + b, 0)).toBe(100000);
+
+    // R$ 0,05 in 2x
+    const split5x2 = splitInstallmentCents(5, 2);
+    expect(split5x2).toEqual([3, 2]);
+    expect(split5x2.reduce((a, b) => a + b, 0)).toBe(5);
+
+    // Exact division: R$ 1.200,00 in 12x
+    const split1200x12 = splitInstallmentCents(120000, 12);
+    expect(split1200x12).toHaveLength(12);
+    expect(split1200x12.every((v) => v === 10000)).toBe(true);
+
+    // Invalid inputs
+    expect(() => splitInstallmentCents(10000, 1)).toThrow(RangeError);
+    expect(() => splitInstallmentCents(10000, 121)).toThrow(RangeError);
+    expect(() => splitInstallmentCents(1, 2)).toThrow(RangeError);
+    expect(() => splitInstallmentCents(0, 2)).toThrow(RangeError);
+    expect(() => splitInstallmentCents(10.5, 2)).toThrow(RangeError);
   });
 });

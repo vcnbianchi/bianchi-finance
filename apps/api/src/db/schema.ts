@@ -179,6 +179,41 @@ export const categories = pgTable(
   ],
 );
 
+export const installmentPurchases = pgTable(
+  'installment_purchases',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    creditCardId: uuid('credit_card_id')
+      .notNull()
+      .references(() => creditCards.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    description: text('description').notNull(),
+    totalAmountCents: bigint('total_amount_cents', { mode: 'number' }).notNull(),
+    totalInstallments: integer('total_installments').notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    purchaseDate: date('purchase_date', { mode: 'string' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('installment_purchases_owner_date_idx').on(table.ownerUserId, table.purchaseDate),
+    index('installment_purchases_owner_card_idx').on(table.ownerUserId, table.creditCardId),
+    check(
+      'installment_purchases_description_not_empty',
+      sql`length(btrim(${table.description})) >= 1`,
+    ),
+    check('installment_purchases_total_installments_min', sql`${table.totalInstallments} >= 2`),
+    check(
+      'installment_purchases_total_amount_min',
+      sql`${table.totalAmountCents} >= ${table.totalInstallments}`,
+    ),
+    check('installment_purchases_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+  ],
+);
+
 export const transactions = pgTable(
   'transactions',
   {
@@ -200,6 +235,12 @@ export const transactions = pgTable(
     ),
     statementId: uuid('statement_id').references(() => statements.id, { onDelete: 'cascade' }),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    installmentPurchaseId: uuid('installment_purchase_id').references(
+      () => installmentPurchases.id,
+      { onDelete: 'cascade' },
+    ),
+    installmentNumber: integer('installment_number'),
+    totalInstallments: integer('total_installments'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -217,6 +258,13 @@ export const transactions = pgTable(
     ),
     index('transactions_owner_statement_idx').on(table.ownerUserId, table.statementId),
     index('transactions_owner_category_idx').on(table.ownerUserId, table.categoryId),
+    index('transactions_owner_installment_purchase_idx').on(
+      table.ownerUserId,
+      table.installmentPurchaseId,
+    ),
+    uniqueIndex('transactions_installment_purchase_number_uidx')
+      .on(table.installmentPurchaseId, table.installmentNumber)
+      .where(sql`${table.installmentPurchaseId} IS NOT NULL`),
     check('transactions_description_not_empty', sql`length(btrim(${table.description})) >= 1`),
     check('transactions_amount_positive', sql`${table.amountCents} > 0`),
     check('transactions_currency_brl', sql`${table.currencyCode} = 'BRL'`),
@@ -233,6 +281,20 @@ export const transactions = pgTable(
         OR (${table.type} = 'statement_payment' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NOT NULL AND ${table.categoryId} IS NULL)
       )`,
     ),
+    check(
+      'transactions_installment_fields_consistent',
+      sql`(
+        (${table.installmentPurchaseId} IS NULL AND ${table.installmentNumber} IS NULL AND ${table.totalInstallments} IS NULL)
+        OR (
+          ${table.installmentPurchaseId} IS NOT NULL
+          AND ${table.type} = 'expense'
+          AND ${table.statementId} IS NOT NULL
+          AND ${table.financialAccountId} IS NULL
+          AND ${table.totalInstallments} >= 2
+          AND ${table.installmentNumber} BETWEEN 1 AND ${table.totalInstallments}
+        )
+      )`,
+    ),
   ],
 );
 
@@ -242,4 +304,5 @@ export type FinancialAccountRecord = typeof financialAccounts.$inferSelect;
 export type CreditCardRecord = typeof creditCards.$inferSelect;
 export type StatementRecord = typeof statements.$inferSelect;
 export type CategoryRecord = typeof categories.$inferSelect;
+export type InstallmentPurchaseRecord = typeof installmentPurchases.$inferSelect;
 export type TransactionRecord = typeof transactions.$inferSelect;

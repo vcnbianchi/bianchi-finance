@@ -29,6 +29,13 @@
       "when": 1798049815523,
       "tag": "0003_wooden_scarlet_witch",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798051306955,
+      "tag": "0004_loud_nick_fury",
+      "breakpoints": true
     }
   ]
 }

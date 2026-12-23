@@ -1,9 +1,18 @@
 import {
+  MAX_INSTALLMENTS,
+  MIN_INSTALLMENTS,
   formatIsoDateBr,
   type CategoryFilter,
   type StatementDto,
+  type StatementStatus,
   type TransactionType,
 } from '@bianchi-finance/shared';
+
+export const STATEMENT_STATUS_LABELS: Record<StatementStatus, string> = {
+  open: 'Aberta',
+  closed: 'Fechada',
+  paid: 'Paga',
+};
 
 export interface TransactionTypeMeta {
   label: string;
@@ -86,4 +95,47 @@ export function formatStatementLabel(stmt: StatementDto, cardName?: string): str
   const period = `${String(stmt.referenceMonth).padStart(2, '0')}/${stmt.referenceYear}`;
   const prefix = cardName ? `${cardName} — ` : '';
   return `${prefix}Fatura ${period} (Vence ${formatIsoDateBr(stmt.dueDate)})`;
+}
+
+/**
+ * Selects the nearest open Statement (smallest referenceYear/referenceMonth) so future
+ * installment statements do not hide the current month's open statement.
+ * Falls back to the most recent statement when none are open.
+ */
+export function selectCurrentOpenStatement(statements: readonly StatementDto[]): StatementDto | null {
+  if (statements.length === 0) return null;
+
+  const openStatements = statements.filter((s) => s.status === 'open');
+  if (openStatements.length > 0) {
+    return openStatements.reduce((earliest, candidate) => {
+      if (candidate.referenceYear !== earliest.referenceYear) {
+        return candidate.referenceYear < earliest.referenceYear ? candidate : earliest;
+      }
+      return candidate.referenceMonth < earliest.referenceMonth ? candidate : earliest;
+    });
+  }
+
+  return statements.reduce((latest, candidate) => {
+    if (candidate.referenceYear !== latest.referenceYear) {
+      return candidate.referenceYear > latest.referenceYear ? candidate : latest;
+    }
+    return candidate.referenceMonth > latest.referenceMonth ? candidate : latest;
+  });
+}
+
+export function validateInstallmentInputs(
+  totalAmountCents: number,
+  totalInstallments: number,
+): string | null {
+  if (
+    !Number.isInteger(totalInstallments) ||
+    totalInstallments < MIN_INSTALLMENTS ||
+    totalInstallments > MAX_INSTALLMENTS
+  ) {
+    return `Informe entre ${MIN_INSTALLMENTS} e ${MAX_INSTALLMENTS} parcelas.`;
+  }
+  if (totalAmountCents < totalInstallments) {
+    return 'O valor total deve ser suficiente para gerar ao menos R$ 0,01 por parcela.';
+  }
+  return null;
 }

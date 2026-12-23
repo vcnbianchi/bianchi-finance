@@ -4,7 +4,7 @@
 
 ## 1. Objetivo atual
 
-Avançar na **Fatia M1** do MVP do **Bianchi Finance** com a próxima tarefa `Ready`: [`TASK-005`](../tasks/TASK-005-installment-purchases.md) (Compras parceladas no cartão).
+Fechar a **Fatia M1** do MVP do **Bianchi Finance** com a próxima tarefa `Ready`: [`TASK-006`](../tasks/TASK-006-basic-dashboard.md) (Dashboard financeiro básico individual).
 
 ## 2. Tarefa em andamento
 
@@ -12,13 +12,13 @@ Nenhuma tarefa em andamento no momento.
 
 ## 3. Última entrega concluída
 
-**[`TASK-004`](../tasks/TASK-004-manual-transactions-and-query.md) — Transações manuais (`Income`, `Expense`, `Transfer`, `Statement Payment`) e filtros (`Status: Done`, 2026-12-23):**
+**[`TASK-005`](../tasks/TASK-005-installment-purchases.md) — Compras parceladas no cartão (`Installment Purchase` e `Installment`) (`Status: Done`, 2026-12-23):**
 
-- Criada tabela PostgreSQL Core `transactions` (migração `0003_wooden_scarlet_witch.sql` aplicada em `bianchi_finance` e `bianchi_finance_test`) com `CHECK` constraints para valor positivo em centavos, moeda `BRL`, tipos válidos e consistência de vínculos (`financial_account_id`, `destination_financial_account_id`, `statement_id`, `category_id`), além de 6 índices compostos para filtros.
-- Implementadas rotas atômicas `/transactions` (`GET`, `GET /:id`, `POST`, `PATCH /:id`, `DELETE /:id`) com alocação automática de `Statement` em compras no cartão, saldos derivados deterministicamente em `/financial-accounts` (`currentBalanceCents`) e `/credit-cards/:id/statements` (`totalExpensesCents`, `paidAmountCents`, `remainingBalanceCents`), filtros combinados + paginação, resumo sem dupla contagem, CSRF (`SEC-02`) e isolamento `404 Not Found` (`SEC-03`).
-- Atualizada `DELETE /categories/:id` em transação ACID exigindo escolha explícita (`replacementCategoryId` ou `uncategorize=true`, retornando `409 Conflict` se omitida) quando a categoria está em uso, preservando 100% das transações.
-- Implementada a tela `Transações` em `apps/web` com Fluent UI (`pt-BR`, `BRL`, `DD/MM/AAAA`), resumo filtrado sem dupla contagem, filtros combinados, paginação e modal de criação/edição, além da exibição de saldo atual em `Contas`, totais de fatura em `Cartões` e escolha obrigatória ao excluir categoria em uso em `Categorias` *(prototipagem no Paper pulada nesta execução por instrução explícita do usuário)*.
-- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**36/36** passando), incluindo resolução integral de todos os apontamentos do `$ponytail-review` e `$code-review` (Standards e Spec, com redação `SEC-09` de transações/query string no Pino, fuso `America/Sao_Paulo`, `ledgerService.ts`, lock `FOR UPDATE`, debounce + `AbortController` e subcomponentes).
+- Criada tabela PostgreSQL Core `installment_purchases` e colunas de parcelamento em `transactions` (`installment_purchase_id`, `installment_number`, `total_installments`) na migração `0004_loud_nick_fury.sql` aplicada em `bianchi_finance` e `bianchi_finance_test`, com `CHECK` constraints core e índice único parcial `(installment_purchase_id, installment_number)`.
+- Implementado algoritmo determinístico inteiro `splitInstallmentCents` em `@bianchi-finance/shared` (com eventual resto de centavos alocado na 1ª parcela) e `resolveInstallmentSchedule` em `statementCycle.ts` para distribuição em `Statement` mensais consecutivos (incluindo virada de ano e clamp de dias 29–31).
+- Implementadas rotas atômicas `/installment-purchases` (`GET /:id`, `POST`, `DELETE /:id`) com operações SQL em lote (`ensureStatementsForCycles` e `reconcileStatementsStatuses`), validação de limite de ano `2100`, proteção CSRF (`SEC-02`), isolamento `404 Not Found` (`SEC-03`), redação `SEC-09` de `totalAmountCents`, proteção contra edição estrutural/exclusão isolada de parcela em `/transactions/:id` e atualização sincronizada na exclusão de categorias.
+- Implementados em `apps/web` (Fluent UI `pt-BR`/`BRL`): opção de compra parcelada no cartão com prévia exata em centavos no `TransactionFormDialog`, seleção correta da fatura aberta atual (`selectCurrentOpenStatement`), badge unificado `InstallmentBadgeButton`, `CardStatementsDialog` (com distinção visual de pagamentos e tratamento de erros) e modal `InstallmentPurchaseDetailsDialog` *(etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário)*.
+- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**43/43** passando), com todos os apontamentos do `$ponytail-review` e `$code-review` (Standards e Spec) resolvidos.
 
 ## 4. Bloqueios
 
@@ -26,27 +26,25 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- Confirmar o commit da entrega de `TASK-004` e validar visualmente no navegador quando desejar.
-- **Sincronização pendente no Paper:** além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`), sincronizar a nova tela `Transações` no Paper quando o usuário desejar (etapa pulada na execução de `TASK-004` a pedido do usuário).
+- Confirmar o commit da entrega de `TASK-005` e validar visualmente no navegador quando desejar.
+- **Sincronização pendente no Paper:** sincronizar no Paper as telas/componentes entregues com etapa pulada a pedido (`Transações`, fluxo parcelado e modal de detalhes da compra parcelada) além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`).
 - Antes de iniciar [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) (Fatia M3): reavaliar `DP-04` (ativação de RLS no PostgreSQL).
 
 ## 6. Próximas tarefas
 
-- **Pronta agora (`Ready`):** [`TASK-005`](../tasks/TASK-005-installment-purchases.md) — Compras parceladas no cartão (`Installment Purchase` e `Installment`).
-- **Sequência da Fatia M1 (`Backlog`):** `TASK-006` (Dashboard básico individual — fecha a Fatia M1).
+- **Pronta agora (`Ready`):** [`TASK-006`](../tasks/TASK-006-basic-dashboard.md) — Dashboard financeiro básico individual (views PostgreSQL + Fluent UI — fecha a Fatia M1).
 - **Fatia M2–M4 e E2E (`Backlog`):** `TASK-007` a `TASK-014` (ver [`docs/ROADMAP.md`](./ROADMAP.md); nota: `TASK-007` também tem sua única dependência `TASK-002` concluída e pode ser promovida a `Ready` se desejar paralelismo).
 
 ## 7. Estado dos testes
 
-- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **36/36 testes passando** (`@bianchi-finance/shared`: 5, `@bianchi-finance/api`: 26 com PostgreSQL real cobrindo `/health`, `CA-01`, `CA-02`, transações manuais, saldos derivados, zero dupla contagem, edge cases de `PATCH`, exclusão de categoria em uso, filtros combinados, `SEC-01`, `SEC-02`, `SEC-03` Cenário 1, `SEC-09` em login e transações, ciclo de `Statement` em horário `America/Sao_Paulo` e constraints PostgreSQL Core, `@bianchi-finance/web`: 5).
+- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **43/43 testes passando** (`@bianchi-finance/shared`: 6 incluindo `splitInstallmentCents`, `@bianchi-finance/api`: 30 com PostgreSQL real cobrindo `/health`, `CA-01`, `CA-02`, transações manuais, compras parceladas e faturas consecutivas, limite de ano `2100`, saldos derivados, zero dupla contagem, exclusão de categoria em uso, filtros combinados, `SEC-01`, `SEC-02`, `SEC-03` Cenário 1, `SEC-09` em login/transações/parcelamentos, ciclo de `Statement` em `America/Sao_Paulo` e constraints PostgreSQL Core, `@bianchi-finance/web`: 7 incluindo `selectCurrentOpenStatement`).
 - **Build & Typecheck:** `pnpm typecheck` (`4/4`) e `pnpm build` (`3/3`) verdes.
 - **E2E (`Playwright`):** ainda não configurado (previsto na `TASK-014`).
 
 ## 8. Referência ao último commit relevante
 
-- `42054cd` — `feat: add visual identity tokens and design guidelines for Bianchi suite`
-- `49d5ed5` (2026-12-21) — `feat: implement authentication session management with Argon2id and CSRF protection`
-- **Observação:** `TASK-004` concluída localmente (aguardando commit).
+- `7bbaa96` (2026-12-23) — `feat: implement manual transactions (Income, Expense, Transfer, Statement Payment) with filters` (`TASK-004`)
+- `TASK-005` concluída e preparada para envio em `main`.
 
 ---
 

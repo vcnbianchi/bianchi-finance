@@ -1,7 +1,10 @@
 import {
+  MAX_INSTALLMENTS,
+  MIN_INSTALLMENTS,
   TRANSACTION_TYPES,
   formatCentsBrl,
   maskBrlCurrencyInput,
+  splitInstallmentCents,
   type CategoryDto,
   type CreditCardDto,
   type FinancialAccountDto,
@@ -32,9 +35,11 @@ import {
   DismissRegular,
   EditRegular,
   MoneyRegular,
+  NumberSymbolRegular,
 } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  createInstallmentPurchase,
   createTransaction,
   updateTransaction,
   type TransactionWritePayload,
@@ -44,6 +49,8 @@ import {
   TRANSACTION_TYPE_META,
   formatStatementLabel,
   getTodayIsoLocal,
+  selectCurrentOpenStatement,
+  validateInstallmentInputs,
 } from './transactionMetadata.js';
 
 interface TransactionFormDialogProps {
@@ -83,6 +90,8 @@ export function TransactionFormDialog({
 
   const [formType, setFormType] = useState<TransactionType>('expense');
   const [expenseSource, setExpenseSource] = useState<'account' | 'card'>('account');
+  const [cardPaymentMode, setCardPaymentMode] = useState<'single' | 'installment'>('single');
+  const [installmentsInput, setInstallmentsInput] = useState('2');
   const [description, setDescription] = useState('');
   const [amountDisplay, setAmountDisplay] = useState('R$ 0,00');
   const [amountCents, setAmountCents] = useState(0);
@@ -136,10 +145,33 @@ export function TransactionFormDialog({
     return statementsByCard[creditCardId] ?? [];
   }, [creditCardId, statementsByCard]);
 
+  const isEditingInstallment = Boolean(editingTx?.installmentPurchaseId);
+  const canConfigureInstallments =
+    !editingTx && formType === 'expense' && expenseSource === 'card';
+  const isInstallmentMode = canConfigureInstallments && cardPaymentMode === 'installment';
+  const parsedInstallments = Number(installmentsInput);
+
+  const installmentPreviewText = useMemo(() => {
+    if (!isInstallmentMode) return null;
+    const validationError = validateInstallmentInputs(amountCents, parsedInstallments);
+    if (validationError) return validationError;
+
+    const parts = splitInstallmentCents(amountCents, parsedInstallments);
+    const first = parts[0]!;
+    const regular = parts[1]!;
+    if (first === regular) {
+      return `${parsedInstallments}x de ${formatCentsBrl(regular)} = ${formatCentsBrl(amountCents)}`;
+    }
+    const remainder = first - regular;
+    return `1ª parcela de ${formatCentsBrl(first)} + ${parsedInstallments - 1}x de ${formatCentsBrl(regular)} = ${formatCentsBrl(amountCents)} (resto de ${formatCentsBrl(remainder)} na 1ª parcela)`;
+  }, [isInstallmentMode, parsedInstallments, amountCents]);
+
   useEffect(() => {
     if (!open) return;
 
     setFormError(null);
+    setCardPaymentMode('single');
+    setInstallmentsInput('2');
     if (editingTx) {
       setFormType(editingTx.type);
       setExpenseSource(editingTx.type === 'expense' && editingTx.statementId ? 'card' : 'account');
@@ -151,10 +183,10 @@ export function TransactionFormDialog({
       setDestinationAccountId(editingTx.destinationFinancialAccountId ?? '');
       const resolvedCardId = editingTx.creditCardId ?? activeCards[0]?.id ?? '';
       setCreditCardId(resolvedCardId);
-      setStatementId(
-        editingTx.statementId ??
-          (resolvedCardId ? (statementsByCard[resolvedCardId]?.[0]?.id ?? '') : ''),
-      );
+      const currentStmt = resolvedCardId
+        ? selectCurrentOpenStatement(statementsByCard[resolvedCardId] ?? [])
+        : null;
+      setStatementId(editingTx.statementId ?? currentStmt?.id ?? '');
       setCategoryId(editingTx.categoryId ?? '');
       return;
     }
@@ -162,9 +194,9 @@ export function TransactionFormDialog({
     const defaultAccountId = activeAccounts[0]?.id ?? '';
     const secondAccountId = activeAccounts[1]?.id ?? '';
     const defaultCardId = activeCards[0]?.id ?? '';
-    const defaultStatementId = defaultCardId
-      ? (statementsByCard[defaultCardId]?.[0]?.id ?? '')
-      : '';
+    const defaultStatement = defaultCardId
+      ? selectCurrentOpenStatement(statementsByCard[defaultCardId] ?? [])
+      : null;
 
     setFormType('expense');
     setExpenseSource(defaultAccountId ? 'account' : 'card');
@@ -175,7 +207,7 @@ export function TransactionFormDialog({
     setFinancialAccountId(defaultAccountId);
     setDestinationAccountId(secondAccountId);
     setCreditCardId(defaultCardId);
-    setStatementId(defaultStatementId);
+    setStatementId(defaultStatement?.id ?? '');
     setCategoryId('');
   }, [open, editingTx, activeAccounts, activeCards, statementsByCard]);
 
@@ -195,8 +227,8 @@ export function TransactionFormDialog({
 
   function handleFormCardChange(nextCardId: string) {
     setCreditCardId(nextCardId);
-    const nextStatements = statementsByCard[nextCardId] ?? [];
-    setStatementId(nextStatements[0]?.id ?? '');
+    const currentStmt = selectCurrentOpenStatement(statementsByCard[nextCardId] ?? []);
+    setStatementId(currentStmt?.id ?? '');
   }
 
   function buildPayload(): TransactionWritePayload | string {
@@ -267,25 +299,76 @@ export function TransactionFormDialog({
   }
 
   async function handleSave() {
-    const payloadOrError = buildPayload();
-    if (typeof payloadOrError === 'string') {
-      setFormError(payloadOrError);
-      return;
+    let runSubmit: () => Promise<string[]>;
+
+    if (isEditingInstallment && editingTx) {
+      if (!description.trim()) {
+        setFormError('Informe a descrição da transação.');
+        return;
+      }
+      runSubmit = async () => {
+        await updateTransaction(
+          editingTx.id,
+          { description: description.trim(), categoryId: categoryId || null },
+          csrfToken,
+        );
+        return editingTx.creditCardId ? [editingTx.creditCardId] : [];
+      };
+    } else if (isInstallmentMode) {
+      if (!description.trim()) {
+        setFormError('Informe a descrição da compra parcelada.');
+        return;
+      }
+      if (!occurredOn) {
+        setFormError('Informe a data da compra.');
+        return;
+      }
+      if (!creditCardId) {
+        setFormError('Selecione o cartão de crédito.');
+        return;
+      }
+      const installmentError = validateInstallmentInputs(amountCents, parsedInstallments);
+      if (installmentError) {
+        setFormError(installmentError);
+        return;
+      }
+      runSubmit = async () => {
+        await createInstallmentPurchase(
+          {
+            description: description.trim(),
+            totalAmountCents: amountCents,
+            totalInstallments: parsedInstallments,
+            purchaseDate: occurredOn,
+            creditCardId,
+            categoryId: categoryId || null,
+          },
+          csrfToken,
+        );
+        return [creditCardId];
+      };
+    } else {
+      const payloadOrError = buildPayload();
+      if (typeof payloadOrError === 'string') {
+        setFormError(payloadOrError);
+        return;
+      }
+      runSubmit = async () => {
+        const saved = editingTx
+          ? await updateTransaction(editingTx.id, payloadOrError, csrfToken)
+          : await createTransaction(payloadOrError, csrfToken);
+        const affectedCards = new Set<string>();
+        if (editingTx?.creditCardId) affectedCards.add(editingTx.creditCardId);
+        if (saved.creditCardId) affectedCards.add(saved.creditCardId);
+        return Array.from(affectedCards);
+      };
     }
 
     setIsSaving(true);
     setFormError(null);
     try {
-      const saved = editingTx
-        ? await updateTransaction(editingTx.id, payloadOrError, csrfToken)
-        : await createTransaction(payloadOrError, csrfToken);
-
-      const affectedCards = new Set<string>();
-      if (editingTx?.creditCardId) affectedCards.add(editingTx.creditCardId);
-      if (saved.creditCardId) affectedCards.add(saved.creditCardId);
-
+      const affectedCards = await runSubmit();
       onClose();
-      await onSaved(Array.from(affectedCards));
+      await onSaved(affectedCards);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Erro ao salvar transação.');
     } finally {
@@ -326,16 +409,27 @@ export function TransactionFormDialog({
                 </MessageBar>
               ) : null}
 
+              {isEditingInstallment ? (
+                <MessageBar intent="info">
+                  <MessageBarBody>
+                    Esta é a Parcela {editingTx?.installmentNumber}/{editingTx?.totalInstallments}{' '}
+                    de uma compra parcelada. Apenas descrição e categoria podem ser alteradas aqui.
+                  </MessageBarBody>
+                </MessageBar>
+              ) : null}
+
               <div className={sharedStyles.twoColGrid}>
                 <Field label="Tipo de movimentação" required>
                   <Dropdown
                     className={sharedStyles.fullWidthControl}
+                    disabled={isEditingInstallment}
                     value={TRANSACTION_TYPE_META[formType].label}
                     selectedOptions={[formType]}
                     onOptionSelect={(_ev, data) => {
                       if (data.optionValue) {
                         const nextType = data.optionValue as TransactionType;
                         setFormType(nextType);
+                        setCardPaymentMode('single');
                         if (nextType === 'transfer' && financialAccountId === destinationAccountId) {
                           setDestinationAccountId('');
                         }
@@ -351,10 +445,11 @@ export function TransactionFormDialog({
                   </Dropdown>
                 </Field>
 
-                <Field label="Data" required>
+                <Field label={isInstallmentMode ? 'Data da compra' : 'Data'} required>
                   <Input
                     className={sharedStyles.fullWidthControl}
                     type="date"
+                    disabled={isEditingInstallment}
                     contentBefore={<CalendarRegular />}
                     value={occurredOn}
                     onChange={(_ev, data) => setOccurredOn(data.value)}
@@ -368,30 +463,79 @@ export function TransactionFormDialog({
                   contentBefore={<EditRegular />}
                   value={description}
                   onChange={(_ev, data) => setDescription(data.value)}
-                  placeholder="Ex.: Supermercado, Salário mensal, Pagamento fatura..."
+                  placeholder="Ex.: Supermercado, Notebook, Pagamento fatura..."
                 />
               </Field>
 
-              <Field label="Valor (BRL)" required>
+              <Field
+                label={isInstallmentMode ? 'Valor total da compra (BRL)' : 'Valor (BRL)'}
+                required
+              >
                 <Input
                   className={sharedStyles.fullWidthControl}
+                  disabled={isEditingInstallment}
                   contentBefore={<MoneyRegular />}
                   value={amountDisplay}
                   onChange={(_ev, data) => handleAmountChange(data.value)}
                 />
               </Field>
 
-              {formType === 'expense' ? (
+              {formType === 'expense' && !isEditingInstallment ? (
                 <Field label="Onde ocorreu a despesa?" required>
                   <RadioGroup
                     layout="horizontal"
                     value={expenseSource}
-                    onChange={(_ev, data) => setExpenseSource(data.value as 'account' | 'card')}
+                    onChange={(_ev, data) => {
+                      const nextSource = data.value as 'account' | 'card';
+                      setExpenseSource(nextSource);
+                      if (nextSource === 'account') {
+                        setCardPaymentMode('single');
+                      }
+                    }}
                   >
                     <Radio value="account" label="Conta financeira" />
                     <Radio value="card" label="Cartão de crédito" />
                   </RadioGroup>
                 </Field>
+              ) : null}
+
+              {canConfigureInstallments ? (
+                <>
+                  <Field label="Forma de pagamento no cartão" required>
+                    <RadioGroup
+                      layout="horizontal"
+                      value={cardPaymentMode}
+                      onChange={(_ev, data) =>
+                        setCardPaymentMode(data.value as 'single' | 'installment')
+                      }
+                    >
+                      <Radio value="single" label="À vista (1x)" />
+                      <Radio value="installment" label="Parcelado" />
+                    </RadioGroup>
+                  </Field>
+
+                  {cardPaymentMode === 'installment' ? (
+                    <>
+                      <Field label="Número de parcelas" required>
+                        <Input
+                          className={sharedStyles.fullWidthControl}
+                          type="number"
+                          min={MIN_INSTALLMENTS}
+                          max={MAX_INSTALLMENTS}
+                          contentBefore={<NumberSymbolRegular />}
+                          value={installmentsInput}
+                          onChange={(_ev, data) => setInstallmentsInput(data.value)}
+                        />
+                      </Field>
+
+                      {installmentPreviewText ? (
+                        <MessageBar intent="info">
+                          <MessageBarBody>{installmentPreviewText}</MessageBarBody>
+                        </MessageBar>
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
               ) : null}
 
               {showOriginAccount ? (
@@ -451,6 +595,7 @@ export function TransactionFormDialog({
                 <Field label="Cartão de crédito" required>
                   <Dropdown
                     className={sharedStyles.fullWidthControl}
+                    disabled={isEditingInstallment}
                     placeholder="Selecione um cartão"
                     value={cardNameById.get(creditCardId) ?? ''}
                     selectedOptions={creditCardId ? [creditCardId] : []}
@@ -531,7 +676,11 @@ export function TransactionFormDialog({
               disabled={isSaving}
               onClick={() => void handleSave()}
             >
-              {isSaving ? 'Salvando...' : 'Salvar transação'}
+              {isSaving
+                ? 'Salvando...'
+                : isInstallmentMode
+                  ? 'Salvar compra parcelada'
+                  : 'Salvar transação'}
             </Button>
           </DialogActions>
         </DialogBody>

@@ -1,7 +1,7 @@
 # TASK-006 — Dashboard financeiro básico individual (views PostgreSQL + Fluent UI)
 
 - **ID:** TASK-006
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M1 — Dashboard Básico (Fecha a Fatia M1)
 - **Dependências:** `TASK-004`, `TASK-005`

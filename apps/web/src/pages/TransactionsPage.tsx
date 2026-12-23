@@ -37,8 +37,11 @@ import {
   DismissRegular,
   EditRegular,
   MoreVerticalRegular,
+  ReceiptRegular,
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { InstallmentBadgeButton } from '../components/transactions/InstallmentBadgeButton.js';
+import { InstallmentPurchaseDetailsDialog } from '../components/transactions/InstallmentPurchaseDetailsDialog.js';
 import { TransactionFiltersBar } from '../components/transactions/TransactionFiltersBar.js';
 import { TransactionFormDialog } from '../components/transactions/TransactionFormDialog.js';
 import {
@@ -218,6 +221,11 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
 
   const [deletingTx, setDeletingTx] = useState<TransactionDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const [selectedInstallmentView, setSelectedInstallmentView] = useState<{
+    installmentPurchaseId: string;
+    transactionId: string;
+  } | null>(null);
 
   // Debounce text search so typing does not fire a DB query on every keystroke.
   useEffect(() => {
@@ -558,6 +566,18 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                       <span className={mergeClasses(styles.typeBadge, badgeToneClass[meta.tone])}>
                         {meta.label}
                       </span>
+                      {tx.installmentPurchaseId && tx.installmentNumber && tx.totalInstallments ? (
+                        <InstallmentBadgeButton
+                          installmentNumber={tx.installmentNumber}
+                          totalInstallments={tx.totalInstallments}
+                          onClick={() =>
+                            setSelectedInstallmentView({
+                              installmentPurchaseId: tx.installmentPurchaseId!,
+                              transactionId: tx.id,
+                            })
+                          }
+                        />
+                      ) : null}
                     </div>
                     <span className={sharedStyles.rowMeta}>{formatTransactionMeta(tx)}</span>
                   </div>
@@ -579,6 +599,19 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                       </MenuTrigger>
                       <MenuPopover className={sharedStyles.actionPopover}>
                         <MenuList>
+                          {tx.installmentPurchaseId ? (
+                            <MenuItem
+                              icon={<ReceiptRegular />}
+                              onClick={() =>
+                                setSelectedInstallmentView({
+                                  installmentPurchaseId: tx.installmentPurchaseId!,
+                                  transactionId: tx.id,
+                                })
+                              }
+                            >
+                              Ver compra parcelada
+                            </MenuItem>
+                          ) : null}
                           <MenuItem
                             icon={<EditRegular />}
                             onClick={() => {
@@ -588,13 +621,15 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                           >
                             Editar
                           </MenuItem>
-                          <MenuItem
-                            className={sharedStyles.dangerMenuItem}
-                            icon={<DeleteRegular style={{ color: '#B10E1C' }} />}
-                            onClick={() => setDeletingTx(tx)}
-                          >
-                            Excluir
-                          </MenuItem>
+                          {!tx.installmentPurchaseId ? (
+                            <MenuItem
+                              className={sharedStyles.dangerMenuItem}
+                              icon={<DeleteRegular style={{ color: '#B10E1C' }} />}
+                              onClick={() => setDeletingTx(tx)}
+                            >
+                              Excluir
+                            </MenuItem>
+                          ) : null}
                         </MenuList>
                       </MenuPopover>
                     </Menu>
@@ -644,6 +679,18 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
         statementById={statementById}
         onClose={() => setIsDialogOpen(false)}
         onSaved={refreshAfterMutation}
+      />
+
+      <InstallmentPurchaseDetailsDialog
+        installmentPurchaseId={selectedInstallmentView?.installmentPurchaseId ?? null}
+        highlightedTransactionId={selectedInstallmentView?.transactionId ?? null}
+        csrfToken={csrfToken}
+        cardNameById={cardNameById}
+        categoryNameById={categoryNameById}
+        onClose={() => setSelectedInstallmentView(null)}
+        onDeleted={async (cardId) => {
+          await refreshAfterMutation([cardId]);
+        }}
       />
 
       <Dialog

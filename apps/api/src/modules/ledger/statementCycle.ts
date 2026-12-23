@@ -55,6 +55,24 @@ export function addMonths(year: number, month: number, delta: number): { year: n
   return { year: nextYear, month: nextMonth };
 }
 
+function buildStatementCycle(
+  closingPeriod: { year: number; month: number },
+  closingDay: number,
+  dueDay: number,
+): StatementCycleInfo {
+  const closingDate = clampDayToMonth(closingPeriod.year, closingPeriod.month, closingDay);
+  const duePeriod =
+    dueDay >= closingDay ? closingPeriod : addMonths(closingPeriod.year, closingPeriod.month, 1);
+  const dueDate = clampDayToMonth(duePeriod.year, duePeriod.month, dueDay);
+
+  return {
+    referenceYear: duePeriod.year,
+    referenceMonth: duePeriod.month,
+    closingDate,
+    dueDate,
+  };
+}
+
 /**
  * Resolves the Statement cycle (referenceYear/referenceMonth = due month, plus closingDate and dueDate)
  * for a purchase date given the Credit Card's closingDay and dueDay.
@@ -76,16 +94,49 @@ export function resolveStatementCycleForDate(
       ? { year: purchaseYear, month: purchaseMonth }
       : addMonths(purchaseYear, purchaseMonth, 1);
 
-  const closingDate = clampDayToMonth(closingPeriod.year, closingPeriod.month, closingDay);
+  return buildStatementCycle(closingPeriod, closingDay, dueDay);
+}
 
-  const duePeriod =
-    dueDay >= closingDay ? closingPeriod : addMonths(closingPeriod.year, closingPeriod.month, 1);
-  const dueDate = clampDayToMonth(duePeriod.year, duePeriod.month, dueDay);
+export interface InstallmentScheduleEntry {
+  installmentNumber: number;
+  occurredOn: string;
+  statementCycle: StatementCycleInfo;
+}
 
-  return {
-    referenceYear: duePeriod.year,
-    referenceMonth: duePeriod.month,
-    closingDate,
-    dueDate,
-  };
+/**
+ * Generates N consecutive monthly statement cycles and per-installment dates
+ * starting from the purchase date and the credit card's closing/due days.
+ */
+export function resolveInstallmentSchedule(
+  purchaseIsoDate: string,
+  closingDay: number,
+  dueDay: number,
+  totalInstallments: number,
+): InstallmentScheduleEntry[] {
+  if (!Number.isInteger(totalInstallments) || totalInstallments < 2) {
+    throw new RangeError('Total installments must be an integer greater than or equal to 2.');
+  }
+
+  const firstCycle = resolveStatementCycleForDate(purchaseIsoDate, closingDay, dueDay);
+  const [purchaseYear, purchaseMonth, purchaseDay] = purchaseIsoDate
+    .split('-')
+    .map(Number) as [number, number, number];
+  const [firstClosingYear, firstClosingMonth] = firstCycle.closingDate
+    .split('-')
+    .map(Number) as [number, number];
+
+  const entries: InstallmentScheduleEntry[] = [];
+  for (let offset = 0; offset < totalInstallments; offset += 1) {
+    const occurredPeriod = addMonths(purchaseYear, purchaseMonth, offset);
+    const occurredOn = clampDayToMonth(occurredPeriod.year, occurredPeriod.month, purchaseDay);
+    const closingPeriod = addMonths(firstClosingYear, firstClosingMonth, offset);
+
+    entries.push({
+      installmentNumber: offset + 1,
+      occurredOn,
+      statementCycle: buildStatementCycle(closingPeriod, closingDay, dueDay),
+    });
+  }
+
+  return entries;
 }

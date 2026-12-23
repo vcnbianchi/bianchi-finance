@@ -16,6 +16,8 @@ export const REDACTED_PATHS = [
   'description',
   'amountCents',
   'amount_cents',
+  'totalAmountCents',
+  'total_amount_cents',
   '*.password',
   '*.passwordHash',
   '*.token',
@@ -27,6 +29,8 @@ export const REDACTED_PATHS = [
   '*.description',
   '*.amountCents',
   '*.amount_cents',
+  '*.totalAmountCents',
+  '*.total_amount_cents',
 ];
 
 function stripQueryString(rawUrl: string | undefined): string | undefined {

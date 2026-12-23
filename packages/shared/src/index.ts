@@ -1,6 +1,8 @@
 export const DEFAULT_CURRENCY_CODE = 'BRL' as const;
 export const DEFAULT_LOCALE = 'pt-BR' as const;
 export const PASSWORD_MIN_LENGTH = 10 as const;
+export const MIN_INSTALLMENTS = 2 as const;
+export const MAX_INSTALLMENTS = 120 as const;
 
 export type ServiceStatus = 'ok' | 'degraded';
 export type DependencyStatus = 'up' | 'down';
@@ -162,8 +164,43 @@ export interface TransactionDto {
   creditCardId: string | null;
   statementId: string | null;
   categoryId: string | null;
+  installmentPurchaseId: string | null;
+  installmentNumber: number | null;
+  totalInstallments: number | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface InstallmentPurchaseDto {
+  id: string;
+  creditCardId: string;
+  categoryId: string | null;
+  description: string;
+  totalAmountCents: number;
+  totalInstallments: number;
+  currencyCode: string;
+  purchaseDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InstallmentItemDto {
+  transactionId: string;
+  installmentNumber: number;
+  totalInstallments: number;
+  amountCents: number;
+  occurredOn: string;
+  statementId: string;
+  referenceYear: number;
+  referenceMonth: number;
+  closingDate: string;
+  dueDate: string;
+  statementStatus: StatementStatus;
+}
+
+export interface InstallmentPurchaseDetailResponse {
+  installmentPurchase: InstallmentPurchaseDto;
+  installments: InstallmentItemDto[];
 }
 
 export interface TransactionSummaryDto {
@@ -260,4 +297,36 @@ export function formatIsoDateBr(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
   if (!match) return isoDate;
   return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+/**
+ * Splits a total integer amount in cents across N installments deterministically,
+ * allocating any remainder cents to the first installment so the sum equals totalAmountCents exactly.
+ */
+export function splitInstallmentCents(
+  totalAmountCents: number,
+  totalInstallments: number,
+): number[] {
+  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) {
+    throw new RangeError('Total amount must be a positive safe integer in cents.');
+  }
+  if (
+    !Number.isInteger(totalInstallments) ||
+    totalInstallments < MIN_INSTALLMENTS ||
+    totalInstallments > MAX_INSTALLMENTS
+  ) {
+    throw new RangeError(
+      `Total installments must be an integer between ${MIN_INSTALLMENTS} and ${MAX_INSTALLMENTS}.`,
+    );
+  }
+  if (totalAmountCents < totalInstallments) {
+    throw new RangeError('Total amount in cents must be at least 1 cent per installment.');
+  }
+
+  const baseCents = Math.floor(totalAmountCents / totalInstallments);
+  const remainderCents = totalAmountCents % totalInstallments;
+
+  return Array.from({ length: totalInstallments }, (_, index) =>
+    index === 0 ? baseCents + remainderCents : baseCents,
+  );
 }
