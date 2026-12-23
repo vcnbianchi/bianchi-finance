@@ -78,44 +78,6 @@ const EMPTY_PAGINATION: PaginationDto = {
 const SEARCH_DEBOUNCE_MS = 250;
 
 const useStyles = makeStyles({
-  summaryGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-    gap: '12px',
-  },
-  summaryCard: {
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E0E0E0',
-    borderRadius: '8px',
-    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.05)',
-    padding: '16px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  summaryLabel: {
-    color: '#616161',
-    fontSize: '12px',
-    fontWeight: 600,
-    lineHeight: '16px',
-  },
-  summaryValue: {
-    fontSize: '20px',
-    fontWeight: 600,
-    lineHeight: '26px',
-    color: '#242424',
-  },
-  summaryIncome: {
-    color: '#107C10',
-  },
-  summaryExpense: {
-    color: '#B10E1C',
-  },
-  summaryNote: {
-    color: '#616161',
-    fontSize: '11px',
-    lineHeight: '15px',
-  },
   rowLeft: {
     display: 'flex',
     flexDirection: 'column',
@@ -495,24 +457,24 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
         </Button>
       </div>
 
-      <section className={styles.summaryGrid} aria-label="Resumo das transações filtradas">
-        <div className={styles.summaryCard}>
-          <span className={styles.summaryLabel}>Receitas (filtro atual)</span>
-          <span className={mergeClasses(styles.summaryValue, styles.summaryIncome)}>
+      <section className={sharedStyles.summaryGrid} aria-label="Resumo das transações filtradas">
+        <div className={sharedStyles.summaryCard}>
+          <span className={sharedStyles.summaryLabel}>Receitas (filtro atual)</span>
+          <span className={mergeClasses(sharedStyles.summaryValue, sharedStyles.summaryIncome)}>
             {formatCentsBrl(summary.totalIncomeCents)}
           </span>
         </div>
-        <div className={styles.summaryCard}>
-          <span className={styles.summaryLabel}>Despesas (filtro atual)</span>
-          <span className={mergeClasses(styles.summaryValue, styles.summaryExpense)}>
+        <div className={sharedStyles.summaryCard}>
+          <span className={sharedStyles.summaryLabel}>Despesas (filtro atual)</span>
+          <span className={mergeClasses(sharedStyles.summaryValue, sharedStyles.summaryExpense)}>
             {formatCentsBrl(summary.totalExpenseCents)}
           </span>
         </div>
-        <div className={styles.summaryCard}>
-          <span className={styles.summaryLabel}>Balanço líquido</span>
-          <span className={styles.summaryValue}>{formatCentsBrl(summary.netBalanceCents)}</span>
+        <div className={sharedStyles.summaryCard}>
+          <span className={sharedStyles.summaryLabel}>Balanço líquido</span>
+          <span className={sharedStyles.summaryValue}>{formatCentsBrl(summary.netBalanceCents)}</span>
           {summary.totalTransfersCents > 0 || summary.totalStatementPaymentsCents > 0 ? (
-            <span className={styles.summaryNote}>
+            <span className={sharedStyles.summaryNote}>
               Transferências ({formatCentsBrl(summary.totalTransfersCents)}) e pagamentos de fatura (
               {formatCentsBrl(summary.totalStatementPaymentsCents)}) não alteram receitas/despesas.
             </span>

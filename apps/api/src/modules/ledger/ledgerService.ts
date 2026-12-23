@@ -4,14 +4,15 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
 import {
+  accountBalancesView,
   categories,
   creditCards,
   financialAccounts,
+  statementSummariesView,
   statements,
   transactions,
 } from '../../db/schema.js';
 import {
-  getTodayIsoBrt,
   resolveStatementCycleForDate,
   type StatementCycleInfo,
 } from './statementCycle.js';
@@ -30,6 +31,7 @@ export interface StatementTotals {
   totalExpensesCents: number;
   paidAmountCents: number;
   remainingBalanceCents: number;
+  status: StatementStatus;
 }
 
 export interface TransactionLinks {
@@ -131,46 +133,29 @@ export function toTransactionDto(row: TransactionRowWithCard): TransactionDto {
   };
 }
 
-export async function getAccountTransactionDeltasMap(
+export async function getAccountBalancesMap(
   db: DbExecutor,
   ownerUserId: string,
   accountId?: string,
 ): Promise<Map<string, number>> {
-  const originFilter = accountId
-    ? sql`AND financial_account_id = ${accountId}`
-    : sql`AND financial_account_id IS NOT NULL`;
-  const destinationFilter = accountId
-    ? sql`AND destination_financial_account_id = ${accountId}`
-    : sql`AND destination_financial_account_id IS NOT NULL`;
-
-  const result = await db.execute<{ account_id: string; delta_cents: string }>(sql`
-    SELECT account_id, COALESCE(SUM(delta_cents), 0)::text AS delta_cents
-    FROM (
-      SELECT financial_account_id AS account_id,
-             CASE
-               WHEN type = 'income' THEN amount_cents
-               WHEN type IN ('expense', 'transfer', 'statement_payment') THEN -amount_cents
-               ELSE 0
-             END AS delta_cents
-      FROM transactions
-      WHERE owner_user_id = ${ownerUserId}
-        ${originFilter}
-      UNION ALL
-      SELECT destination_financial_account_id AS account_id,
-             amount_cents AS delta_cents
-      FROM transactions
-      WHERE owner_user_id = ${ownerUserId}
-        AND type = 'transfer'
-        ${destinationFilter}
-    ) account_flows
-    GROUP BY account_id
-  `);
-
-  const deltas = new Map<string, number>();
-  for (const row of result.rows) {
-    deltas.set(row.account_id, Number(row.delta_cents));
+  const whereConditions: SQL[] = [eq(accountBalancesView.ownerUserId, ownerUserId)];
+  if (accountId) {
+    whereConditions.push(eq(accountBalancesView.financialAccountId, accountId));
   }
-  return deltas;
+
+  const rows = await db
+    .select({
+      financialAccountId: accountBalancesView.financialAccountId,
+      currentBalanceCents: accountBalancesView.currentBalanceCents,
+    })
+    .from(accountBalancesView)
+    .where(and(...whereConditions));
+
+  const balances = new Map<string, number>();
+  for (const row of rows) {
+    balances.set(row.financialAccountId, Number(row.currentBalanceCents));
+  }
+  return balances;
 }
 
 export async function getStatementTotalsMap(
@@ -182,32 +167,29 @@ export async function getStatementTotalsMap(
     return new Map();
   }
 
-  const whereConditions: SQL[] = [
-    eq(transactions.ownerUserId, ownerUserId),
-    statementIds
-      ? inArray(transactions.statementId, statementIds)
-      : sql`${transactions.statementId} IS NOT NULL`,
-  ];
+  const whereConditions: SQL[] = [eq(statementSummariesView.ownerUserId, ownerUserId)];
+  if (statementIds) {
+    whereConditions.push(inArray(statementSummariesView.statementId, statementIds));
+  }
 
   const rows = await db
     .select({
-      statementId: transactions.statementId,
-      totalExpenses: sql<string>`COALESCE(SUM(${transactions.amountCents}) FILTER (WHERE ${transactions.type} = 'expense'), 0)`,
-      totalPaid: sql<string>`COALESCE(SUM(${transactions.amountCents}) FILTER (WHERE ${transactions.type} = 'statement_payment'), 0)`,
+      statementId: statementSummariesView.statementId,
+      status: statementSummariesView.status,
+      totalExpensesCents: statementSummariesView.totalExpensesCents,
+      paidAmountCents: statementSummariesView.paidAmountCents,
+      remainingBalanceCents: statementSummariesView.remainingBalanceCents,
     })
-    .from(transactions)
-    .where(and(...whereConditions))
-    .groupBy(transactions.statementId);
+    .from(statementSummariesView)
+    .where(and(...whereConditions));
 
   const map = new Map<string, StatementTotals>();
   for (const row of rows) {
-    if (!row.statementId) continue;
-    const totalExpensesCents = Number(row.totalExpenses);
-    const paidAmountCents = Number(row.totalPaid);
     map.set(row.statementId, {
-      totalExpensesCents,
-      paidAmountCents,
-      remainingBalanceCents: totalExpensesCents - paidAmountCents,
+      totalExpensesCents: Number(row.totalExpensesCents),
+      paidAmountCents: Number(row.paidAmountCents),
+      remainingBalanceCents: Number(row.remainingBalanceCents),
+      status: row.status as StatementStatus,
     });
   }
   return map;
@@ -407,38 +389,26 @@ export async function reconcileStatementsStatuses(
   const nextStatusById = new Map<string, StatementStatus>();
   if (uniqueIds.length === 0) return nextStatusById;
 
-  const [stmtRows, totalsMap] = await Promise.all([
+  // Derive authoritative status from v_statement_summaries and persist to statements.status.
+  const [storedRows, summariesMap] = await Promise.all([
     tx
-      .select({ id: statements.id, closingDate: statements.closingDate, status: statements.status })
+      .select({ id: statements.id, status: statements.status })
       .from(statements)
       .where(and(eq(statements.ownerUserId, ownerUserId), inArray(statements.id, uniqueIds))),
     getStatementTotalsMap(tx, ownerUserId, uniqueIds),
   ]);
 
-  const todayIso = getTodayIsoBrt();
   const idsToUpdateByStatus: Record<StatementStatus, string[]> = {
     open: [],
     closed: [],
     paid: [],
   };
 
-  for (const stmt of stmtRows) {
-    const totals = totalsMap.get(stmt.id);
-    const totalExpensesCents = totals?.totalExpensesCents ?? 0;
-    const paidAmountCents = totals?.paidAmountCents ?? 0;
-
-    let nextStatus: StatementStatus;
-    if (totalExpensesCents > 0 && paidAmountCents >= totalExpensesCents) {
-      nextStatus = 'paid';
-    } else if (todayIso > stmt.closingDate) {
-      nextStatus = 'closed';
-    } else {
-      nextStatus = 'open';
-    }
-
-    nextStatusById.set(stmt.id, nextStatus);
-    if (stmt.status !== nextStatus) {
-      idsToUpdateByStatus[nextStatus].push(stmt.id);
+  for (const stored of storedRows) {
+    const computedStatus = summariesMap.get(stored.id)?.status ?? (stored.status as StatementStatus);
+    nextStatusById.set(stored.id, computedStatus);
+    if (stored.status !== computedStatus) {
+      idsToUpdateByStatus[computedStatus].push(stored.id);
     }
   }
 

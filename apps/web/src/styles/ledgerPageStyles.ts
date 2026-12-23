@@ -119,4 +119,45 @@ export const useLedgerPageStyles = makeStyles({
     width: '100%',
     minWidth: 0,
   },
+  summaryGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gap: '12px',
+  },
+  summaryCard: {
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #E0E0E0',
+    borderRadius: '8px',
+    boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.05)',
+    padding: '16px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+  },
+  summaryLabel: {
+    color: '#616161',
+    fontSize: '12px',
+    fontWeight: 600,
+    lineHeight: '16px',
+  },
+  summaryValue: {
+    fontSize: '20px',
+    fontWeight: 600,
+    lineHeight: '26px',
+    color: '#242424',
+  },
+  summaryBrand: {
+    color: '#0F6CBD',
+  },
+  summaryIncome: {
+    color: '#107C10',
+  },
+  summaryExpense: {
+    color: '#B10E1C',
+  },
+  summaryNote: {
+    color: '#616161',
+    fontSize: '11px',
+    lineHeight: '15px',
+  },
 });

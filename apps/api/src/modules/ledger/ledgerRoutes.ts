@@ -2,6 +2,7 @@ import {
   BANK_CODES,
   CARD_BRANDS,
   FINANCIAL_ACCOUNT_TYPES,
+  getTodayIsoBrt,
   type BankCode,
   type CardBrand,
   type CategoryDto,
@@ -29,14 +30,14 @@ import {
 import { normalizeCategoryName } from './defaultCategories.js';
 import { registerInstallmentRoutes } from './installmentRoutes.js';
 import {
-  getAccountTransactionDeltasMap,
+  getAccountBalancesMap,
   getCategoryTransactionCountsMap,
   getStatementTotalsMap,
   uuidParamSchema,
   type LedgerRoutesOptions,
   type StatementTotals,
 } from './ledgerService.js';
-import { getTodayIsoBrt, resolveStatementCycleForDate } from './statementCycle.js';
+import { resolveStatementCycleForDate } from './statementCycle.js';
 import { registerTransactionRoutes } from './transactionRoutes.js';
 
 const optionalShortText = z
@@ -103,7 +104,7 @@ const deleteCategoryQuerySchema = z.object({
     .optional(),
 });
 
-function toAccountDto(row: FinancialAccountRecord, transactionDeltaCents = 0): FinancialAccountDto {
+function toAccountDto(row: FinancialAccountRecord, currentBalanceCents?: number): FinancialAccountDto {
   return {
     id: row.id,
     name: row.name,
@@ -113,7 +114,7 @@ function toAccountDto(row: FinancialAccountRecord, transactionDeltaCents = 0): F
     accountNumber: row.accountNumber,
     accountDigit: row.accountDigit,
     initialBalanceCents: row.initialBalanceCents,
-    currentBalanceCents: row.initialBalanceCents + transactionDeltaCents,
+    currentBalanceCents: currentBalanceCents ?? row.initialBalanceCents,
     currencyCode: row.currencyCode,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
@@ -143,7 +144,7 @@ function toStatementDto(row: StatementRecord, totals?: StatementTotals): Stateme
     referenceMonth: row.referenceMonth,
     closingDate: row.closingDate,
     dueDate: row.dueDate,
-    status: row.status as StatementStatus,
+    status: totals?.status ?? (row.status as StatementStatus),
     totalExpensesCents: totals?.totalExpensesCents ?? 0,
     paidAmountCents: totals?.paidAmountCents ?? 0,
     remainingBalanceCents: totals?.remainingBalanceCents ?? 0,
@@ -182,8 +183,10 @@ export async function registerLedgerRoutes(
     account: FinancialAccountRecord,
     ownerUserId: string,
   ) {
-    const deltas = await getAccountTransactionDeltasMap(db, ownerUserId, account.id);
-    return reply.status(200).send({ account: toAccountDto(account, deltas.get(account.id) ?? 0) });
+    const balances = await getAccountBalancesMap(db, ownerUserId, account.id);
+    return reply
+      .status(200)
+      .send({ account: toAccountDto(account, balances.get(account.id)) });
   }
 
   async function sendCategoryWithCount(
@@ -200,18 +203,18 @@ export async function registerLedgerRoutes(
   // --- Financial Accounts ---
   app.get('/financial-accounts', authGuard, async (request, reply) => {
     const actorUserId = request.authUser!.id;
-    const [rows, deltas] = await Promise.all([
+    const [rows, balances] = await Promise.all([
       db
         .select()
         .from(financialAccounts)
         .where(eq(financialAccounts.ownerUserId, actorUserId))
         .orderBy(asc(financialAccounts.createdAt)),
-      getAccountTransactionDeltasMap(db, actorUserId),
+      getAccountBalancesMap(db, actorUserId),
     ]);
 
     return reply
       .status(200)
-      .send({ accounts: rows.map((row) => toAccountDto(row, deltas.get(row.id) ?? 0)) });
+      .send({ accounts: rows.map((row) => toAccountDto(row, balances.get(row.id))) });
   });
 
   app.post('/financial-accounts', mutationGuard, async (request, reply) => {

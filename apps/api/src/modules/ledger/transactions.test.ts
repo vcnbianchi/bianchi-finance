@@ -10,7 +10,7 @@ import type {
 import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
-import { TEST_ORIGIN, registerTestUser } from './testHelpers.js';
+import { TEST_ORIGIN, registerTestUser } from '../../test/testHelpers.js';
 
 const TEST_DATABASE_URL =
   process.env.DATABASE_TEST_URL ??

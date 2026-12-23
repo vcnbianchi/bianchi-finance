@@ -2,9 +2,10 @@ import type { AuthSessionResponse, AuthUser } from '@bianchi-finance/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell, type AppRoutePath } from './components/AppShell';
 import { AccountsPage } from './pages/AccountsPage';
-import { AuthenticatedHomePage } from './pages/AuthenticatedHomePage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CreditCardsPage } from './pages/CreditCardsPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { DocumentsPage } from './pages/DocumentsPage';
 import { HealthStatusPage } from './pages/HealthStatusPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -19,6 +20,7 @@ const AUTH_PATHS = new Set<AppRoutePath>([
   '/accounts',
   '/credit-cards',
   '/categories',
+  '/documents',
   '/support',
   '/settings',
 ]);
@@ -119,6 +121,9 @@ export function App() {
       case '/categories':
         pageContent = <CategoriesPage csrfToken={csrfToken} />;
         break;
+      case '/documents':
+        pageContent = <DocumentsPage csrfToken={csrfToken} />;
+        break;
       case '/support':
         pageContent = <SupportPage onNavigate={navigate} />;
         break;
@@ -126,7 +131,7 @@ export function App() {
         pageContent = <SettingsPage user={user} csrfToken={csrfToken} />;
         break;
       default:
-        pageContent = <AuthenticatedHomePage user={user} onNavigate={navigate} />;
+        pageContent = <DashboardPage user={user} onNavigate={navigate} />;
         break;
     }
 

@@ -1,8 +1,41 @@
 export const DEFAULT_CURRENCY_CODE = 'BRL' as const;
 export const DEFAULT_LOCALE = 'pt-BR' as const;
+export const DEFAULT_TIMEZONE = 'America/Sao_Paulo' as const;
 export const PASSWORD_MIN_LENGTH = 10 as const;
 export const MIN_INSTALLMENTS = 2 as const;
 export const MAX_INSTALLMENTS = 120 as const;
+export const MAX_IMPORTED_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
+
+export const IMPORTED_DOCUMENT_TYPES = ['statement', 'bank_extract', 'receipt'] as const;
+
+export type ImportedDocumentType = (typeof IMPORTED_DOCUMENT_TYPES)[number];
+
+export const IMPORTED_DOCUMENT_TYPE_LABELS: Record<ImportedDocumentType, string> = {
+  statement: 'Fatura de cartão',
+  bank_extract: 'Extrato bancário',
+  receipt: 'Cupom / comprovante fiscal',
+};
+
+export interface ImportedDocumentDto {
+  id: string;
+  documentType: ImportedDocumentType;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256Hash: string;
+  createdAt: string;
+}
+
+export interface UploadImportedDocumentResponse {
+  document: ImportedDocumentDto;
+  isDuplicateUpload: boolean;
+  duplicateOfDocumentId: string | null;
+}
+
+export interface YearMonth {
+  year: number;
+  month: number;
+}
 
 export type ServiceStatus = 'ok' | 'degraded';
 export type DependencyStatus = 'up' | 'down';
@@ -35,6 +68,13 @@ export const FINANCIAL_ACCOUNT_TYPES = [
 ] as const;
 
 export type FinancialAccountType = (typeof FINANCIAL_ACCOUNT_TYPES)[number];
+
+export const FINANCIAL_ACCOUNT_TYPE_LABELS: Record<FinancialAccountType, string> = {
+  checking: 'Conta corrente',
+  savings: 'Poupança',
+  cash: 'Dinheiro',
+  digital_wallet: 'Carteira digital',
+};
 
 export const BANK_CODES = [
   'nubank',
@@ -203,6 +243,57 @@ export interface InstallmentPurchaseDetailResponse {
   installments: InstallmentItemDto[];
 }
 
+export interface DashboardAccountBalanceDto {
+  id: string;
+  name: string;
+  type: FinancialAccountType;
+  bankCode: BankCode;
+  initialBalanceCents: number;
+  currentBalanceCents: number;
+  currencyCode: string;
+}
+
+export interface DashboardMonthlySummaryDto {
+  totalIncomeCents: number;
+  totalExpenseCents: number;
+  netBalanceCents: number;
+}
+
+export interface DashboardCategoryExpenseDto {
+  categoryId: string | null;
+  categoryName: string;
+  totalExpenseCents: number;
+  transactionCount: number;
+}
+
+export interface DashboardStatementSummaryDto {
+  statementId: string;
+  creditCardId: string;
+  creditCardName: string;
+  creditCardBrand: CardBrand;
+  referenceYear: number;
+  referenceMonth: number;
+  closingDate: string;
+  dueDate: string;
+  status: StatementStatus;
+  totalExpensesCents: number;
+  paidAmountCents: number;
+  remainingBalanceCents: number;
+}
+
+export interface DashboardResponse {
+  referenceYear: number;
+  referenceMonth: number;
+  currencyCode: string;
+  consolidatedBalanceCents: number;
+  accounts: DashboardAccountBalanceDto[];
+  monthlySummary: DashboardMonthlySummaryDto;
+  expensesByCategory: DashboardCategoryExpenseDto[];
+  statements: DashboardStatementSummaryDto[];
+  totalStatementsExpensesCents: number;
+  totalStatementsRemainingCents: number;
+}
+
 export interface TransactionSummaryDto {
   totalIncomeCents: number;
   totalExpenseCents: number;
@@ -288,6 +379,42 @@ export function parseBrlInputToCents(raw: string): number | null {
   if (!Number.isSafeInteger(cents)) return null;
 
   return isNegative ? -cents : cents;
+}
+
+const BRT_ISO_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: DEFAULT_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * Returns today's calendar date (YYYY-MM-DD) in Brazil time (America/Sao_Paulo).
+ */
+export function getTodayIsoBrt(now: Date = new Date()): string {
+  return BRT_ISO_DATE_FORMATTER.format(now);
+}
+
+/**
+ * Shifts a calendar YearMonth by `delta` months (positive or negative).
+ */
+export function shiftYearMonth(period: YearMonth, delta: number): YearMonth {
+  const zeroBased = period.year * 12 + (period.month - 1) + delta;
+  const year = Math.floor(zeroBased / 12);
+  const month = (((zeroBased % 12) + 12) % 12) + 1;
+  return { year, month };
+}
+
+/**
+ * Formats a file size in bytes into a human-readable pt-BR label (B, KB, MB).
+ */
+export function formatFileSizeBr(sizeBytes: number): string {
+  if (!Number.isFinite(sizeBytes) || sizeBytes < 0) return '0 B';
+  if (sizeBytes < 1024) return `${Math.round(sizeBytes)} B`;
+  if (sizeBytes < 1024 * 1024) {
+    return `${(sizeBytes / 1024).toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 1 })} KB`;
+  }
+  return `${(sizeBytes / (1024 * 1024)).toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })} MB`;
 }
 
 /**

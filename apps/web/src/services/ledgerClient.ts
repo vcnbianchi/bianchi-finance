@@ -12,56 +12,7 @@ import type {
   TransactionListResponse,
   TransactionType,
 } from '@bianchi-finance/shared';
-import { AuthApiError, getCsrfTokenFromDocument } from './authClient.js';
-
-async function requestJson<T>(
-  url: string,
-  options: {
-    method?: string;
-    body?: unknown;
-    csrfTokenOverride?: string | null;
-    signal?: AbortSignal;
-  } = {},
-): Promise<T> {
-  const headers: Record<string, string> = {};
-  const method = options.method ?? 'GET';
-
-  if (options.body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  if (method !== 'GET' && method !== 'HEAD') {
-    const token = options.csrfTokenOverride ?? getCsrfTokenFromDocument();
-    if (token) {
-      headers['x-csrf-token'] = token;
-    }
-  }
-
-  const response = await fetch(url, {
-    method,
-    credentials: 'include',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    signal: options.signal,
-  });
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) {
-    const message =
-      typeof data.error === 'string'
-        ? data.error
-        : typeof data.message === 'string'
-          ? data.message
-          : `Erro na requisição (${response.status}).`;
-    throw new AuthApiError(message, response.status, data);
-  }
-
-  return data as T;
-}
+import { requestJson } from './httpClient.js';
 
 export async function listFinancialAccounts(): Promise<FinancialAccountDto[]> {
   const data = await requestJson<{ accounts: FinancialAccountDto[] }>('/financial-accounts');

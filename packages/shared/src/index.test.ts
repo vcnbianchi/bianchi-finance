@@ -3,9 +3,11 @@ import {
   DEFAULT_CURRENCY_CODE,
   DEFAULT_LOCALE,
   formatCentsBrl,
+  formatFileSizeBr,
   formatIsoDateBr,
   maskBrlCurrencyInput,
   parseBrlInputToCents,
+  shiftYearMonth,
   splitInstallmentCents,
 } from './index.js';
 
@@ -40,9 +42,14 @@ describe('shared constants and BRL helpers', () => {
     expect(maskBrlCurrencyInput('').cents).toBe(0);
   });
 
-  it('formats ISO dates as pt-BR DD/MM/YYYY', () => {
+  it('formats ISO dates as pt-BR DD/MM/YYYY, file sizes, and shifts YearMonth cleanly', () => {
     expect(formatIsoDateBr('2026-03-08')).toBe('08/03/2026');
     expect(formatIsoDateBr('invalid')).toBe('invalid');
+    expect(formatFileSizeBr(512)).toBe('512 B');
+    expect(formatFileSizeBr(2048)).toBe('2 KB');
+    expect(formatFileSizeBr(1024 * 1024 * 2.5)).toBe('2,5 MB');
+    expect(shiftYearMonth({ year: 2026, month: 1 }, -1)).toEqual({ year: 2025, month: 12 });
+    expect(shiftYearMonth({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });
   });
 
   it('splits installment cents deterministically with exact sum across edge cases', () => {

@@ -1,12 +1,12 @@
 import {
   BANK_LABELS,
   CARD_BRAND_LABELS,
+  FINANCIAL_ACCOUNT_TYPE_LABELS,
   formatCentsBrl,
   type AuthUser,
   type CategoryDto,
   type CreditCardDto,
   type FinancialAccountDto,
-  type FinancialAccountType,
 } from '@bianchi-finance/shared';
 import {
   Body1,
@@ -35,13 +35,6 @@ import {
 
 type SettingsSection = 'profile' | 'archived';
 type ArchivedTab = 'accounts' | 'cards' | 'categories';
-
-const ACCOUNT_TYPE_LABELS: Record<FinancialAccountType, string> = {
-  checking: 'Conta corrente',
-  savings: 'Poupança',
-  cash: 'Dinheiro',
-  digital_wallet: 'Carteira digital',
-};
 
 const useStyles = makeStyles({
   pageHeader: {
@@ -497,7 +490,7 @@ export function SettingsPage({ user, csrfToken }: SettingsPageProps) {
                               <span className={styles.archivedBadge}>Arquivada</span>
                             </div>
                             <span className={styles.cardSubtitle}>
-                              {BANK_LABELS[account.bankCode]} · {ACCOUNT_TYPE_LABELS[account.type]} ·
+                              {BANK_LABELS[account.bankCode]} · {FINANCIAL_ACCOUNT_TYPE_LABELS[account.type]} ·
                               Saldo inicial: {formatCentsBrl(account.initialBalanceCents)}
                             </span>
                           </div>

@@ -2,6 +2,7 @@ import {
   BANK_CODES,
   BANK_LABELS,
   FINANCIAL_ACCOUNT_TYPES,
+  FINANCIAL_ACCOUNT_TYPE_LABELS,
   formatCentsBrl,
   maskBrlCurrencyInput,
   type BankCode,
@@ -52,13 +53,6 @@ import {
   updateFinancialAccount,
 } from '../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
-
-const ACCOUNT_TYPE_LABELS: Record<FinancialAccountType, string> = {
-  checking: 'Conta corrente',
-  savings: 'Poupança',
-  cash: 'Dinheiro',
-  digital_wallet: 'Carteira digital',
-};
 
 const useStyles = makeStyles({
   rowLeft: {
@@ -234,7 +228,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
   }
 
   function formatAccountMetadata(account: FinancialAccountDto): string {
-    const parts = [BANK_LABELS[account.bankCode], ACCOUNT_TYPE_LABELS[account.type]];
+    const parts = [BANK_LABELS[account.bankCode], FINANCIAL_ACCOUNT_TYPE_LABELS[account.type]];
     if (account.branchNumber) {
       parts.push(`Ag. ${account.branchNumber}`);
     }
@@ -380,7 +374,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
                   <Field label="Tipo de conta" required>
                     <Dropdown
                       className={sharedStyles.fullWidthControl}
-                      value={ACCOUNT_TYPE_LABELS[type]}
+                      value={FINANCIAL_ACCOUNT_TYPE_LABELS[type]}
                       selectedOptions={[type]}
                       onOptionSelect={(_ev, data) => {
                         if (data.optionValue) {
@@ -392,11 +386,11 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
                         <Option
                           key={accountType}
                           value={accountType}
-                          text={ACCOUNT_TYPE_LABELS[accountType]}
+                          text={FINANCIAL_ACCOUNT_TYPE_LABELS[accountType]}
                         >
                           <span className={styles.optionRow}>
                             <WalletRegular />
-                            <span>{ACCOUNT_TYPE_LABELS[accountType]}</span>
+                            <span>{FINANCIAL_ACCOUNT_TYPE_LABELS[accountType]}</span>
                           </span>
                         </Option>
                       ))}

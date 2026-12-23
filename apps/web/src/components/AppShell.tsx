@@ -12,6 +12,7 @@ import {
   ArrowSwapFilled,
   BuildingBankFilled,
   ChevronRightRegular,
+  DocumentFilled,
   HomeFilled,
   PaymentFilled,
   QuestionCircleRegular,
@@ -27,6 +28,7 @@ export type AppRoutePath =
   | '/accounts'
   | '/credit-cards'
   | '/categories'
+  | '/documents'
   | '/support'
   | '/settings';
 
@@ -274,6 +276,7 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
     { path: '/accounts', label: 'Contas', icon: <BuildingBankFilled /> },
     { path: '/credit-cards', label: 'Cartões', icon: <PaymentFilled /> },
     { path: '/categories', label: 'Categorias', icon: <TagFilled /> },
+    { path: '/documents', label: 'Documentos', icon: <DocumentFilled /> },
   ];
 
   const isSettingsActive = currentPath === '/settings';

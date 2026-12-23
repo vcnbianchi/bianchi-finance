@@ -36,6 +36,14 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/dashboard': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/imported-documents': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 });

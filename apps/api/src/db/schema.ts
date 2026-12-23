@@ -8,6 +8,7 @@ import {
   index,
   integer,
   pgTable,
+  pgView,
   text,
   timestamp,
   uniqueIndex,
@@ -145,6 +146,11 @@ export const statements = pgTable(
       table.referenceMonth,
     ),
     index('statements_owner_idx').on(table.ownerUserId),
+    index('statements_owner_period_idx').on(
+      table.ownerUserId,
+      table.referenceYear,
+      table.referenceMonth,
+    ),
     check('statements_reference_year_valid', sql`${table.referenceYear} BETWEEN 2000 AND 2100`),
     check('statements_reference_month_valid', sql`${table.referenceMonth} BETWEEN 1 AND 12`),
     check('statements_status_valid', sql`${table.status} IN ('open', 'closed', 'paid')`),
@@ -262,6 +268,13 @@ export const transactions = pgTable(
       table.ownerUserId,
       table.installmentPurchaseId,
     ),
+    index('transactions_owner_cashflow_period_idx')
+      .on(
+        table.ownerUserId,
+        sql`(EXTRACT(YEAR FROM ${table.occurredOn})::integer)`,
+        sql`(EXTRACT(MONTH FROM ${table.occurredOn})::integer)`,
+      )
+      .where(sql`${table.type} IN ('income', 'expense')`),
     uniqueIndex('transactions_installment_purchase_number_uidx')
       .on(table.installmentPurchaseId, table.installmentNumber)
       .where(sql`${table.installmentPurchaseId} IS NOT NULL`),
@@ -298,6 +311,213 @@ export const transactions = pgTable(
   ],
 );
 
+export const importedDocuments = pgTable(
+  'imported_documents',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    documentType: text('document_type').notNull(),
+    originalFilename: text('original_filename').notNull(),
+    mimeType: text('mime_type').notNull().default('application/pdf'),
+    sizeBytes: integer('size_bytes').notNull(),
+    storageKey: uuid('storage_key').notNull(),
+    sha256Hash: char('sha256_hash', { length: 64 }).notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('imported_documents_storage_key_uidx').on(table.storageKey),
+    index('imported_documents_owner_created_idx')
+      .on(table.ownerUserId, table.createdAt)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('imported_documents_owner_sha256_idx').on(table.ownerUserId, table.sha256Hash),
+    check(
+      'imported_documents_type_valid',
+      sql`${table.documentType} IN ('statement', 'bank_extract', 'receipt')`,
+    ),
+    check(
+      'imported_documents_filename_valid',
+      sql`length(btrim(${table.originalFilename})) BETWEEN 1 AND 255`,
+    ),
+    check('imported_documents_mime_pdf', sql`${table.mimeType} = 'application/pdf'`),
+    check('imported_documents_size_valid', sql`${table.sizeBytes} BETWEEN 1 AND 10485760`),
+    check('imported_documents_sha256_hex', sql`${table.sha256Hash} ~ '^[0-9a-f]{64}$'`),
+  ],
+);
+
+export const accountBalancesView = pgView('v_account_balances', {
+  financialAccountId: uuid('financial_account_id').notNull(),
+  ownerUserId: uuid('owner_user_id').notNull(),
+  name: text('name').notNull(),
+  type: text('type').notNull(),
+  bankCode: text('bank_code').notNull(),
+  initialBalanceCents: bigint('initial_balance_cents', { mode: 'number' }).notNull(),
+  currentBalanceCents: bigint('current_balance_cents', { mode: 'number' }).notNull(),
+  currencyCode: char('currency_code', { length: 3 }).notNull(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+}).as(sql`
+  SELECT
+    fa.id AS financial_account_id,
+    fa.owner_user_id,
+    fa.name,
+    fa.type,
+    fa.bank_code,
+    fa.initial_balance_cents,
+    (fa.initial_balance_cents + COALESCE(flows.delta_cents, 0))::bigint AS current_balance_cents,
+    fa.currency_code,
+    fa.archived_at
+  FROM financial_accounts fa
+  LEFT JOIN (
+    SELECT
+      owner_user_id,
+      account_id,
+      SUM(delta_cents)::bigint AS delta_cents
+    FROM (
+      SELECT
+        owner_user_id,
+        financial_account_id AS account_id,
+        CASE
+          WHEN type = 'income' THEN amount_cents
+          WHEN type IN ('expense', 'transfer', 'statement_payment') THEN -amount_cents
+          ELSE 0
+        END AS delta_cents
+      FROM transactions
+      WHERE financial_account_id IS NOT NULL
+      UNION ALL
+      SELECT
+        owner_user_id,
+        destination_financial_account_id AS account_id,
+        amount_cents AS delta_cents
+      FROM transactions
+      WHERE type = 'transfer'
+        AND destination_financial_account_id IS NOT NULL
+    ) raw_flows
+    GROUP BY owner_user_id, account_id
+  ) flows
+    ON flows.account_id = fa.id
+   AND flows.owner_user_id = fa.owner_user_id
+`);
+
+export const monthlyCashflowSummaryView = pgView('v_monthly_cashflow_summary', {
+  ownerUserId: uuid('owner_user_id').notNull(),
+  referenceYear: integer('reference_year').notNull(),
+  referenceMonth: integer('reference_month').notNull(),
+  totalIncomeCents: bigint('total_income_cents', { mode: 'number' }).notNull(),
+  totalExpenseCents: bigint('total_expense_cents', { mode: 'number' }).notNull(),
+  netBalanceCents: bigint('net_balance_cents', { mode: 'number' }).notNull(),
+}).as(sql`
+  SELECT
+    owner_user_id,
+    EXTRACT(YEAR FROM occurred_on)::integer AS reference_year,
+    EXTRACT(MONTH FROM occurred_on)::integer AS reference_month,
+    COALESCE(SUM(amount_cents) FILTER (WHERE type = 'income'), 0)::bigint AS total_income_cents,
+    COALESCE(SUM(amount_cents) FILTER (WHERE type = 'expense'), 0)::bigint AS total_expense_cents,
+    (
+      COALESCE(SUM(amount_cents) FILTER (WHERE type = 'income'), 0)
+      - COALESCE(SUM(amount_cents) FILTER (WHERE type = 'expense'), 0)
+    )::bigint AS net_balance_cents
+  FROM transactions
+  WHERE type IN ('income', 'expense')
+  GROUP BY
+    owner_user_id,
+    EXTRACT(YEAR FROM occurred_on)::integer,
+    EXTRACT(MONTH FROM occurred_on)::integer
+`);
+
+export const monthlyExpensesByCategoryView = pgView('v_monthly_expenses_by_category', {
+  ownerUserId: uuid('owner_user_id').notNull(),
+  referenceYear: integer('reference_year').notNull(),
+  referenceMonth: integer('reference_month').notNull(),
+  categoryId: uuid('category_id'),
+  categoryName: text('category_name').notNull(),
+  totalExpenseCents: bigint('total_expense_cents', { mode: 'number' }).notNull(),
+  transactionCount: integer('transaction_count').notNull(),
+}).as(sql`
+  SELECT
+    t.owner_user_id,
+    EXTRACT(YEAR FROM t.occurred_on)::integer AS reference_year,
+    EXTRACT(MONTH FROM t.occurred_on)::integer AS reference_month,
+    t.category_id,
+    COALESCE(c.name, 'Sem categoria') AS category_name,
+    SUM(t.amount_cents)::bigint AS total_expense_cents,
+    COUNT(*)::integer AS transaction_count
+  FROM transactions t
+  LEFT JOIN categories c
+    ON c.id = t.category_id
+   AND c.owner_user_id = t.owner_user_id
+  WHERE t.type = 'expense'
+  GROUP BY
+    t.owner_user_id,
+    EXTRACT(YEAR FROM t.occurred_on)::integer,
+    EXTRACT(MONTH FROM t.occurred_on)::integer,
+    t.category_id,
+    COALESCE(c.name, 'Sem categoria')
+`);
+
+export const statementSummariesView = pgView('v_statement_summaries', {
+  statementId: uuid('statement_id').notNull(),
+  ownerUserId: uuid('owner_user_id').notNull(),
+  creditCardId: uuid('credit_card_id').notNull(),
+  creditCardName: text('credit_card_name').notNull(),
+  creditCardBrand: text('credit_card_brand').notNull(),
+  creditCardArchivedAt: timestamp('credit_card_archived_at', { withTimezone: true }),
+  referenceYear: integer('reference_year').notNull(),
+  referenceMonth: integer('reference_month').notNull(),
+  closingDate: date('closing_date', { mode: 'string' }).notNull(),
+  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  status: text('status').notNull(),
+  totalExpensesCents: bigint('total_expenses_cents', { mode: 'number' }).notNull(),
+  paidAmountCents: bigint('paid_amount_cents', { mode: 'number' }).notNull(),
+  remainingBalanceCents: bigint('remaining_balance_cents', { mode: 'number' }).notNull(),
+}).as(sql`
+  SELECT
+    s.id AS statement_id,
+    s.owner_user_id,
+    s.credit_card_id,
+    cc.name AS credit_card_name,
+    cc.brand AS credit_card_brand,
+    cc.archived_at AS credit_card_archived_at,
+    s.reference_year,
+    s.reference_month,
+    s.closing_date,
+    s.due_date,
+    CASE
+      WHEN COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0) > 0
+        AND COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)
+          >= COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)
+        THEN 'paid'
+      WHEN (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date > s.closing_date
+        THEN 'closed'
+      ELSE 'open'
+    END AS status,
+    COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total_expenses_cents,
+    COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)::bigint AS paid_amount_cents,
+    (
+      COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)
+      - COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)
+    )::bigint AS remaining_balance_cents
+  FROM statements s
+  INNER JOIN credit_cards cc
+    ON cc.id = s.credit_card_id
+   AND cc.owner_user_id = s.owner_user_id
+  LEFT JOIN transactions t
+    ON t.statement_id = s.id
+   AND t.owner_user_id = s.owner_user_id
+  GROUP BY
+    s.id,
+    s.owner_user_id,
+    s.credit_card_id,
+    cc.name,
+    cc.brand,
+    cc.archived_at,
+    s.reference_year,
+    s.reference_month,
+    s.closing_date,
+    s.due_date
+`);
+
 export type UserRecord = typeof users.$inferSelect;
 export type SessionRecord = typeof sessions.$inferSelect;
 export type FinancialAccountRecord = typeof financialAccounts.$inferSelect;
@@ -306,3 +526,4 @@ export type StatementRecord = typeof statements.$inferSelect;
 export type CategoryRecord = typeof categories.$inferSelect;
 export type InstallmentPurchaseRecord = typeof installmentPurchases.$inferSelect;
 export type TransactionRecord = typeof transactions.$inferSelect;
+export type ImportedDocumentRecord = typeof importedDocuments.$inferSelect;

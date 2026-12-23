@@ -1,5 +1,5 @@
-import type { buildApp } from '../../app.js';
-import { SESSION_COOKIE_NAME } from '../auth/sessionService.js';
+import type { buildApp } from '../app.js';
+import { SESSION_COOKIE_NAME } from '../modules/auth/sessionService.js';
 
 export const TEST_ORIGIN = 'http://localhost:5173';
 
@@ -50,4 +50,25 @@ export async function registerTestUser(
       'x-csrf-token': csrfToken,
     },
   };
+}
+
+export function createMinimalValidPdf(bodyText: string = 'Bianchi Finance Synthetic PDF'): Buffer {
+  const content = [
+    '%PDF-1.4',
+    '1 0 obj',
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    'endobj',
+    '2 0 obj',
+    `<< /Type /Pages /Kids [] /Count 0 /Producer (${bodyText}) >>`,
+    'endobj',
+    'xref',
+    '0 3',
+    '0000000000 65535 f ',
+    'trailer',
+    '<< /Size 3 /Root 1 0 R >>',
+    'startxref',
+    '0',
+    '%%EOF',
+  ].join('\n');
+  return Buffer.from(content, 'latin1');
 }

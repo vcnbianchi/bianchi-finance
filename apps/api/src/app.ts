@@ -2,14 +2,20 @@ import type { HealthResponse } from '@bianchi-finance/shared';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
+import { loadEnv } from './config/env.js';
 import { createLoggerOptions } from './config/logger.js';
 import { checkDatabaseConnection } from './db/client.js';
 import * as schema from './db/schema.js';
 import { registerAuthModule } from './modules/auth/authPlugin.js';
+import { registerDocumentRoutes } from './modules/documents/documentRoutes.js';
+import type { FileStoragePort } from './modules/documents/fileStoragePort.js';
+import { createS3FileStorageFromEnv } from './modules/documents/s3FileStorage.js';
 import { registerLedgerRoutes } from './modules/ledger/ledgerRoutes.js';
+import { registerReportingRoutes } from './modules/reporting/reportingRoutes.js';
 
 export interface BuildAppOptions {
   pool: Pool;
+  fileStorage?: FileStoragePort;
   logLevel?: string;
   logStream?: NodeJS.WritableStream;
   isProduction?: boolean;
@@ -71,6 +77,27 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   await registerLedgerRoutes(app, {
     db,
+    requireAuth,
+    requireCsrf,
+  });
+
+  await registerReportingRoutes(app, {
+    db,
+    requireAuth,
+  });
+
+  const ownsFileStorage = !options.fileStorage;
+  const fileStorage = options.fileStorage ?? createS3FileStorageFromEnv(loadEnv());
+
+  if (ownsFileStorage) {
+    app.addHook('onClose', async () => {
+      fileStorage.destroy?.();
+    });
+  }
+
+  await registerDocumentRoutes(app, {
+    db,
+    fileStorage,
     requireAuth,
     requireCsrf,
   });

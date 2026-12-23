@@ -1,7 +1,7 @@
 # TASK-008 — Extrator desacoplado (DocumentExtractorPort) e revisão de Import Batch com duplicidades
 
 - **ID:** TASK-008
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M2 — Extração e Revisão de Dados (Fecha a Fatia M2)
 - **Dependências:** `TASK-004`, `TASK-005`, `TASK-007`
