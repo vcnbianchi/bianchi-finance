@@ -1,5 +1,9 @@
 import type { DbExecutor } from '../../db/client.js';
-import { LedgerHttpError, assertCategoryOwned } from './ledgerService.js';
+import {
+  LedgerHttpError,
+  assertCategoryOwned,
+  reconcileStatementStatus,
+} from './ledgerService.js';
 
 export { LedgerHttpError };
 
@@ -12,4 +16,15 @@ export async function assertOwnedCategory(
   categoryId: string,
 ): Promise<void> {
   await assertCategoryOwned(tx, categoryId, ownerUserId);
+}
+
+/**
+ * Public cross-module facade for reconciling Credit Card Statement status after shared amount/cancellation updates.
+ */
+export async function reconcileStatementStatusForOwner(
+  tx: DbExecutor,
+  statementId: string,
+  ownerUserId: string,
+): Promise<void> {
+  await reconcileStatementStatus(tx, statementId, ownerUserId);
 }

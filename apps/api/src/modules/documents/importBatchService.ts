@@ -10,6 +10,7 @@ import type {
   ImportedDocumentType,
 } from '@bianchi-finance/shared';
 import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import { recordAuditEntry } from '../../db/auditWriter.js';
 import type { DatabaseClient } from '../../db/client.js';
 import { getPgErrorCode } from '../../db/pgErrors.js';
 import {
@@ -756,12 +757,27 @@ export async function confirmImportBatch(
             );
           }
 
-          await linkDocumentToTransactionInTx(
+          const { previousImportedDocumentId } = await linkDocumentToTransactionInTx(
             tx,
             actorUserId,
             targetTxId,
             batch.importedDocumentId,
           );
+          await recordAuditEntry(tx, {
+            entityType: 'transaction',
+            entityId: targetTxId,
+            transactionId: targetTxId,
+            actorUserId,
+            action: 'imported_transaction_updated',
+            changes: {
+              ownerPrivate: {
+                importedDocumentId: {
+                  before: previousImportedDocumentId,
+                  after: batch.importedDocumentId,
+                },
+              },
+            },
+          });
           linkedCount += 1;
           continue;
         }
@@ -799,6 +815,23 @@ export async function confirmImportBatch(
             updatedAt: new Date(),
           })
           .where(eq(importBatchItems.id, item.id));
+
+        await recordAuditEntry(tx, {
+          entityType: 'transaction',
+          entityId: createdTx.id,
+          transactionId: createdTx.id,
+          actorUserId,
+          action: 'imported_transaction_created',
+          changes: {
+            totalAmountCents: { before: 0, after: Number(item.amountCents) },
+            ownerPrivate: {
+              importedDocumentId: { before: null, after: batch.importedDocumentId },
+              financialAccountId: { before: null, after: effectiveDest.financialAccountId },
+              statementId: { before: null, after: createdTx.statementId },
+              categoryId: { before: null, after: item.categoryId },
+            },
+          },
+        });
 
         if (createdTx.statementId) {
           affectedStatementIds.push(createdTx.statementId);

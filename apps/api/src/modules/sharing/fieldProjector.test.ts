@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   authorizeSharedTransactionAccess,
+  projectAuditEntries,
   projectShareInvitation,
   projectSharedTransaction,
+  type AuditEntryProjectionSource,
   type SharedTransactionProjectionSource,
 } from './fieldProjector.js';
 import { SharingHttpError, validateSplitShares } from './sharingService.js';
@@ -25,6 +27,9 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
     importedDocumentId: 'doc-alice-secret',
     categoryId: 'cat-alice-secret',
     privateNotes: 'Nota ultra secreta da Alice',
+    installmentPurchaseId: null,
+    cancelledAt: null,
+    cancellationReason: null,
     createdAt: now,
     updatedAt: now,
     shares: [
@@ -39,6 +44,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         visibilityScope: 'full',
         invitationStatus: 'accepted',
         shareAmountCents: 4000,
+        confirmedShareAmountCents: 4000,
         sharePercentageBps: null,
         categoryId: 'cat-alice-secret',
         privateNotes: 'Nota ultra secreta da Alice',
@@ -55,6 +61,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         visibilityScope: 'full',
         invitationStatus: 'accepted',
         shareAmountCents: 3000,
+        confirmedShareAmountCents: 3000,
         sharePercentageBps: null,
         categoryId: 'cat-bob-private',
         privateNotes: 'Nota privada do Bob',
@@ -71,6 +78,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         visibilityScope: 'restricted',
         invitationStatus: 'accepted',
         shareAmountCents: 2000,
+        confirmedShareAmountCents: 2000,
         sharePercentageBps: null,
         categoryId: 'cat-carol-private',
         privateNotes: 'Nota privada da Carol',
@@ -87,6 +95,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         visibilityScope: 'full',
         invitationStatus: 'accepted',
         shareAmountCents: 1000,
+        confirmedShareAmountCents: 1000,
         sharePercentageBps: null,
         categoryId: 'cat-erin-private',
         privateNotes: 'Nota privada da Erin',
@@ -103,6 +112,7 @@ function createProjectionFixture(): SharedTransactionProjectionSource {
         visibilityScope: 'full',
         invitationStatus: 'pending',
         shareAmountCents: 1000,
+        confirmedShareAmountCents: null,
         sharePercentageBps: null,
         categoryId: null,
         privateNotes: null,
@@ -236,5 +246,137 @@ describe('Authorizer, Field Projector & Split Rule validation (TASK-009 / SEC-04
         { shareAmountCents: 5000, sharePercentageBps: 4999 },
       ]),
     ).toThrow(SharingHttpError);
+  });
+
+  it('strictly projects Audit Entry diffs per role/visibility without leaking Owner private fields or restricted totals (TASK-010 / SEC-04)', () => {
+    const source = createProjectionFixture();
+    const now = new Date('2026-03-10T15:00:00.000Z');
+    const rawEntries: AuditEntryProjectionSource[] = [
+      {
+        id: 'audit-owner-private',
+        action: 'shared_updated',
+        actorUserId: 'user-alice',
+        actorName: 'Alice Owner',
+        changes: {
+          ownerPrivate: {
+            categoryId: { before: 'cat-old', after: 'cat-alice-secret' },
+            financialAccountId: { before: null, after: 'acct-alice-secret' },
+            privateNotesChanged: true,
+          },
+        },
+        createdAt: now,
+      },
+      {
+        id: 'audit-split-update',
+        action: 'shared_updated',
+        actorUserId: 'user-bob',
+        actorName: 'Bob Editor',
+        changes: {
+          description: { before: 'Jantar', after: 'Jantar Compartilhado' },
+          totalAmountCents: { before: 10000, after: 15000 },
+          splitRule: { before: 'equal', after: 'percentage' },
+          shares: [
+            {
+              shareId: 'share-alice',
+              participantUserId: 'user-alice',
+              displayName: 'Alice Owner',
+              invitedEmail: 'alice@example.com',
+              role: 'owner',
+              visibilityScope: 'full',
+              shareAmountCentsBefore: 4000,
+              shareAmountCentsAfter: 7000,
+              sharePercentageBpsBefore: 4000,
+              sharePercentageBpsAfter: 4667,
+            },
+            {
+              shareId: 'share-carol',
+              participantUserId: 'user-carol',
+              displayName: 'Carol Viewer',
+              invitedEmail: 'carol@example.com',
+              role: 'viewer',
+              visibilityScope: 'restricted',
+              shareAmountCentsBefore: 2000,
+              shareAmountCentsAfter: 3000,
+              sharePercentageBpsBefore: 2000,
+              sharePercentageBpsAfter: 2000,
+              statusBefore: 'accepted',
+              statusAfter: 'pending_reconfirmation',
+            },
+          ],
+          ownerPrivate: {
+            importedDocumentId: { before: null, after: 'doc-alice-secret' },
+          },
+        },
+        createdAt: now,
+      },
+      {
+        id: 'audit-other-removed',
+        action: 'participant_removed',
+        actorUserId: 'user-alice',
+        actorName: 'Alice Owner',
+        changes: {
+          removedParticipant: {
+            shareId: 'share-viewer-full',
+            participantUserId: 'user-erin',
+            displayName: 'Erin FullViewer',
+            shareAmountCentsBefore: 1000,
+          },
+          shares: [
+            {
+              shareId: 'share-alice',
+              participantUserId: 'user-alice',
+              displayName: 'Alice Owner',
+              role: 'owner',
+              visibilityScope: 'full',
+              shareAmountCentsBefore: 7000,
+              shareAmountCentsAfter: 8000,
+            },
+          ],
+        },
+        createdAt: now,
+      },
+    ];
+
+    // Owner sees all 3 entries including ownerPrivate.
+    const ownerAccess = authorizeSharedTransactionAccess('user-alice', source.shares)!;
+    const ownerEntries = projectAuditEntries(ownerAccess, source, rawEntries);
+    expect(ownerEntries).toHaveLength(3);
+    expect(ownerEntries[0]!.changes.ownerPrivate?.financialAccountId?.after).toBe(
+      'acct-alice-secret',
+    );
+
+    // Editor sees 2 entries (Owner-only private entry omitted) and ZERO ownerPrivate / invitedEmail.
+    const editorAccess = authorizeSharedTransactionAccess('user-bob', source.shares)!;
+    const editorEntries = projectAuditEntries(editorAccess, source, rawEntries);
+    const editorJson = JSON.stringify(editorEntries);
+    expect(editorEntries).toHaveLength(2);
+    expect(editorJson).not.toContain('ownerPrivate');
+    expect(editorJson).not.toContain('acct-alice-secret');
+    expect(editorJson).not.toContain('doc-alice-secret');
+    expect(editorJson).not.toContain('alice@example.com');
+    expect(editorEntries[0]!.changes.totalAmountCents?.after).toBe(15000);
+
+    // Restricted Viewer sees ONLY 1 entry (the one touching description & her own shareId),
+    // with ZERO totalAmountCents, splitRule, ownerPrivate, removedParticipant, sharePercentageBps, or other participants' names/shares!
+    const restrictedAccess = authorizeSharedTransactionAccess('user-carol', source.shares)!;
+    const restrictedEntries = projectAuditEntries(restrictedAccess, source, rawEntries);
+    const restrictedJson = JSON.stringify(restrictedEntries);
+    expect(restrictedEntries).toHaveLength(1);
+    expect(restrictedEntries[0]!.id).toBe('audit-split-update');
+    expect(restrictedEntries[0]!.actorDisplayName).toBe('Participante autorizado');
+    expect(restrictedEntries[0]!.changes.description?.after).toBe('Jantar Compartilhado');
+    expect(restrictedEntries[0]!.changes.shares).toHaveLength(1);
+    expect(restrictedEntries[0]!.changes.shares?.[0]?.shareAmountCentsBefore).toBe(2000);
+    expect(restrictedEntries[0]!.changes.shares?.[0]?.shareAmountCentsAfter).toBe(3000);
+    expect(restrictedJson).not.toContain('totalAmountCents');
+    expect(restrictedJson).not.toContain('15000');
+    expect(restrictedJson).not.toContain('splitRule');
+    expect(restrictedJson).not.toContain('sharePercentageBps');
+    expect(restrictedJson).not.toContain('ownerPrivate');
+    expect(restrictedJson).not.toContain('removedParticipant');
+    expect(restrictedJson).not.toContain('Bob Editor');
+    expect(restrictedJson).not.toContain('Erin FullViewer');
+    expect(restrictedJson).not.toContain('acct-alice-secret');
+    expect(restrictedJson).not.toContain('doc-alice-secret');
   });
 });

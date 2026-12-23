@@ -1,6 +1,7 @@
 import type {
   InvitableParticipantRole,
   ShareInvitationDto,
+  SharedAuditEntryDto,
   SharedTransactionViewDto,
   SplitRule,
   VisibilityScope,
@@ -86,6 +87,7 @@ export async function updateSharedTransactionFields(
   transactionId: string,
   payload: {
     description?: string;
+    totalAmountCents?: number;
     splitRule?: SplitRule;
     shares?: Array<{
       shareId: string;
@@ -100,6 +102,63 @@ export async function updateSharedTransactionFields(
     {
       method: 'PATCH',
       body: payload,
+      csrfTokenOverride,
+    },
+  );
+  return data.transaction;
+}
+
+export async function listSharedTransactionAuditEntries(
+  transactionId: string,
+  signal?: AbortSignal,
+): Promise<SharedAuditEntryDto[]> {
+  const data = await requestJson<{ entries: SharedAuditEntryDto[] }>(
+    `/shared-transactions/${transactionId}/audit`,
+    { signal },
+  );
+  return data.entries;
+}
+
+export async function reconfirmSharedTransaction(
+  transactionId: string,
+  csrfTokenOverride?: string | null,
+): Promise<SharedTransactionViewDto> {
+  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
+    `/shared-transactions/${transactionId}/reconfirm`,
+    {
+      method: 'POST',
+      body: {},
+      csrfTokenOverride,
+    },
+  );
+  return data.transaction;
+}
+
+export async function removeSharedParticipant(
+  transactionId: string,
+  shareId: string,
+  csrfTokenOverride?: string | null,
+): Promise<SharedTransactionViewDto> {
+  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
+    `/shared-transactions/${transactionId}/participants/${shareId}`,
+    {
+      method: 'DELETE',
+      csrfTokenOverride,
+    },
+  );
+  return data.transaction;
+}
+
+export async function cancelSharedTransaction(
+  transactionId: string,
+  reason: string | null,
+  csrfTokenOverride?: string | null,
+): Promise<SharedTransactionViewDto> {
+  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
+    `/shared-transactions/${transactionId}/cancel`,
+    {
+      method: 'POST',
+      body: reason ? { reason } : {},
       csrfTokenOverride,
     },
   );

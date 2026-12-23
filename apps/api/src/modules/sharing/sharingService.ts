@@ -1,26 +1,40 @@
 import {
+  calculateEqualSplitCents,
+  calculatePercentageSplitCents,
   validateExactSplitSum,
+  type AuditAction,
   type InvitableParticipantRole,
   type InvitationStatus,
   type ParticipantRole,
   type ShareInvitationDto,
   type ShareableTransactionType,
+  type SharedAuditEntryDto,
   type SharedTransactionViewDto,
   type SplitRule,
   type VisibilityScope,
 } from '@bianchi-finance/shared';
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { recordAuditEntry } from '../../db/auditWriter.js';
 import type { DatabaseClient, DbExecutor } from '../../db/client.js';
 import { getPgErrorCode } from '../../db/pgErrors.js';
 import {
+  auditEntries,
+  settlements,
   statements,
   transactionShares,
   transactions,
   users,
+  type StoredAuditChanges,
+  type StoredAuditShareDiff,
 } from '../../db/schema.js';
-import { LedgerHttpError, assertOwnedCategory } from '../ledger/ledgerFacade.js';
+import {
+  LedgerHttpError,
+  assertOwnedCategory,
+  reconcileStatementStatusForOwner,
+} from '../ledger/ledgerFacade.js';
 import {
   authorizeSharedTransactionAccess,
+  projectAuditEntries,
   projectShareInvitation,
   projectSharedTransaction,
   type ShareRecordWithUser,
@@ -39,6 +53,20 @@ export class SharingHttpError extends Error {
 
 function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
+}
+
+function getAuditShareDisplayName(share: {
+  invitationStatus: InvitationStatus;
+  participantName: string | null;
+  invitedEmailNormalized: string;
+}): string {
+  if (
+    share.invitationStatus === 'accepted' ||
+    share.invitationStatus === 'pending_reconfirmation'
+  ) {
+    return share.participantName ?? 'Usuário removido';
+  }
+  return share.invitedEmailNormalized;
 }
 
 export interface SplitValidationItem {
@@ -149,6 +177,9 @@ async function loadProjectionSourcesForActor(
       importedDocumentId: transactions.importedDocumentId,
       categoryId: transactions.categoryId,
       privateNotes: transactions.privateNotes,
+      installmentPurchaseId: transactions.installmentPurchaseId,
+      cancelledAt: transactions.cancelledAt,
+      cancellationReason: transactions.cancellationReason,
       createdAt: transactions.createdAt,
       updatedAt: transactions.updatedAt,
     })
@@ -184,6 +215,7 @@ async function loadProjectionSourcesForActor(
       visibilityScope: transactionShares.visibilityScope,
       invitationStatus: transactionShares.invitationStatus,
       shareAmountCents: transactionShares.shareAmountCents,
+      confirmedShareAmountCents: transactionShares.confirmedShareAmountCents,
       sharePercentageBps: transactionShares.sharePercentageBps,
       categoryId: transactionShares.categoryId,
       privateNotes: transactionShares.privateNotes,
@@ -208,6 +240,8 @@ async function loadProjectionSourcesForActor(
       visibilityScope: row.visibilityScope as VisibilityScope,
       invitationStatus: row.invitationStatus as InvitationStatus,
       shareAmountCents: Number(row.shareAmountCents),
+      confirmedShareAmountCents:
+        row.confirmedShareAmountCents !== null ? Number(row.confirmedShareAmountCents) : null,
       sharePercentageBps: row.sharePercentageBps,
       categoryId: row.categoryId,
       privateNotes: row.privateNotes,
@@ -237,6 +271,9 @@ async function loadProjectionSourcesForActor(
       importedDocumentId: row.importedDocumentId,
       categoryId: row.categoryId,
       privateNotes: row.privateNotes,
+      installmentPurchaseId: row.installmentPurchaseId,
+      cancelledAt: row.cancelledAt,
+      cancellationReason: row.cancellationReason,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       shares: sharesByTxId.get(row.id) ?? [],
@@ -244,6 +281,44 @@ async function loadProjectionSourcesForActor(
   }
 
   return map;
+}
+
+async function lockAndAuthorizeSharedTransaction(
+  tx: DbExecutor,
+  actorUserId: string,
+  transactionId: string,
+): Promise<{
+  source: SharedTransactionProjectionSource;
+  access: NonNullable<ReturnType<typeof authorizeSharedTransactionAccess>>;
+}> {
+  // Lock ONLY if actorUserId holds an active share on this transaction (consistent lock ordering: transactions first).
+  const locked = await tx.execute<{ id: string }>(
+    sql`
+      SELECT t.id
+      FROM transactions t
+      INNER JOIN transaction_shares ts ON ts.transaction_id = t.id
+      WHERE t.id = ${transactionId}
+        AND ts.participant_user_id = ${actorUserId}
+        AND ts.invitation_status IN ('accepted', 'pending_reconfirmation')
+      FOR UPDATE OF t
+    `,
+  );
+  if (locked.rows.length === 0) {
+    throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+  }
+
+  const sources = await loadProjectionSourcesForActor(tx, actorUserId, [transactionId]);
+  const source = sources.get(transactionId);
+  if (!source) {
+    throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+  }
+
+  const access = authorizeSharedTransactionAccess(actorUserId, source.shares);
+  if (!access) {
+    throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+  }
+
+  return { source, access };
 }
 
 async function loadAndProjectForActor(
@@ -297,6 +372,10 @@ export async function shareTransaction(
         throw new SharingHttpError(404, 'Transação não encontrada.');
       }
 
+      if (txRow.cancelledAt !== null) {
+        throw new SharingHttpError(409, 'Esta transação já foi cancelada.');
+      }
+
       if (txRow.type !== 'income' && txRow.type !== 'expense') {
         throw new SharingHttpError(
           400,
@@ -312,7 +391,7 @@ export async function shareTransaction(
       }
 
       const [ownerUser] = await tx
-        .select({ id: users.id, emailNormalized: users.emailNormalized })
+        .select({ id: users.id, name: users.name, emailNormalized: users.emailNormalized })
         .from(users)
         .where(eq(users.id, actorUserId))
         .limit(1);
@@ -391,36 +470,69 @@ export async function shareTransaction(
         })
         .where(eq(transactions.id, txRow.id));
 
-      await tx.insert(transactionShares).values([
-        {
-          transactionId: txRow.id,
-          ownerUserId: actorUserId,
-          participantUserId: actorUserId,
-          invitedEmailNormalized: ownerUser.emailNormalized,
-          role: 'owner',
-          visibilityScope: 'full',
-          invitationStatus: 'accepted',
-          shareAmountCents: input.ownerShareAmountCents,
-          sharePercentageBps: ownerSharePercentageBps,
-          categoryId: txRow.categoryId,
-          privateNotes: txRow.privateNotes,
-          respondedAt: now,
+      const insertedShares = await tx
+        .insert(transactionShares)
+        .values([
+          {
+            transactionId: txRow.id,
+            ownerUserId: actorUserId,
+            participantUserId: actorUserId,
+            invitedEmailNormalized: ownerUser.emailNormalized,
+            role: 'owner',
+            visibilityScope: 'full',
+            invitationStatus: 'accepted',
+            shareAmountCents: input.ownerShareAmountCents,
+            confirmedShareAmountCents: input.ownerShareAmountCents,
+            sharePercentageBps: ownerSharePercentageBps,
+            categoryId: txRow.categoryId,
+            privateNotes: txRow.privateNotes,
+            respondedAt: now,
+          },
+          ...normalizedParticipants.map((p) => ({
+            transactionId: txRow.id,
+            ownerUserId: actorUserId,
+            participantUserId: userIdByEmail.get(p.emailNormalized) ?? null,
+            invitedEmailNormalized: p.emailNormalized,
+            role: p.role,
+            visibilityScope: p.visibilityScope,
+            invitationStatus: 'pending' as const,
+            shareAmountCents: p.shareAmountCents,
+            confirmedShareAmountCents: null,
+            sharePercentageBps: p.sharePercentageBps,
+            categoryId: null,
+            privateNotes: null,
+            respondedAt: null,
+          })),
+        ])
+        .returning();
+
+      const auditShares: StoredAuditShareDiff[] = insertedShares.map((s) => ({
+        shareId: s.id,
+        participantUserId: s.participantUserId,
+        displayName: s.role === 'owner' ? ownerUser.name : s.invitedEmailNormalized,
+        invitedEmail: s.invitedEmailNormalized,
+        role: s.role as ParticipantRole,
+        visibilityScope: s.visibilityScope as VisibilityScope,
+        shareAmountCentsBefore: null,
+        shareAmountCentsAfter: Number(s.shareAmountCents),
+        sharePercentageBpsBefore: null,
+        sharePercentageBpsAfter: s.sharePercentageBps,
+        statusBefore: null,
+        statusAfter: s.invitationStatus as InvitationStatus,
+      }));
+
+      await recordAuditEntry(tx, {
+        entityType: 'transaction',
+        entityId: txRow.id,
+        transactionId: txRow.id,
+        actorUserId,
+        action: 'transaction_shared',
+        changes: {
+          totalAmountCents: { before: Number(txRow.amountCents), after: Number(txRow.amountCents) },
+          splitRule: { before: input.splitRule, after: input.splitRule },
+          shares: auditShares,
         },
-        ...normalizedParticipants.map((p) => ({
-          transactionId: txRow.id,
-          ownerUserId: actorUserId,
-          participantUserId: userIdByEmail.get(p.emailNormalized) ?? null,
-          invitedEmailNormalized: p.emailNormalized,
-          role: p.role,
-          visibilityScope: p.visibilityScope,
-          invitationStatus: 'pending' as const,
-          shareAmountCents: p.shareAmountCents,
-          sharePercentageBps: p.sharePercentageBps,
-          categoryId: null,
-          privateNotes: null,
-          respondedAt: null,
-        })),
-      ]);
+      });
 
       return loadAndProjectForActor(tx, actorUserId, txRow.id);
     });
@@ -465,11 +577,13 @@ export async function listPendingShareInvitations(
       transactionId: transactionShares.transactionId,
     })
     .from(transactionShares)
+    .innerJoin(transactions, eq(transactionShares.transactionId, transactions.id))
     .where(
       and(
         eq(transactionShares.participantUserId, actorUserId),
         eq(transactionShares.invitationStatus, 'pending'),
         ne(transactionShares.role, 'owner'),
+        isNull(transactions.cancelledAt),
       ),
     )
     .orderBy(desc(transactionShares.createdAt));
@@ -487,7 +601,7 @@ export async function listPendingShareInvitations(
   const invitations: ShareInvitationDto[] = [];
   for (const row of pendingRows) {
     const source = sources.get(row.transactionId);
-    if (!source) continue;
+    if (!source || source.cancelledAt !== null) continue;
     const share = source.shares.find((s) => s.id === row.shareId);
     if (!share) continue;
     invitations.push(projectShareInvitation(share, source));
@@ -506,6 +620,30 @@ export async function respondToShareInvitation(
   | { status: 'declined'; shareId: string }
 > {
   return db.transaction(async (tx) => {
+    // Lock parent transaction row first for consistent lock ordering against cancelSharedTransaction / DELETE /transactions/:id.
+    const lockedTx = await tx.execute<{ id: string; cancelled_at: Date | null }>(
+      sql`
+        SELECT t.id, t.cancelled_at
+        FROM transactions t
+        INNER JOIN transaction_shares ts ON ts.transaction_id = t.id
+        WHERE ts.id = ${shareId}
+          AND ts.participant_user_id = ${actorUserId}
+          AND ts.role <> 'owner'
+        FOR UPDATE OF t, ts
+      `,
+    );
+
+    if (lockedTx.rows.length === 0) {
+      throw new SharingHttpError(404, 'Convite de compartilhamento não encontrado.');
+    }
+
+    if (lockedTx.rows[0]!.cancelled_at !== null) {
+      throw new SharingHttpError(
+        409,
+        'Esta transação compartilhada foi cancelada pelo proprietário.',
+      );
+    }
+
     const [share] = await tx
       .select()
       .from(transactionShares)
@@ -516,7 +654,6 @@ export async function respondToShareInvitation(
           ne(transactionShares.role, 'owner'),
         ),
       )
-      .for('update')
       .limit(1);
 
     if (!share) {
@@ -527,16 +664,51 @@ export async function respondToShareInvitation(
       throw new SharingHttpError(409, 'Este convite já foi respondido anteriormente.');
     }
 
+    const [actorUser] = await tx
+      .select({ name: users.name })
+      .from(users)
+      .where(eq(users.id, actorUserId))
+      .limit(1);
+
     const nextStatus: InvitationStatus = decision === 'accept' ? 'accepted' : 'declined';
+    const nextConfirmedAmount = decision === 'accept' ? Number(share.shareAmountCents) : null;
     const now = new Date();
     await tx
       .update(transactionShares)
       .set({
         invitationStatus: nextStatus,
+        confirmedShareAmountCents: nextConfirmedAmount,
         respondedAt: now,
         updatedAt: now,
       })
       .where(eq(transactionShares.id, share.id));
+
+    await recordAuditEntry(tx, {
+      entityType: 'transaction',
+      entityId: share.transactionId,
+      transactionId: share.transactionId,
+      actorUserId,
+      action: decision === 'accept' ? 'share_accepted' : 'share_declined',
+      changes: {
+        shares: [
+          {
+            shareId: share.id,
+            participantUserId: actorUserId,
+            displayName:
+              decision === 'accept'
+                ? (actorUser?.name ?? share.invitedEmailNormalized)
+                : share.invitedEmailNormalized,
+            invitedEmail: share.invitedEmailNormalized,
+            role: share.role as ParticipantRole,
+            visibilityScope: share.visibilityScope as VisibilityScope,
+            shareAmountCentsBefore: Number(share.shareAmountCents),
+            shareAmountCentsAfter: Number(share.shareAmountCents),
+            statusBefore: 'pending',
+            statusAfter: nextStatus,
+          },
+        ],
+      },
+    });
 
     if (decision === 'decline') {
       return { status: 'declined', shareId: share.id };
@@ -558,7 +730,7 @@ export async function listSharedTransactions(
     .where(
       and(
         eq(transactionShares.participantUserId, actorUserId),
-        eq(transactionShares.invitationStatus, 'accepted'),
+        inArray(transactionShares.invitationStatus, ['accepted', 'pending_reconfirmation']),
       ),
     )
     .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt));
@@ -592,6 +764,7 @@ export async function getSharedTransactionById(
 
 export interface UpdateSharedFieldsInput {
   description?: string;
+  totalAmountCents?: number;
   splitRule?: SplitRule;
   shares?: Array<{
     shareId: string;
@@ -607,46 +780,76 @@ export async function updateSharedTransactionFields(
   input: UpdateSharedFieldsInput,
 ): Promise<SharedTransactionViewDto> {
   return db.transaction(async (tx) => {
-    // Lock ONLY if actorUserId holds an accepted share on this transaction (never lock unrelated rows).
-    const locked = await tx.execute<{ id: string }>(
-      sql`
-        SELECT t.id
-        FROM transactions t
-        INNER JOIN transaction_shares ts ON ts.transaction_id = t.id
-        WHERE t.id = ${transactionId}
-          AND ts.participant_user_id = ${actorUserId}
-          AND ts.invitation_status = 'accepted'
-        FOR UPDATE OF t
-      `,
+    const { source, access } = await lockAndAuthorizeSharedTransaction(
+      tx,
+      actorUserId,
+      transactionId,
     );
-    if (locked.rows.length === 0) {
-      throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+
+    if (source.cancelledAt !== null) {
+      throw new SharingHttpError(
+        409,
+        'Não é possível editar uma transação compartilhada cancelada.',
+      );
     }
 
-    const sources = await loadProjectionSourcesForActor(tx, actorUserId, [transactionId]);
-    const source = sources.get(transactionId);
-    if (!source) {
-      throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
-    }
-
-    const access = authorizeSharedTransactionAccess(actorUserId, source.shares);
-    if (!access) {
-      throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
-    }
-
-    // Accepted Viewer cannot mutate shared fields (403 per CA-04 / TASK-009).
     if (!access.canEditSharedFields) {
+      if (access.actorShare.invitationStatus === 'pending_reconfirmation') {
+        throw new SharingHttpError(
+          403,
+          'Reconfirme primeiro a alteração pendente nesta transação antes de editar campos compartilhados.',
+        );
+      }
       throw new SharingHttpError(
         403,
         'Apenas o proprietário ou editores podem alterar campos compartilhados.',
       );
     }
 
+    const nextTotalAmountCents = input.totalAmountCents ?? source.amountCents;
+    const totalChanged = nextTotalAmountCents !== source.amountCents;
+
+    if (totalChanged) {
+      if (access.role !== 'owner') {
+        throw new SharingHttpError(
+          403,
+          'Apenas o proprietário pode alterar o valor total da transação.',
+        );
+      }
+      if (source.installmentPurchaseId !== null) {
+        throw new SharingHttpError(
+          400,
+          'Não é possível alterar o valor total de uma parcela individualmente.',
+        );
+      }
+      if (!input.shares) {
+        throw new SharingHttpError(
+          400,
+          'Ao alterar o valor total, informe também as cotas atualizadas para todos os participantes.',
+        );
+      }
+    }
+
     const now = new Date();
     const nextDescription = input.description ?? source.description;
     const nextSplitRule = input.splitRule ?? source.splitRule;
+    const descriptionChanged = nextDescription !== source.description;
+    const splitRuleChanged = nextSplitRule !== source.splitRule;
 
-    if (input.shares !== undefined || input.splitRule !== undefined) {
+    const auditChanges: StoredAuditChanges = {};
+    if (descriptionChanged) {
+      auditChanges.description = { before: source.description, after: nextDescription };
+    }
+    if (totalChanged) {
+      auditChanges.totalAmountCents = { before: source.amountCents, after: nextTotalAmountCents };
+    }
+    if (splitRuleChanged) {
+      auditChanges.splitRule = { before: source.splitRule, after: nextSplitRule };
+    }
+
+    const shareDiffs: StoredAuditShareDiff[] = [];
+
+    if (input.shares !== undefined || input.splitRule !== undefined || totalChanged) {
       if (!input.shares || input.shares.length !== source.shares.length) {
         throw new SharingHttpError(
           400,
@@ -654,31 +857,70 @@ export async function updateSharedTransactionFields(
         );
       }
 
-      const existingIds = new Set(source.shares.map((s) => s.id));
+      const existingById = new Map(source.shares.map((s) => [s.id, s]));
       const seenIds = new Set<string>();
       for (const sharePatch of input.shares) {
-        if (!existingIds.has(sharePatch.shareId) || seenIds.has(sharePatch.shareId)) {
+        if (!existingById.has(sharePatch.shareId) || seenIds.has(sharePatch.shareId)) {
           throw new SharingHttpError(400, 'Lista de participantes da divisão inválida.');
         }
         seenIds.add(sharePatch.shareId);
       }
 
-      validateSplitShares(
-        source.amountCents,
-        nextSplitRule,
-        input.shares.map((s) => ({
-          shareAmountCents: s.shareAmountCents,
-          sharePercentageBps: nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
-        })),
-      );
+      if (source.shares.length === 1) {
+        // Owner is the sole remaining participant after prior removals.
+        const onlyShare = input.shares[0]!;
+        if (onlyShare.shareAmountCents !== nextTotalAmountCents) {
+          throw new SharingHttpError(
+            400,
+            'A cota do proprietário deve corresponder ao valor total da transação.',
+          );
+        }
+      } else {
+        validateSplitShares(
+          nextTotalAmountCents,
+          nextSplitRule,
+          input.shares.map((s) => ({
+            shareAmountCents: s.shareAmountCents,
+            sharePercentageBps:
+              nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
+          })),
+        );
+      }
 
       for (const sharePatch of input.shares) {
+        const prev = existingById.get(sharePatch.shareId)!;
+        const nextBps =
+          nextSplitRule === 'percentage' && source.shares.length >= 2
+            ? (sharePatch.sharePercentageBps ?? null)
+            : null;
+        const shareAmountChanged = sharePatch.shareAmountCents !== prev.shareAmountCents;
+        const shareBpsChanged = nextBps !== prev.sharePercentageBps;
+
+        // DP-01 (Scenario 8): material financial change transitions affected accepted participants
+        // (other than the actor making the edit) to `pending_reconfirmation`, keeping `confirmedShareAmountCents` unchanged!
+        let nextStatus: InvitationStatus = prev.invitationStatus;
+        let nextConfirmedAmount: number | null = prev.confirmedShareAmountCents;
+
+        if (prev.id === access.actorShare.id) {
+          nextStatus = 'accepted';
+          nextConfirmedAmount = sharePatch.shareAmountCents;
+        } else if (
+          (prev.invitationStatus === 'accepted' ||
+            prev.invitationStatus === 'pending_reconfirmation') &&
+          (totalChanged || shareAmountChanged)
+        ) {
+          nextStatus = 'pending_reconfirmation';
+          // Preserve previously confirmed amount until the participant explicitly reconfirms.
+          nextConfirmedAmount = prev.confirmedShareAmountCents ?? prev.shareAmountCents;
+        }
+
         await tx
           .update(transactionShares)
           .set({
             shareAmountCents: sharePatch.shareAmountCents,
-            sharePercentageBps:
-              nextSplitRule === 'percentage' ? (sharePatch.sharePercentageBps ?? null) : null,
+            confirmedShareAmountCents: nextConfirmedAmount,
+            sharePercentageBps: nextBps,
+            invitationStatus: nextStatus,
             updatedAt: now,
           })
           .where(
@@ -687,20 +929,604 @@ export async function updateSharedTransactionFields(
               eq(transactionShares.transactionId, source.id),
             ),
           );
+
+        if (
+          shareAmountChanged ||
+          shareBpsChanged ||
+          nextStatus !== prev.invitationStatus
+        ) {
+          shareDiffs.push({
+            shareId: prev.id,
+            participantUserId: prev.participantUserId,
+            displayName: getAuditShareDisplayName(prev),
+            invitedEmail: prev.invitedEmailNormalized,
+            role: prev.role,
+            visibilityScope: prev.visibilityScope,
+            shareAmountCentsBefore: prev.shareAmountCents,
+            shareAmountCentsAfter: sharePatch.shareAmountCents,
+            sharePercentageBpsBefore: prev.sharePercentageBps,
+            sharePercentageBpsAfter: nextBps,
+            statusBefore: prev.invitationStatus,
+            statusAfter: nextStatus,
+          });
+        }
       }
+    }
+
+    if (shareDiffs.length > 0) {
+      auditChanges.shares = shareDiffs;
     }
 
     await tx
       .update(transactions)
       .set({
         description: nextDescription,
+        amountCents: nextTotalAmountCents,
         splitRule: nextSplitRule,
         updatedAt: now,
       })
       .where(eq(transactions.id, source.id));
 
+    if (totalChanged && source.statementId) {
+      await reconcileStatementStatusForOwner(tx, source.statementId, source.ownerUserId);
+    }
+
+    if (Object.keys(auditChanges).length > 0) {
+      await recordAuditEntry(tx, {
+        entityType: 'transaction',
+        entityId: source.id,
+        transactionId: source.id,
+        actorUserId,
+        action: 'shared_updated',
+        changes: auditChanges,
+      });
+    }
+
     return loadAndProjectForActor(tx, actorUserId, source.id);
   });
+}
+
+export async function reconfirmSharedTransaction(
+  db: DatabaseClient['db'],
+  actorUserId: string,
+  transactionId: string,
+): Promise<SharedTransactionViewDto> {
+  return db.transaction(async (tx) => {
+    // Lock parent transaction and share together to serialize against cancelSharedTransaction.
+    const locked = await tx.execute<{ id: string; cancelled_at: Date | null }>(
+      sql`
+        SELECT t.id, t.cancelled_at
+        FROM transactions t
+        INNER JOIN transaction_shares ts ON ts.transaction_id = t.id
+        WHERE t.id = ${transactionId}
+          AND ts.participant_user_id = ${actorUserId}
+        FOR UPDATE OF t, ts
+      `,
+    );
+
+    if (locked.rows.length === 0) {
+      throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+    }
+
+    if (locked.rows[0]!.cancelled_at !== null) {
+      throw new SharingHttpError(
+        409,
+        'Não é possível reconfirmar uma transação compartilhada que foi cancelada.',
+      );
+    }
+
+    const [share] = await tx
+      .select()
+      .from(transactionShares)
+      .where(
+        and(
+          eq(transactionShares.transactionId, transactionId),
+          eq(transactionShares.participantUserId, actorUserId),
+        ),
+      )
+      .limit(1);
+
+    if (!share) {
+      throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+    }
+
+    if (share.invitationStatus !== 'pending_reconfirmation') {
+      throw new SharingHttpError(
+        409,
+        'Esta participação não possui alteração pendente de reconfirmação.',
+      );
+    }
+
+    const [actorUser] = await tx
+      .select({ name: users.name })
+      .from(users)
+      .where(eq(users.id, actorUserId))
+      .limit(1);
+
+    const previousConfirmedCents =
+      share.confirmedShareAmountCents !== null
+        ? Number(share.confirmedShareAmountCents)
+        : Number(share.shareAmountCents);
+    const nextConfirmedCents = Number(share.shareAmountCents);
+    const now = new Date();
+
+    await tx
+      .update(transactionShares)
+      .set({
+        invitationStatus: 'accepted',
+        confirmedShareAmountCents: nextConfirmedCents,
+        respondedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(transactionShares.id, share.id));
+
+    await recordAuditEntry(tx, {
+      entityType: 'transaction',
+      entityId: transactionId,
+      transactionId,
+      actorUserId,
+      action: 'share_reconfirmed',
+      changes: {
+        shares: [
+          {
+            shareId: share.id,
+            participantUserId: actorUserId,
+            displayName: actorUser?.name ?? share.invitedEmailNormalized,
+            invitedEmail: share.invitedEmailNormalized,
+            role: share.role as ParticipantRole,
+            visibilityScope: share.visibilityScope as VisibilityScope,
+            shareAmountCentsBefore: previousConfirmedCents,
+            shareAmountCentsAfter: nextConfirmedCents,
+            statusBefore: 'pending_reconfirmation',
+            statusAfter: 'accepted',
+          },
+        ],
+      },
+    });
+
+    return loadAndProjectForActor(tx, actorUserId, transactionId);
+  });
+}
+
+export interface RemoveParticipantInput {
+  splitRule?: SplitRule;
+  shares?: Array<{
+    shareId: string;
+    shareAmountCents: number;
+    sharePercentageBps?: number | null;
+  }>;
+}
+
+function computeAutomaticRemainingSplit(
+  totalAmountCents: number,
+  splitRule: SplitRule,
+  removedShare: ShareRecordWithUser,
+  remainingShares: readonly ShareRecordWithUser[],
+): Array<{ shareId: string; shareAmountCents: number; sharePercentageBps: number | null }> {
+  if (remainingShares.length === 1) {
+    return [
+      {
+        shareId: remainingShares[0]!.id,
+        shareAmountCents: totalAmountCents,
+        sharePercentageBps: null,
+      },
+    ];
+  }
+
+  const ownerIndex = Math.max(
+    0,
+    remainingShares.findIndex((s) => s.role === 'owner'),
+  );
+
+  if (splitRule === 'equal') {
+    if (totalAmountCents < remainingShares.length) {
+      throw new SharingHttpError(
+        400,
+        'O valor total é pequeno demais para redistribuir automaticamente entre os participantes restantes.',
+      );
+    }
+    const amounts = calculateEqualSplitCents(totalAmountCents, remainingShares.length, ownerIndex);
+    return remainingShares.map((s, idx) => ({
+      shareId: s.id,
+      shareAmountCents: amounts[idx]!,
+      sharePercentageBps: null,
+    }));
+  }
+
+  if (splitRule === 'percentage') {
+    const rawWeights = remainingShares.map((s) => Math.max(1, s.sharePercentageBps ?? 1));
+    const weightSum = rawWeights.reduce((acc, w) => acc + w, 0);
+    const scaledBps = rawWeights.map((w) => Math.max(1, Math.floor((w * 10000) / weightSum)));
+    let bpsDiff = 10000 - scaledBps.reduce((acc, b) => acc + b, 0);
+    // Apply positive remainder to Owner; if negative due to clamping, subtract from largest shares keeping >= 1.
+    if (bpsDiff > 0) {
+      scaledBps[ownerIndex] = scaledBps[ownerIndex]! + bpsDiff;
+    } else if (bpsDiff < 0) {
+      let toRemove = -bpsDiff;
+      for (let i = 0; i < scaledBps.length && toRemove > 0; i += 1) {
+        const available = scaledBps[i]! - 1;
+        if (available > 0) {
+          const take = Math.min(available, toRemove);
+          scaledBps[i] = scaledBps[i]! - take;
+          toRemove -= take;
+        }
+      }
+    }
+
+    try {
+      const amounts = calculatePercentageSplitCents(totalAmountCents, scaledBps, ownerIndex);
+      return remainingShares.map((s, idx) => ({
+        shareId: s.id,
+        shareAmountCents: amounts[idx]!,
+        sharePercentageBps: scaledBps[idx]!,
+      }));
+    } catch {
+      throw new SharingHttpError(
+        400,
+        'Não foi possível recalcular os percentuais automaticamente sem gerar cota zerada. Informe a nova divisão manualmente.',
+      );
+    }
+  }
+
+  // fixed_amount: absorb removed share's amount into the Owner's share to keep exact cent sum.
+  return remainingShares.map((s, idx) => ({
+    shareId: s.id,
+    shareAmountCents:
+      idx === ownerIndex ? s.shareAmountCents + removedShare.shareAmountCents : s.shareAmountCents,
+    sharePercentageBps: null,
+  }));
+}
+
+export async function removeSharedParticipant(
+  db: DatabaseClient['db'],
+  actorUserId: string,
+  transactionId: string,
+  targetShareId: string,
+  input?: RemoveParticipantInput,
+): Promise<SharedTransactionViewDto> {
+  return db.transaction(async (tx) => {
+    const { source, access } = await lockAndAuthorizeSharedTransaction(
+      tx,
+      actorUserId,
+      transactionId,
+    );
+
+    if (!access.canManageParticipants) {
+      throw new SharingHttpError(
+        403,
+        'Apenas o proprietário pode remover participantes da transação compartilhada.',
+      );
+    }
+
+    if (source.cancelledAt !== null) {
+      throw new SharingHttpError(
+        409,
+        'Não é possível remover participantes de uma transação compartilhada cancelada.',
+      );
+    }
+
+    const targetShare = source.shares.find((s) => s.id === targetShareId);
+    if (!targetShare) {
+      throw new SharingHttpError(404, 'Participante não encontrado nesta transação.');
+    }
+
+    if (targetShare.role === 'owner') {
+      throw new SharingHttpError(
+        400,
+        'O proprietário não pode ser removido da própria transação compartilhada.',
+      );
+    }
+
+    // DP-02 (Scenario 4): block participant removal if any Settlement is already linked to this transaction + participant.
+    if (targetShare.participantUserId !== null) {
+      const linkedSettlement = await tx
+        .select({ id: settlements.id })
+        .from(settlements)
+        .where(
+          and(
+            eq(settlements.transactionId, source.id),
+            or(
+              eq(settlements.payerUserId, targetShare.participantUserId),
+              eq(settlements.receiverUserId, targetShare.participantUserId),
+            ),
+          ),
+        )
+        .limit(1);
+
+      if (linkedSettlement.length > 0) {
+        throw new SharingHttpError(
+          409,
+          'Não é possível remover este participante porque já existe um acerto de contas vinculado a esta transação. Realize um ajuste ou cancele a transação explicitamente.',
+        );
+      }
+    }
+
+    const remainingShares = source.shares.filter((s) => s.id !== targetShare.id);
+    const nextSplitRule = input?.splitRule ?? source.splitRule;
+
+    let recalculated: Array<{
+      shareId: string;
+      shareAmountCents: number;
+      sharePercentageBps: number | null;
+    }>;
+
+    if (input?.shares) {
+      if (input.shares.length !== remainingShares.length) {
+        throw new SharingHttpError(
+          400,
+          'Informe as cotas recalculadas para todos os participantes restantes.',
+        );
+      }
+      const remainingIds = new Set(remainingShares.map((s) => s.id));
+      const seenIds = new Set<string>();
+      for (const patch of input.shares) {
+        if (!remainingIds.has(patch.shareId) || seenIds.has(patch.shareId)) {
+          throw new SharingHttpError(400, 'Lista de participantes restantes inválida.');
+        }
+        seenIds.add(patch.shareId);
+      }
+      if (remainingShares.length === 1) {
+        if (input.shares[0]!.shareAmountCents !== source.amountCents) {
+          throw new SharingHttpError(
+            400,
+            'A cota do proprietário restante deve ser igual ao valor total da transação.',
+          );
+        }
+        recalculated = [
+          {
+            shareId: input.shares[0]!.shareId,
+            shareAmountCents: source.amountCents,
+            sharePercentageBps: null,
+          },
+        ];
+      } else {
+        validateSplitShares(
+          source.amountCents,
+          nextSplitRule,
+          input.shares.map((s) => ({
+            shareAmountCents: s.shareAmountCents,
+            sharePercentageBps:
+              nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
+          })),
+        );
+        recalculated = input.shares.map((s) => ({
+          shareId: s.shareId,
+          shareAmountCents: s.shareAmountCents,
+          sharePercentageBps:
+            nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
+        }));
+      }
+    } else {
+      recalculated = computeAutomaticRemainingSplit(
+        source.amountCents,
+        nextSplitRule,
+        targetShare,
+        remainingShares,
+      );
+    }
+
+    const now = new Date();
+    const remainingById = new Map(remainingShares.map((s) => [s.id, s]));
+    const shareDiffs: StoredAuditShareDiff[] = [
+      {
+        shareId: targetShare.id,
+        participantUserId: targetShare.participantUserId,
+        displayName: getAuditShareDisplayName(targetShare),
+        invitedEmail: targetShare.invitedEmailNormalized,
+        role: targetShare.role,
+        visibilityScope: targetShare.visibilityScope,
+        shareAmountCentsBefore: targetShare.shareAmountCents,
+        shareAmountCentsAfter: null,
+        sharePercentageBpsBefore: targetShare.sharePercentageBps,
+        sharePercentageBpsAfter: null,
+        statusBefore: targetShare.invitationStatus,
+        statusAfter: 'removed',
+      },
+    ];
+
+    for (const nextShare of recalculated) {
+      const prev = remainingById.get(nextShare.shareId)!;
+      const shareAmountChanged = nextShare.shareAmountCents !== prev.shareAmountCents;
+
+      let nextStatus: InvitationStatus = prev.invitationStatus;
+      let nextConfirmedAmount: number | null = prev.confirmedShareAmountCents;
+
+      if (prev.id === access.actorShare.id) {
+        nextStatus = 'accepted';
+        nextConfirmedAmount = nextShare.shareAmountCents;
+      } else if (
+        (prev.invitationStatus === 'accepted' ||
+          prev.invitationStatus === 'pending_reconfirmation') &&
+        shareAmountChanged
+      ) {
+        nextStatus = 'pending_reconfirmation';
+        nextConfirmedAmount = prev.confirmedShareAmountCents ?? prev.shareAmountCents;
+      }
+
+      await tx
+        .update(transactionShares)
+        .set({
+          shareAmountCents: nextShare.shareAmountCents,
+          confirmedShareAmountCents: nextConfirmedAmount,
+          sharePercentageBps: nextShare.sharePercentageBps,
+          invitationStatus: nextStatus,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(transactionShares.id, nextShare.shareId),
+            eq(transactionShares.transactionId, source.id),
+          ),
+        );
+
+      if (
+        shareAmountChanged ||
+        nextShare.sharePercentageBps !== prev.sharePercentageBps ||
+        nextStatus !== prev.invitationStatus
+      ) {
+        shareDiffs.push({
+          shareId: prev.id,
+          participantUserId: prev.participantUserId,
+          displayName: getAuditShareDisplayName(prev),
+          invitedEmail: prev.invitedEmailNormalized,
+          role: prev.role,
+          visibilityScope: prev.visibilityScope,
+          shareAmountCentsBefore: prev.shareAmountCents,
+          shareAmountCentsAfter: nextShare.shareAmountCents,
+          sharePercentageBpsBefore: prev.sharePercentageBps,
+          sharePercentageBpsAfter: nextShare.sharePercentageBps,
+          statusBefore: prev.invitationStatus,
+          statusAfter: nextStatus,
+        });
+      }
+    }
+
+    // Revoke removed participant's access immediately (subsequent requests return 404).
+    await tx
+      .delete(transactionShares)
+      .where(
+        and(
+          eq(transactionShares.id, targetShare.id),
+          eq(transactionShares.transactionId, source.id),
+        ),
+      );
+
+    await tx
+      .update(transactions)
+      .set({
+        splitRule: nextSplitRule,
+        updatedAt: now,
+      })
+      .where(eq(transactions.id, source.id));
+
+    const auditChanges: StoredAuditChanges = {
+      removedParticipant: {
+        shareId: targetShare.id,
+        participantUserId: targetShare.participantUserId,
+        displayName: getAuditShareDisplayName(targetShare),
+        shareAmountCentsBefore: targetShare.shareAmountCents,
+      },
+      shares: shareDiffs,
+    };
+    if (nextSplitRule !== source.splitRule) {
+      auditChanges.splitRule = { before: source.splitRule, after: nextSplitRule };
+    }
+
+    await recordAuditEntry(tx, {
+      entityType: 'transaction',
+      entityId: source.id,
+      transactionId: source.id,
+      actorUserId,
+      action: 'participant_removed',
+      changes: auditChanges,
+    });
+
+    return loadAndProjectForActor(tx, actorUserId, source.id);
+  });
+}
+
+export async function cancelSharedTransaction(
+  db: DatabaseClient['db'],
+  actorUserId: string,
+  transactionId: string,
+  reason?: string | null,
+): Promise<SharedTransactionViewDto> {
+  return db.transaction(async (tx) => {
+    const { source, access } = await lockAndAuthorizeSharedTransaction(
+      tx,
+      actorUserId,
+      transactionId,
+    );
+
+    if (!access.canManageParticipants) {
+      throw new SharingHttpError(
+        403,
+        'Apenas o proprietário pode cancelar a transação compartilhada.',
+      );
+    }
+
+    if (source.cancelledAt !== null) {
+      throw new SharingHttpError(409, 'Esta transação compartilhada já foi cancelada.');
+    }
+
+    const normalizedReason = reason?.trim() ? reason.trim() : null;
+    const now = new Date();
+
+    await tx
+      .update(transactions)
+      .set({
+        cancelledAt: now,
+        cancelledByUserId: actorUserId,
+        cancellationReason: normalizedReason,
+        updatedAt: now,
+      })
+      .where(eq(transactions.id, source.id));
+
+    if (source.statementId) {
+      await reconcileStatementStatusForOwner(tx, source.statementId, source.ownerUserId);
+    }
+
+    await recordAuditEntry(tx, {
+      entityType: 'transaction',
+      entityId: source.id,
+      transactionId: source.id,
+      actorUserId,
+      action: 'shared_cancelled',
+      changes: {
+        cancelled: {
+          before: false,
+          after: true,
+          reason: normalizedReason,
+        },
+      },
+    });
+
+    return loadAndProjectForActor(tx, actorUserId, source.id);
+  });
+}
+
+export async function listSharedTransactionAuditEntries(
+  db: DatabaseClient['db'],
+  actorUserId: string,
+  transactionId: string,
+): Promise<SharedAuditEntryDto[]> {
+  const sources = await loadProjectionSourcesForActor(db, actorUserId, [transactionId]);
+  const source = sources.get(transactionId);
+  if (!source) {
+    throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+  }
+
+  const access = authorizeSharedTransactionAccess(actorUserId, source.shares);
+  if (!access) {
+    throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+  }
+
+  const rows = await db
+    .select({
+      id: auditEntries.id,
+      action: auditEntries.action,
+      actorUserId: auditEntries.actorUserId,
+      actorName: users.name,
+      changes: auditEntries.changes,
+      createdAt: auditEntries.createdAt,
+    })
+    .from(auditEntries)
+    .leftJoin(users, eq(auditEntries.actorUserId, users.id))
+    .where(eq(auditEntries.transactionId, source.id))
+    .orderBy(desc(auditEntries.createdAt), desc(auditEntries.id));
+
+  return projectAuditEntries(
+    access,
+    source,
+    rows.map((row) => ({
+      id: row.id,
+      action: row.action as AuditAction,
+      actorUserId: row.actorUserId,
+      actorName: row.actorName ?? null,
+      changes: row.changes,
+      createdAt: row.createdAt,
+    })),
+  );
 }
 
 export interface UpdateMyShareMetadataInput {
@@ -724,6 +1550,13 @@ export async function updateMyShareMetadata(
     const access = authorizeSharedTransactionAccess(actorUserId, source.shares);
     if (!access) {
       throw new SharingHttpError(404, 'Transação compartilhada não encontrada.');
+    }
+
+    if (source.cancelledAt !== null) {
+      throw new SharingHttpError(
+        409,
+        'Não é possível editar metadados de uma transação compartilhada cancelada.',
+      );
     }
 
     const nextCategoryId =
@@ -756,6 +1589,14 @@ export async function updateMyShareMetadata(
 
     // Keep Owner's transaction row synced with their own private category and notes.
     if (access.role === 'owner') {
+      const ownerPrivateChanges: NonNullable<StoredAuditChanges['ownerPrivate']> = {};
+      if (nextCategoryId !== source.categoryId) {
+        ownerPrivateChanges.categoryId = { before: source.categoryId, after: nextCategoryId };
+      }
+      if (nextPrivateNotes !== source.privateNotes) {
+        ownerPrivateChanges.privateNotesChanged = true;
+      }
+
       await tx
         .update(transactions)
         .set({
@@ -764,6 +1605,17 @@ export async function updateMyShareMetadata(
           updatedAt: now,
         })
         .where(eq(transactions.id, source.id));
+
+      if (Object.keys(ownerPrivateChanges).length > 0) {
+        await recordAuditEntry(tx, {
+          entityType: 'transaction',
+          entityId: source.id,
+          transactionId: source.id,
+          actorUserId,
+          action: 'shared_updated',
+          changes: { ownerPrivate: ownerPrivateChanges },
+        });
+      }
     }
 
     return loadAndProjectForActor(tx, actorUserId, source.id);

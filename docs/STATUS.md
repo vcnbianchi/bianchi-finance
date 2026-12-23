@@ -4,21 +4,20 @@
 
 ## 1. Objetivo atual
 
-**Fatia M3 em andamento:** concluída [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) (Compartilhamento de transações, `Share Invitation`, `Split Rule` e **Authorizer + Field Projector**). Próxima tarefa `Ready`: [`TASK-010`](../tasks/TASK-010-audit-reconfirmation-removal.md) (`Audit Entry` filtrado, reconfirmação pós-aceite `DP-01` e remoção/cancelamento `DP-02`).
+**Fatia M3 em andamento:** concluída [`TASK-010`](../tasks/TASK-010-audit-reconfirmation-removal.md) (`Audit Entry` filtrado, reconfirmação pós-aceite `DP-01`, remoção segura `DP-02` e cancelamento lógico). Próxima tarefa `Ready`: [`TASK-011`](../tasks/TASK-011-settlements-shared-dashboard.md) (Saldos entre participantes, `Settlement` e atualização do Dashboard).
 
 ## 2. Tarefa em andamento
 
-Nenhuma tarefa em andamento no momento.
+- **[`TASK-011`](../tasks/TASK-011-settlements-shared-dashboard.md)** — Saldos entre participantes, `Settlement` e atualização do Dashboard.
 
 ## 3. Última entrega concluída
 
-**[`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) — Compartilhamento de transações, `Share Invitation`, `Split Rule` e Field Projector (`Status: Done`, 2026-12-23):**
+**[`TASK-010`](../tasks/TASK-010-audit-reconfirmation-removal.md) — `Audit Entry` filtrado, reconfirmação pós-aceite (`DP-01`) e remoção/cancelamento (`DP-02`) (`Status: Done`, 2026-12-23):**
 
-- Reavaliada decisão `DP-04` (mantida sem RLS no MVP; criada tarefa pós-MVP [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md) e atualizados `docs/SECURITY.md` e `docs/ROADMAP.md`).
-- Criada tabela `transaction_shares` + colunas `transactions.split_rule` e `transactions.private_notes` na migração `0011_unknown_ben_grimm.sql` (aplicada em `bianchi_finance` e `bianchi_finance_test`) com constraints core (`role`, `visibility_scope`, `invitation_status`, `currency_code = 'BRL'`, `share_percentage_bps` e índices únicos parciais).
-- Implementada matemática inteira exata de `Split Rule` (`equal`, `fixed_amount`, `percentage`, `calculateEqualSplitCents`, `calculatePercentageSplitCents`, `validateExactSplitSum`, `parsePercentToBps`, `formatCentsForInput`) em `@bianchi-finance/shared`, **Authorizer + Field Projector** central (`apps/api/src/modules/sharing/fieldProjector.ts`) com *whitelisting* estrito por `Participant Role × Visibility Scope`, anti-enumeração de e-mails, auto-vinculação de convites pendentes no cadastro (`onUserRegistered`), proteção de invariantes em `PATCH /transactions/:id` e reatribuição de `transaction_shares.category_id` em `DELETE /categories/:id`, além da redação completa dos novos campos no logger (`SEC-09`).
-- Criadas interfaces Fluent UI (`pt-BR`, `BRL`): `ShareTransactionDialog.tsx` integrada a `TransactionsPage.tsx` e página `/shared` (`SharedTransactionsPage.tsx`, `EditSharedTransactionDialog.tsx`, `MyShareMetadataDialog.tsx`) *(etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário)*.
-- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**68/68** passando), com todos os apontamentos do `$ponytail-review` e `$code-review` (Standards e Spec) resolvidos.
+- Criada tabela imutável `audit_entries` (com triggers PostgreSQL bloqueando `UPDATE` e `DELETE` diretos, preservando anonimização via `ON DELETE SET NULL`), tabela core `settlements` (para `DP-02` e `TASK-011`), colunas de cancelamento lógico em `transactions` (`cancelled_at`, `cancelled_by_user_id`, `cancellation_reason`) e `confirmed_share_amount_cents` em `transaction_shares` nas migrações `0012_amazing_rafael_vega.sql` e `0013_audit_entries_immutable_delete.sql` (aplicadas em `bianchi_finance` e `bianchi_finance_test`).
+- Estendido **Authorizer + Field Projector** (`fieldProjector.ts`) com `projectAuditEntries`, garantindo que `Editor`, `Viewer (full)` e `Viewer (restricted)` jamais recebam campos privados do `Owner`, proveniência de PDF (`imported_transaction_*`), e-mails de convidados não aceitos ou valores totais/outros participantes no modo restrito (`SEC-04`).
+- Implementados `DP-01` (`pending_reconfirmation` preservando `confirmed_share_amount_cents` até `POST /shared-transactions/:id/reconfirm`, com alerta em `SharedTransactionsPage` e badge no `AppShell`), `DP-02` (`DELETE /shared-transactions/:id/participants/:shareId` com recálculo atômico em centavos, revogação imediata `404` e bloqueio `409` se houver `Settlement`), cancelamento lógico (`POST /shared-transactions/:id/cancel` preservando `Settlement`s e bloqueando hard-delete em `DELETE /transactions/:id` e `DELETE /installment-purchases/:id`) e `SharedAuditHistoryDialog.tsx` *(Paper pulado por instrução explícita do usuário)*.
+- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**73/73** passando), com todos os apontamentos de `$ponytail-review` e `$code-review` (`Standards` e `Spec`) resolvidos.
 
 ## 4. Bloqueios
 
@@ -26,25 +25,24 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- **Sincronização pendente no Paper:** sincronizar no Paper as telas entregues com etapa pulada a pedido (`Compartilhadas`, modal de compartilhamento, `Revisão de Import Batch`, `Documentos`, `Dashboard`, `Transações`, fluxo parcelado e modal de detalhes da compra parcelada) além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`).
+- **Sincronização pendente no Paper:** sincronizar no Paper as telas entregues com etapa pulada a pedido (`Histórico de alterações / Reconfirmação / Cancelamento`, `Compartilhadas`, modal de compartilhamento, `Revisão de Import Batch`, `Documentos`, `Dashboard`, `Transações`, fluxo parcelado e modal de detalhes da compra parcelada) além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`).
 - _`DP-04` (RLS no PostgreSQL) reavaliada em 2026-12-23: mantida sem RLS durante o MVP e registrada como tarefa pós-MVP em [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md)._
 
 ## 6. Próximas tarefas
 
-- **Pronta agora (`Ready` — Fatia M3):** [`TASK-010`](../tasks/TASK-010-audit-reconfirmation-removal.md) — `Audit Entry` filtrado, reconfirmação pós-aceite (`DP-01`) e remoção/cancelamento (`DP-02`).
-- **Sequência da Fatia M3–M4, E2E e Pós-MVP (`Backlog`):** `TASK-011` a `TASK-015` (ver [`docs/ROADMAP.md`](./ROADMAP.md)).
+- **Em andamento (`In Progress` — fecha a Fatia M3):** [`TASK-011`](../tasks/TASK-011-settlements-shared-dashboard.md) — Saldos entre participantes, `Settlement` e atualização do Dashboard.
+- **Sequência da Fatia M4, E2E e Pós-MVP (`Backlog`):** `TASK-012` a `TASK-015` (ver [`docs/ROADMAP.md`](./ROADMAP.md)).
 
 ## 7. Estado dos testes
 
-- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **68/68 testes passando** (`@bianchi-finance/shared`: 7, `@bianchi-finance/api`: 54 com PostgreSQL, MinIO e `unpdf` reais em Docker cobrindo `/health`, `CA-01`, `CA-02`, `CA-03`, `CA-04`, `CA-05`, `VIEW`s SQL do Dashboard, upload/download/exclusão física de PDFs privados, extração + revisão de `Import Batch` com duplicidades, compartilhamento assimétrico + **Authorizer / Field Projector** + `Share Invitation` + `Split Rule`, `DP-03`, `SEC-01`, `SEC-02`, `SEC-03`, `SEC-04`, `SEC-05`, `SEC-06`, `SEC-07`, `SEC-08`, `SEC-09` e constraints PostgreSQL Core, `@bianchi-finance/web`: 7).
+- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **73/73 testes passando** (`@bianchi-finance/shared`: 7, `@bianchi-finance/api`: 59 com PostgreSQL, MinIO e `unpdf` reais em Docker cobrindo `CA-01`–`CA-05`, Cenários 1–8 em progresso com Cenários 4 e 8 já verificados, `DP-01`, `DP-02`, `DP-03`, `SEC-01`–`SEC-09` e imutabilidade PostgreSQL de `audit_entries`; `@bianchi-finance/web`: 7).
 - **Build & Typecheck:** `pnpm typecheck` (`4/4`) e `pnpm build` (`3/3`) verdes.
 - **E2E (`Playwright`):** ainda não configurado (previsto na `TASK-014`).
 
 ## 8. Referência ao último commit relevante
 
-- `43bfe57` (2026-12-23) — `feat: implement decoupled PDF extractor and Import Batch review with duplicate detection (TASK-008)`
-- `3ea8826` (2026-12-23) — `feat: implement basic dashboard and private PDF upload storage (TASK-006, TASK-007)`
-- _Este commit inclui a entrega completa e revisada de `TASK-009` (início da Fatia M3) e criação de `TASK-015` (`DP-04` pós-MVP)._
+- `60da31c` (2026-12-23) — `feat: implement shared transactions, share invitations, split rules, and Field Projector (TASK-009)`
+- _Este commit inclui a entrega completa e revisada de `TASK-010` (`Audit Entry`, `DP-01`, `DP-02`, cancelamento lógico)._
 
 ---
 

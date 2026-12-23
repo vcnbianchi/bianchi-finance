@@ -1,7 +1,7 @@
 # TASK-011 — Saldos entre participantes, Settlement e atualização do Dashboard
 
 - **ID:** TASK-011
-- **Status:** Backlog
+- **Status:** Ready
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M3 — Compartilhamento entre Usuários (Fecha a Fatia M3)
 - **Dependências:** `TASK-006`, `TASK-009`, `TASK-010`

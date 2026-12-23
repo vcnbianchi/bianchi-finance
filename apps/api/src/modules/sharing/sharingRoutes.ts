@@ -8,9 +8,13 @@ import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
 import {
   SharingHttpError,
+  cancelSharedTransaction,
   getSharedTransactionById,
   listPendingShareInvitations,
+  listSharedTransactionAuditEntries,
   listSharedTransactions,
+  reconfirmSharedTransaction,
+  removeSharedParticipant,
   respondToShareInvitation,
   shareTransaction,
   updateMyShareMetadata,
@@ -25,9 +29,15 @@ const shareIdParamsSchema = z.object({
   shareId: z.string().uuid('Identificador de convite inválido.'),
 });
 
+const removeParticipantParamsSchema = z.object({
+  id: z.string().uuid('Identificador de transação inválido.'),
+  shareId: z.string().uuid('Identificador de participante inválido.'),
+});
+
 const positiveCentsSchema = z
   .number({ invalid_type_error: 'Informe um valor inteiro positivo em centavos.' })
   .int('O valor da cota deve ser um número inteiro em centavos.')
+  .safe('Valor fora do limite suportado.')
   .positive('Cada cota deve ser maior que zero.');
 
 const optionalBpsSchema = z
@@ -40,7 +50,9 @@ const optionalBpsSchema = z
 
 const shareTransactionBodySchema = z.object({
   splitRule: z.enum(SPLIT_RULES, {
-    errorMap: () => ({ message: 'Regra de divisão inválida. Use igualitária, valor fixo ou percentual.' }),
+    errorMap: () => ({
+      message: 'Regra de divisão inválida. Use igualitária, valor fixo ou percentual.',
+    }),
   }),
   ownerShareAmountCents: positiveCentsSchema,
   ownerSharePercentageBps: optionalBpsSchema,
@@ -72,6 +84,7 @@ const updateSharedFieldsBodySchema = z
       .min(1, 'A descrição é obrigatória.')
       .max(200, 'A descrição pode ter no máximo 200 caracteres.')
       .optional(),
+    totalAmountCents: positiveCentsSchema.optional(),
     splitRule: z
       .enum(SPLIT_RULES, {
         errorMap: () => ({ message: 'Regra de divisão inválida.' }),
@@ -85,12 +98,43 @@ const updateSharedFieldsBodySchema = z
           sharePercentageBps: optionalBpsSchema,
         }),
       )
-      .min(2, 'Informe ao menos duas cotas na divisão.')
+      .min(1, 'Informe ao menos uma cota na divisão.')
       .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'Informe ao menos um campo compartilhado para atualizar.',
   });
+
+const removeParticipantBodySchema = z
+  .object({
+    splitRule: z
+      .enum(SPLIT_RULES, {
+        errorMap: () => ({ message: 'Regra de divisão inválida.' }),
+      })
+      .optional(),
+    shares: z
+      .array(
+        z.object({
+          shareId: z.string().uuid('Identificador de cota inválido.'),
+          shareAmountCents: positiveCentsSchema,
+          sharePercentageBps: optionalBpsSchema,
+        }),
+      )
+      .min(1, 'Informe as cotas dos participantes restantes.')
+      .optional(),
+  })
+  .optional();
+
+const cancelSharedBodySchema = z
+  .object({
+    reason: z
+      .string({ invalid_type_error: 'Informe um motivo válido.' })
+      .trim()
+      .max(500, 'O motivo do cancelamento pode ter no máximo 500 caracteres.')
+      .nullable()
+      .optional(),
+  })
+  .optional();
 
 const updateMyShareBodySchema = z
   .object({
@@ -236,6 +280,30 @@ export async function registerSharingRoutes(
     }
   });
 
+  app.get(
+    '/shared-transactions/:id/audit',
+    { preHandler: [requireAuth] },
+    async (request, reply) => {
+      const parsedParams = uuidParamsSchema.safeParse(request.params);
+      if (!parsedParams.success) {
+        return reply.status(400).send({
+          error: parsedParams.error.issues[0]?.message ?? 'Identificador de transação inválido.',
+        });
+      }
+
+      try {
+        const entries = await listSharedTransactionAuditEntries(
+          db,
+          request.authUser!.id,
+          parsedParams.data.id,
+        );
+        return reply.status(200).send({ entries });
+      } catch (error) {
+        return handleSharingError(reply, error);
+      }
+    },
+  );
+
   app.patch(
     '/shared-transactions/:id',
     { preHandler: [requireAuth, requireCsrf] },
@@ -250,7 +318,9 @@ export async function registerSharingRoutes(
       const parsedBody = updateSharedFieldsBodySchema.safeParse(request.body);
       if (!parsedBody.success) {
         return reply.status(400).send({
-          error: parsedBody.error.issues[0]?.message ?? 'Dados inválidos para atualizar transação compartilhada.',
+          error:
+            parsedBody.error.issues[0]?.message ??
+            'Dados inválidos para atualizar transação compartilhada.',
         });
       }
 
@@ -260,6 +330,99 @@ export async function registerSharingRoutes(
           request.authUser!.id,
           parsedParams.data.id,
           parsedBody.data,
+        );
+        return reply.status(200).send({ transaction });
+      } catch (error) {
+        return handleSharingError(reply, error);
+      }
+    },
+  );
+
+  app.post(
+    '/shared-transactions/:id/reconfirm',
+    { preHandler: [requireAuth, requireCsrf] },
+    async (request, reply) => {
+      const parsedParams = uuidParamsSchema.safeParse(request.params);
+      if (!parsedParams.success) {
+        return reply.status(400).send({
+          error: parsedParams.error.issues[0]?.message ?? 'Identificador de transação inválido.',
+        });
+      }
+
+      try {
+        const transaction = await reconfirmSharedTransaction(
+          db,
+          request.authUser!.id,
+          parsedParams.data.id,
+        );
+        return reply.status(200).send({ transaction });
+      } catch (error) {
+        return handleSharingError(reply, error);
+      }
+    },
+  );
+
+  app.delete(
+    '/shared-transactions/:id/participants/:shareId',
+    { preHandler: [requireAuth, requireCsrf] },
+    async (request, reply) => {
+      const parsedParams = removeParticipantParamsSchema.safeParse(request.params);
+      if (!parsedParams.success) {
+        return reply.status(400).send({
+          error: parsedParams.error.issues[0]?.message ?? 'Identificadores inválidos.',
+        });
+      }
+
+      const parsedBody = removeParticipantBodySchema.safeParse(request.body);
+      if (!parsedBody.success) {
+        return reply.status(400).send({
+          error:
+            parsedBody.error.issues[0]?.message ??
+            'Dados inválidos para recalcular divisão após remoção.',
+        });
+      }
+
+      try {
+        const transaction = await removeSharedParticipant(
+          db,
+          request.authUser!.id,
+          parsedParams.data.id,
+          parsedParams.data.shareId,
+          parsedBody.data,
+        );
+        return reply.status(200).send({ transaction });
+      } catch (error) {
+        return handleSharingError(reply, error);
+      }
+    },
+  );
+
+  app.post(
+    '/shared-transactions/:id/cancel',
+    { preHandler: [requireAuth, requireCsrf] },
+    async (request, reply) => {
+      const parsedParams = uuidParamsSchema.safeParse(request.params);
+      if (!parsedParams.success) {
+        return reply.status(400).send({
+          error: parsedParams.error.issues[0]?.message ?? 'Identificador de transação inválido.',
+        });
+      }
+
+      const parsedBody = cancelSharedBodySchema.safeParse(request.body);
+      if (!parsedBody.success) {
+        return reply.status(400).send({
+          error:
+            parsedBody.error.issues[0]?.message ??
+            'Dados inválidos para cancelamento da transação compartilhada.',
+        });
+      }
+
+      try {
+        const transaction = await cancelSharedTransaction(
+          db,
+          request.authUser!.id,
+          parsedParams.data.id,
+          parsedBody.data?.reason ?? null,
         );
         return reply.status(200).send({ transaction });
       } catch (error) {

@@ -1,5 +1,5 @@
 import type { SplitRule, StatementStatus, TransactionDto, TransactionType } from '@bianchi-finance/shared';
-import { and, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient, DbExecutor } from '../../db/client.js';
@@ -207,6 +207,7 @@ export async function getCategoryTransactionCountsMap(
 ): Promise<Map<string, number>> {
   const whereConditions: SQL[] = [
     eq(transactions.ownerUserId, ownerUserId),
+    isNull(transactions.cancelledAt),
     categoryId
       ? eq(transactions.categoryId, categoryId)
       : sql`${transactions.categoryId} IS NOT NULL`,
@@ -232,6 +233,7 @@ export async function getCategoryTransactionCountsMap(
   const shareConditions: SQL[] = [
     eq(transactionShares.participantUserId, ownerUserId),
     ne(transactionShares.role, 'owner'),
+    isNull(transactions.cancelledAt),
     categoryId
       ? eq(transactionShares.categoryId, categoryId)
       : sql`${transactionShares.categoryId} IS NOT NULL`,
@@ -242,6 +244,7 @@ export async function getCategoryTransactionCountsMap(
       count: sql<string>`COUNT(*)`,
     })
     .from(transactionShares)
+    .innerJoin(transactions, eq(transactionShares.transactionId, transactions.id))
     .where(and(...shareConditions))
     .groupBy(transactionShares.categoryId);
 

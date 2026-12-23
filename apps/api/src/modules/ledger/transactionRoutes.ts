@@ -7,7 +7,13 @@ import {
 import { and, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { statements, transactionShares, transactions } from '../../db/schema.js';
+import { recordAuditEntry } from '../../db/auditWriter.js';
+import {
+  statements,
+  transactionShares,
+  transactions,
+  type StoredAuditChanges,
+} from '../../db/schema.js';
 import {
   LedgerHttpError,
   TRANSACTION_WITH_CARD_SELECT,
@@ -112,7 +118,10 @@ export async function registerTransactionRoutes(
     }
 
     const actorUserId = request.authUser!.id;
-    const conditions: SQL[] = [eq(transactions.ownerUserId, actorUserId)];
+    const conditions: SQL[] = [
+      eq(transactions.ownerUserId, actorUserId),
+      isNull(transactions.cancelledAt),
+    ];
 
     if (q.startDate) {
       conditions.push(gte(transactions.occurredOn, q.startDate));
@@ -212,6 +221,7 @@ export async function registerTransactionRoutes(
         and(
           eq(transactions.id, params.data.id),
           eq(transactions.ownerUserId, request.authUser!.id),
+          isNull(transactions.cancelledAt),
         ),
       )
       .limit(1);
@@ -291,8 +301,19 @@ export async function registerTransactionRoutes(
 
     try {
       const updated = await db.transaction(async (tx) => {
+        // Lock transaction row FOR UPDATE to serialize against concurrent shared edits or cancellations.
+        const lockedRow = await tx.execute<{ id: string }>(
+          sql`SELECT id FROM transactions WHERE id = ${params.data.id} AND owner_user_id = ${actorUserId} FOR UPDATE`,
+        );
+        if (lockedRow.rows.length === 0) {
+          throw new LedgerHttpError(404, 'Transação não encontrada.');
+        }
+
         const [existing] = await tx
-          .select(TRANSACTION_WITH_CARD_SELECT)
+          .select({
+            ...TRANSACTION_WITH_CARD_SELECT,
+            cancelledAt: transactions.cancelledAt,
+          })
           .from(transactions)
           .leftJoin(statements, eq(transactions.statementId, statements.id))
           .where(
@@ -302,6 +323,13 @@ export async function registerTransactionRoutes(
 
         if (!existing) {
           throw new LedgerHttpError(404, 'Transação não encontrada.');
+        }
+
+        if (existing.cancelledAt !== null) {
+          throw new LedgerHttpError(
+            409,
+            'Esta transação compartilhada foi cancelada e não pode ser editada.',
+          );
         }
 
         if (existing.installmentPurchaseId) {
@@ -393,6 +421,63 @@ export async function registerTransactionRoutes(
             );
         }
 
+        if (existing.splitRule !== null || existing.importedDocumentId !== null) {
+          const auditChanges: StoredAuditChanges = {};
+          if (resolved.fields.description !== existing.description) {
+            auditChanges.description = {
+              before: existing.description,
+              after: resolved.fields.description,
+            };
+          }
+          if (resolved.fields.occurredOn !== existing.occurredOn) {
+            auditChanges.occurredOn = {
+              before: existing.occurredOn,
+              after: resolved.fields.occurredOn,
+            };
+          }
+          if (resolved.fields.amountCents !== Number(existing.amountCents)) {
+            auditChanges.totalAmountCents = {
+              before: Number(existing.amountCents),
+              after: resolved.fields.amountCents,
+            };
+          }
+          const ownerPrivateChanges: NonNullable<StoredAuditChanges['ownerPrivate']> = {};
+          if (resolved.fields.categoryId !== existing.categoryId) {
+            ownerPrivateChanges.categoryId = {
+              before: existing.categoryId,
+              after: resolved.fields.categoryId,
+            };
+          }
+          if (resolved.fields.financialAccountId !== existing.financialAccountId) {
+            ownerPrivateChanges.financialAccountId = {
+              before: existing.financialAccountId,
+              after: resolved.fields.financialAccountId,
+            };
+          }
+          if (resolved.fields.statementId !== existing.statementId) {
+            ownerPrivateChanges.statementId = {
+              before: existing.statementId,
+              after: resolved.fields.statementId,
+            };
+          }
+          if (Object.keys(ownerPrivateChanges).length > 0) {
+            auditChanges.ownerPrivate = ownerPrivateChanges;
+          }
+          if (Object.keys(auditChanges).length > 0) {
+            await recordAuditEntry(tx, {
+              entityType: 'transaction',
+              entityId: existing.id,
+              transactionId: existing.id,
+              actorUserId,
+              action:
+                existing.splitRule !== null
+                  ? 'shared_updated'
+                  : 'imported_transaction_updated',
+              changes: auditChanges,
+            });
+          }
+        }
+
         const affectedStatements = new Set<string>();
         if (existing.statementId) affectedStatements.add(existing.statementId);
         if (resolved.fields.statementId) affectedStatements.add(resolved.fields.statementId);
@@ -430,11 +515,14 @@ export async function registerTransactionRoutes(
           id: transactions.id,
           statementId: transactions.statementId,
           installmentPurchaseId: transactions.installmentPurchaseId,
+          splitRule: transactions.splitRule,
+          cancelledAt: transactions.cancelledAt,
         })
         .from(transactions)
         .where(
           and(eq(transactions.id, params.data.id), eq(transactions.ownerUserId, actorUserId)),
         )
+        .for('update')
         .limit(1);
 
       if (!existing) {
@@ -443,6 +531,27 @@ export async function registerTransactionRoutes(
 
       if (existing.installmentPurchaseId) {
         return { kind: 'installment_protected' as const };
+      }
+
+      if (existing.splitRule !== null) {
+        if (existing.cancelledAt !== null) {
+          return { kind: 'shared_cancelled_protected' as const };
+        }
+        const acceptedGuestShares = await tx
+          .select({ id: transactionShares.id })
+          .from(transactionShares)
+          .where(
+            and(
+              eq(transactionShares.transactionId, existing.id),
+              inArray(transactionShares.invitationStatus, ['accepted', 'pending_reconfirmation']),
+              sql`${transactionShares.role} <> 'owner'`,
+            ),
+          )
+          .limit(1);
+
+        if (acceptedGuestShares.length > 0) {
+          return { kind: 'shared_accepted_protected' as const };
+        }
       }
 
       await tx
@@ -466,6 +575,20 @@ export async function registerTransactionRoutes(
       return reply.status(400).send({
         error:
           'Não é possível excluir uma parcela isoladamente. Abra os detalhes da compra parcelada para excluí-la por completo.',
+      });
+    }
+
+    if (outcome.kind === 'shared_accepted_protected') {
+      return reply.status(409).send({
+        error:
+          'Transações compartilhadas já aceitas não podem ser excluídas diretamente. Utilize o cancelamento na tela de Compartilhadas para preservar o histórico e acertos.',
+      });
+    }
+
+    if (outcome.kind === 'shared_cancelled_protected') {
+      return reply.status(409).send({
+        error:
+          'Esta transação compartilhada já foi cancelada e permanece registrada para preservação do histórico e acertos.',
       });
     }
 

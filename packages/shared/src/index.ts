@@ -173,11 +173,89 @@ export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
 
 export type ShareableTransactionType = 'income' | 'expense';
 
+export const AUDIT_ACTIONS = [
+  'transaction_shared',
+  'share_accepted',
+  'share_declined',
+  'shared_updated',
+  'share_reconfirmed',
+  'participant_removed',
+  'shared_cancelled',
+  'imported_transaction_created',
+  'imported_transaction_updated',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
+  transaction_shared: 'Transação compartilhada',
+  share_accepted: 'Convite aceito',
+  share_declined: 'Convite recusado',
+  shared_updated: 'Transação compartilhada alterada',
+  share_reconfirmed: 'Alteração reconfirmada',
+  participant_removed: 'Participante removido',
+  shared_cancelled: 'Transação compartilhada cancelada',
+  imported_transaction_created: 'Transação importada de PDF',
+  imported_transaction_updated: 'Transação importada alterada',
+};
+
+export interface AuditFieldDiffDto<T = string | number | null> {
+  before: T;
+  after: T;
+}
+
+export interface AuditShareDiffDto {
+  shareId: string;
+  displayName: string;
+  role: ParticipantRole;
+  visibilityScope: VisibilityScope;
+  shareAmountCentsBefore: number | null;
+  shareAmountCentsAfter: number | null;
+  sharePercentageBpsBefore?: number | null;
+  sharePercentageBpsAfter?: number | null;
+  statusBefore?: InvitationStatus | 'removed' | null;
+  statusAfter?: InvitationStatus | 'removed' | null;
+}
+
+export interface SharedAuditChangesDto {
+  description?: AuditFieldDiffDto<string>;
+  occurredOn?: AuditFieldDiffDto<string>;
+  totalAmountCents?: AuditFieldDiffDto<number>;
+  splitRule?: AuditFieldDiffDto<SplitRule>;
+  shares?: AuditShareDiffDto[];
+  removedParticipant?: {
+    shareId: string;
+    displayName: string;
+    shareAmountCentsBefore: number;
+  };
+  cancelled?: {
+    before: boolean;
+    after: boolean;
+    reason?: string | null;
+  };
+  ownerPrivate?: {
+    categoryId?: AuditFieldDiffDto<string | null>;
+    financialAccountId?: AuditFieldDiffDto<string | null>;
+    statementId?: AuditFieldDiffDto<string | null>;
+    importedDocumentId?: AuditFieldDiffDto<string | null>;
+    privateNotesChanged?: boolean;
+  };
+}
+
+export interface SharedAuditEntryDto {
+  id: string;
+  action: AuditAction;
+  actorDisplayName: string;
+  changes: SharedAuditChangesDto;
+  createdAt: string;
+}
+
 export interface MyShareDto {
   id: string;
   shareAmountCents: number;
+  confirmedShareAmountCents: number | null;
   sharePercentageBps?: number | null;
   invitationStatus: InvitationStatus;
+  needsReconfirmation: boolean;
   categoryId: string | null;
   privateNotes: string | null;
 }
@@ -194,6 +272,7 @@ export interface SharedParticipantSummaryDto {
   visibilityScope: VisibilityScope;
   invitationStatus: InvitationStatus;
   shareAmountCents: number;
+  confirmedShareAmountCents: number | null;
   sharePercentageBps: number | null;
 }
 
@@ -220,6 +299,8 @@ export interface SharedTransactionOwnerViewDto {
   myShare: MyShareDto;
   ownerPrivate: SharedTransactionOwnerPrivateDto;
   participants: SharedParticipantSummaryDto[];
+  cancelledAt: string | null;
+  cancellationReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -237,6 +318,8 @@ export interface SharedTransactionFullParticipantViewDto {
   visibilityScope: 'full';
   myShare: MyShareDto;
   participants: SharedParticipantSummaryDto[];
+  cancelledAt: string | null;
+  cancellationReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -251,6 +334,8 @@ export interface SharedTransactionRestrictedViewerDto {
   viewerRole: 'viewer';
   visibilityScope: 'restricted';
   myShare: Omit<MyShareDto, 'sharePercentageBps'>;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
   createdAt: string;
   updatedAt: string;
 }

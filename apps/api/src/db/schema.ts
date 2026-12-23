@@ -253,6 +253,11 @@ export const transactions = pgTable(
     }),
     splitRule: text('split_rule'),
     privateNotes: text('private_notes'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledByUserId: uuid('cancelled_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    cancellationReason: text('cancellation_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -325,6 +330,14 @@ export const transactions = pgTable(
       'transactions_private_notes_len',
       sql`(${table.privateNotes} IS NULL OR length(${table.privateNotes}) <= 1000)`,
     ),
+    check(
+      'transactions_cancelled_only_shared',
+      sql`(${table.cancelledAt} IS NULL OR ${table.splitRule} IS NOT NULL)`,
+    ),
+    check(
+      'transactions_cancellation_reason_len',
+      sql`(${table.cancellationReason} IS NULL OR length(btrim(${table.cancellationReason})) BETWEEN 1 AND 500)`,
+    ),
   ],
 );
 
@@ -346,6 +359,7 @@ export const transactionShares = pgTable(
     visibilityScope: text('visibility_scope').notNull().default('full'),
     invitationStatus: text('invitation_status').notNull().default('pending'),
     shareAmountCents: bigint('share_amount_cents', { mode: 'number' }).notNull(),
+    confirmedShareAmountCents: bigint('confirmed_share_amount_cents', { mode: 'number' }),
     sharePercentageBps: integer('share_percentage_bps'),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
@@ -388,9 +402,13 @@ export const transactionShares = pgTable(
     ),
     check(
       'transaction_shares_owner_accepted',
-      sql`(${table.role} <> 'owner' OR (${table.invitationStatus} = 'accepted' AND ${table.participantUserId} = ${table.ownerUserId}))`,
+      sql`(${table.role} <> 'owner' OR (${table.invitationStatus} IN ('accepted', 'pending_reconfirmation') AND ${table.participantUserId} = ${table.ownerUserId}))`,
     ),
     check('transaction_shares_amount_positive', sql`${table.shareAmountCents} > 0`),
+    check(
+      'transaction_shares_confirmed_amount_positive',
+      sql`(${table.confirmedShareAmountCents} IS NULL OR ${table.confirmedShareAmountCents} > 0)`,
+    ),
     check('transaction_shares_currency_brl', sql`${table.currencyCode} = 'BRL'`),
     check(
       'transaction_shares_percentage_bps_valid',
@@ -403,6 +421,141 @@ export const transactionShares = pgTable(
     check(
       'transaction_shares_notes_len',
       sql`(${table.privateNotes} IS NULL OR length(${table.privateNotes}) <= 1000)`,
+    ),
+  ],
+);
+
+export interface StoredAuditShareDiff {
+  shareId: string;
+  participantUserId: string | null;
+  displayName: string;
+  invitedEmail?: string;
+  role: 'owner' | 'editor' | 'viewer';
+  visibilityScope: 'full' | 'restricted';
+  shareAmountCentsBefore: number | null;
+  shareAmountCentsAfter: number | null;
+  sharePercentageBpsBefore?: number | null;
+  sharePercentageBpsAfter?: number | null;
+  statusBefore?: 'accepted' | 'pending' | 'declined' | 'pending_reconfirmation' | 'removed' | null;
+  statusAfter?: 'accepted' | 'pending' | 'declined' | 'pending_reconfirmation' | 'removed' | null;
+}
+
+export interface StoredAuditChanges {
+  description?: { before: string; after: string };
+  occurredOn?: { before: string; after: string };
+  totalAmountCents?: { before: number; after: number };
+  splitRule?: { before: 'equal' | 'fixed_amount' | 'percentage'; after: 'equal' | 'fixed_amount' | 'percentage' };
+  shares?: StoredAuditShareDiff[];
+  removedParticipant?: {
+    shareId: string;
+    participantUserId: string | null;
+    displayName: string;
+    shareAmountCentsBefore: number;
+  };
+  cancelled?: {
+    before: boolean;
+    after: boolean;
+    reason?: string | null;
+  };
+  ownerPrivate?: {
+    categoryId?: { before: string | null; after: string | null };
+    financialAccountId?: { before: string | null; after: string | null };
+    statementId?: { before: string | null; after: string | null };
+    importedDocumentId?: { before: string | null; after: string | null };
+    privateNotesChanged?: boolean;
+  };
+}
+
+export const auditEntries = pgTable(
+  'audit_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    entityType: text('entity_type').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    transactionId: uuid('transaction_id').references(() => transactions.id, {
+      onDelete: 'cascade',
+    }),
+    actorUserId: uuid('actor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    action: text('action').notNull(),
+    changes: jsonb('changes').$type<StoredAuditChanges>().notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('audit_entries_transaction_created_idx').on(table.transactionId, table.createdAt),
+    index('audit_entries_entity_created_idx').on(table.entityType, table.entityId, table.createdAt),
+    index('audit_entries_actor_idx').on(table.actorUserId),
+    check(
+      'audit_entries_entity_type_valid',
+      sql`${table.entityType} IN ('transaction', 'import_batch')`,
+    ),
+    check(
+      'audit_entries_action_valid',
+      sql`${table.action} IN (
+        'transaction_shared',
+        'share_accepted',
+        'share_declined',
+        'shared_updated',
+        'share_reconfirmed',
+        'participant_removed',
+        'shared_cancelled',
+        'imported_transaction_created',
+        'imported_transaction_updated'
+      )`,
+    ),
+  ],
+);
+
+export const settlements = pgTable(
+  'settlements',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    payerUserId: uuid('payer_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    receiverUserId: uuid('receiver_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    transactionId: uuid('transaction_id').references(() => transactions.id, {
+      onDelete: 'set null',
+    }),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    payerFinancialAccountId: uuid('payer_financial_account_id').references(
+      () => financialAccounts.id,
+      { onDelete: 'set null' },
+    ),
+    receiverFinancialAccountId: uuid('receiver_financial_account_id').references(
+      () => financialAccounts.id,
+      { onDelete: 'set null' },
+    ),
+    settledOn: date('settled_on', { mode: 'string' }).notNull(),
+    notes: text('notes'),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('settlements_payer_idx').on(table.payerUserId, table.settledOn),
+    index('settlements_receiver_idx').on(table.receiverUserId, table.settledOn),
+    index('settlements_transaction_idx')
+      .on(table.transactionId)
+      .where(sql`${table.transactionId} IS NOT NULL`),
+    check('settlements_amount_positive', sql`${table.amountCents} > 0`),
+    check('settlements_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check(
+      'settlements_distinct_parties',
+      sql`(${table.payerUserId} IS NULL OR ${table.receiverUserId} IS NULL OR ${table.payerUserId} <> ${table.receiverUserId})`,
+    ),
+    check(
+      'settlements_at_least_one_party',
+      sql`(${table.payerUserId} IS NOT NULL OR ${table.receiverUserId} IS NOT NULL)`,
+    ),
+    check(
+      'settlements_notes_len',
+      sql`(${table.notes} IS NULL OR length(${table.notes}) <= 500)`,
     ),
   ],
 );
@@ -600,6 +753,7 @@ export const accountBalancesView = pgView('v_account_balances', {
         END AS delta_cents
       FROM transactions
       WHERE financial_account_id IS NOT NULL
+        AND cancelled_at IS NULL
       UNION ALL
       SELECT
         owner_user_id,
@@ -608,6 +762,7 @@ export const accountBalancesView = pgView('v_account_balances', {
       FROM transactions
       WHERE type = 'transfer'
         AND destination_financial_account_id IS NOT NULL
+        AND cancelled_at IS NULL
     ) raw_flows
     GROUP BY owner_user_id, account_id
   ) flows
@@ -635,6 +790,7 @@ export const monthlyCashflowSummaryView = pgView('v_monthly_cashflow_summary', {
     )::bigint AS net_balance_cents
   FROM transactions
   WHERE type IN ('income', 'expense')
+    AND cancelled_at IS NULL
   GROUP BY
     owner_user_id,
     EXTRACT(YEAR FROM occurred_on)::integer,
@@ -663,6 +819,7 @@ export const monthlyExpensesByCategoryView = pgView('v_monthly_expenses_by_categ
     ON c.id = t.category_id
    AND c.owner_user_id = t.owner_user_id
   WHERE t.type = 'expense'
+    AND t.cancelled_at IS NULL
   GROUP BY
     t.owner_user_id,
     EXTRACT(YEAR FROM t.occurred_on)::integer,
@@ -720,6 +877,7 @@ export const statementSummariesView = pgView('v_statement_summaries', {
   LEFT JOIN transactions t
     ON t.statement_id = s.id
    AND t.owner_user_id = s.owner_user_id
+   AND t.cancelled_at IS NULL
   GROUP BY
     s.id,
     s.owner_user_id,
@@ -742,6 +900,8 @@ export type CategoryRecord = typeof categories.$inferSelect;
 export type InstallmentPurchaseRecord = typeof installmentPurchases.$inferSelect;
 export type TransactionRecord = typeof transactions.$inferSelect;
 export type TransactionShareRecord = typeof transactionShares.$inferSelect;
+export type AuditEntryRecord = typeof auditEntries.$inferSelect;
+export type SettlementRecord = typeof settlements.$inferSelect;
 export type ImportedDocumentRecord = typeof importedDocuments.$inferSelect;
 export type ImportBatchRecord = typeof importBatches.$inferSelect;
 export type ImportBatchItemRecord = typeof importBatchItems.$inferSelect;

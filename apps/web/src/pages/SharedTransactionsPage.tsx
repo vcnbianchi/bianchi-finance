@@ -7,11 +7,21 @@ import {
   formatIsoDateBr,
   type CategoryDto,
   type ShareInvitationDto,
+  type SharedParticipantSummaryDto,
+  type SharedTransactionOwnerViewDto,
   type SharedTransactionViewDto,
 } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  Field,
+  Input,
   MessageBar,
   MessageBarBody,
   Spinner,
@@ -19,8 +29,11 @@ import {
 } from '@fluentui/react-components';
 import {
   CheckmarkRegular,
+  DeleteRegular,
   DismissRegular,
   EditRegular,
+  HistoryRegular,
+  PersonDeleteRegular,
   TagRegular,
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -29,13 +42,17 @@ import {
   type EditableSharedTransaction,
 } from '../components/sharing/EditSharedTransactionDialog.js';
 import { MyShareMetadataDialog } from '../components/sharing/MyShareMetadataDialog.js';
+import { SharedAuditHistoryDialog } from '../components/sharing/SharedAuditHistoryDialog.js';
 import { AuthApiError } from '../services/authClient.js';
 import { listCategories } from '../services/ledgerClient.js';
 import {
   acceptShareInvitation,
+  cancelSharedTransaction,
   declineShareInvitation,
   listShareInvitations,
   listSharedTransactions,
+  reconfirmSharedTransaction,
+  removeSharedParticipant,
 } from '../services/sharingClient.js';
 import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
 
@@ -60,6 +77,9 @@ const useStyles = makeStyles({
     marginTop: '4px',
   },
   participantChip: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
     fontSize: '12px',
     color: '#424242',
     backgroundColor: '#FFFFFF',
@@ -77,6 +97,17 @@ const useStyles = makeStyles({
   emptyState: {
     color: '#616161',
     fontSize: '13px',
+  },
+  cancelledRow: {
+    opacity: 0.78,
+  },
+  cancelledBadge: {
+    fontSize: '11px',
+    fontWeight: 600,
+    padding: '2px 8px',
+    borderRadius: '4px',
+    backgroundColor: '#FDE7E9',
+    color: '#A4262C',
   },
 });
 
@@ -99,8 +130,22 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
   } | null>(null);
 
   const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [reconfirmingId, setReconfirmingId] = useState<string | null>(null);
   const [myShareTarget, setMyShareTarget] = useState<SharedTransactionViewDto | null>(null);
   const [editTarget, setEditTarget] = useState<EditableSharedTransaction | null>(null);
+  const [auditTarget, setAuditTarget] = useState<SharedTransactionViewDto | null>(null);
+
+  const [removeTarget, setRemoveTarget] = useState<{
+    transaction: SharedTransactionOwnerViewDto;
+    participant: SharedParticipantSummaryDto;
+  } | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
+
+  const [cancelTarget, setCancelTarget] = useState<SharedTransactionOwnerViewDto | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
@@ -139,6 +184,14 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     [categories],
   );
 
+  const pendingReconfirmationCount = useMemo(
+    () =>
+      sharedTransactions.filter(
+        (tx) => !tx.cancelledAt && tx.myShare.invitationStatus === 'pending_reconfirmation',
+      ).length,
+    [sharedTransactions],
+  );
+
   const handleRespondInvitation = async (
     invitation: ShareInvitationDto,
     decision: 'accept' | 'decline',
@@ -164,12 +217,88 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       setFeedback({
         intent: 'error',
         message:
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível responder ao convite.',
+          err instanceof AuthApiError ? err.message : 'Não foi possível responder ao convite.',
       });
     } finally {
       setRespondingId(null);
+    }
+  };
+
+  const handleReconfirm = async (tx: SharedTransactionViewDto) => {
+    setReconfirmingId(tx.id);
+    setFeedback(null);
+    try {
+      const updated = await reconfirmSharedTransaction(tx.id, csrfToken);
+      setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setFeedback({
+        intent: 'success',
+        message: `Alteração em "${tx.description}" reconfirmada com sucesso.`,
+      });
+    } catch (err) {
+      setFeedback({
+        intent: 'error',
+        message:
+          err instanceof AuthApiError
+            ? err.message
+            : 'Não foi possível reconfirmar a alteração.',
+      });
+    } finally {
+      setReconfirmingId(null);
+    }
+  };
+
+  const handleConfirmRemoveParticipant = async () => {
+    if (!removeTarget) return;
+    setIsRemoving(true);
+    setRemoveError(null);
+    try {
+      const updated = await removeSharedParticipant(
+        removeTarget.transaction.id,
+        removeTarget.participant.shareId,
+        csrfToken,
+      );
+      setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setFeedback({
+        intent: 'success',
+        message: `Participante "${removeTarget.participant.displayName}" removido e divisão recalculada atomicamente.`,
+      });
+      setRemoveTarget(null);
+    } catch (err) {
+      setRemoveError(
+        err instanceof AuthApiError
+          ? err.message
+          : 'Não foi possível remover o participante.',
+      );
+    } finally {
+      setIsRemoving(false);
+    }
+  };
+
+  const handleConfirmCancelTransaction = async () => {
+    if (!cancelTarget) return;
+    setIsCancelling(true);
+    setCancelError(null);
+    try {
+      const updated = await cancelSharedTransaction(
+        cancelTarget.id,
+        cancelReason.trim() || null,
+        csrfToken,
+      );
+      setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setFeedback({
+        intent: 'success',
+        message: `Transação compartilhada "${cancelTarget.description}" cancelada logicamente.`,
+      });
+      setCancelTarget(null);
+      setCancelReason('');
+    } catch (err) {
+      setCancelError(
+        err instanceof AuthApiError
+          ? err.message
+          : 'Não foi possível cancelar a transação compartilhada.',
+      );
+    } finally {
+      setIsCancelling(false);
     }
   };
 
@@ -179,11 +308,21 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         <div className={sharedStyles.headerText}>
           <h1 className={sharedStyles.pageTitle}>Compartilhadas</h1>
           <span className={sharedStyles.pageSubtitle}>
-            Gerencie convites pendentes e acompanhe suas cotas em transações compartilhadas com
-            privacidade garantida no servidor.
+            Gerencie convites pendentes, reconfirmações, histórico de alterações e suas cotas em
+            transações compartilhadas com privacidade garantida no servidor.
           </span>
         </div>
       </div>
+
+      {pendingReconfirmationCount > 0 && (
+        <MessageBar intent="warning">
+          <MessageBarBody>
+            Você possui <strong>{pendingReconfirmationCount}</strong> transação(ões) compartilhada(s)
+            alterada(s) após o aceite aguardando sua reconfirmação. Seu saldo anterior permanece
+            inalterado até você confirmar.
+          </MessageBarBody>
+        </MessageBar>
+      )}
 
       {feedback && (
         <MessageBar intent={feedback.intent}>
@@ -289,13 +428,22 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
               </Body1>
             ) : (
               sharedTransactions.map((tx) => {
-                const canEditShared = tx.viewerRole === 'owner' || tx.viewerRole === 'editor';
+                const isCancelled = tx.cancelledAt !== null;
+                const needsReconfirm =
+                  !isCancelled && tx.myShare.invitationStatus === 'pending_reconfirmation';
+                const canEditShared =
+                  !isCancelled &&
+                  !needsReconfirm &&
+                  (tx.viewerRole === 'owner' || tx.viewerRole === 'editor');
                 const myCatName = tx.myShare.categoryId
                   ? (categoryNameById.get(tx.myShare.categoryId) ?? 'Categoria')
                   : 'Sem categoria';
 
                 return (
-                  <div key={tx.id} className={sharedStyles.rowItem}>
+                  <div
+                    key={tx.id}
+                    className={`${sharedStyles.rowItem} ${isCancelled ? styles.cancelledRow : ''}`}
+                  >
                     <div className={styles.cardBody}>
                       <div className={styles.badgesRow}>
                         <span className={sharedStyles.rowTitle}>{tx.description}</span>
@@ -305,11 +453,57 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                         {tx.visibilityScope === 'restricted' && (
                           <span className={sharedStyles.warningBadge}>Visão restrita</span>
                         )}
+                        {needsReconfirm && (
+                          <span className={sharedStyles.warningBadge}>
+                            Aguardando reconfirmação
+                          </span>
+                        )}
+                        {isCancelled && <span className={styles.cancelledBadge}>Cancelada</span>}
                       </div>
 
+                      {isCancelled && (
+                        <MessageBar intent="warning">
+                          <MessageBarBody>
+                            Transação compartilhada cancelada pelo proprietário
+                            {tx.cancellationReason ? ` — Motivo: "${tx.cancellationReason}"` : '.'}
+                          </MessageBarBody>
+                        </MessageBar>
+                      )}
+
+                      {needsReconfirm && (
+                        <MessageBar intent="warning">
+                          <MessageBarBody>
+                            O valor ou a divisão foi alterado após o aceite. Cota anterior
+                            confirmada:{' '}
+                            <strong>
+                              {formatCentsBrl(
+                                tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents,
+                              )}
+                            </strong>{' '}
+                            → Nova cota proposta:{' '}
+                            <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>.
+                          </MessageBarBody>
+                        </MessageBar>
+                      )}
+
                       <span className={sharedStyles.rowMeta}>
-                        {formatIsoDateBr(tx.occurredOn)} • Por {tx.sharedBy.name} • Sua cota:{' '}
-                        <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>
+                        {formatIsoDateBr(tx.occurredOn)} • Por {tx.sharedBy.name} •{' '}
+                        {needsReconfirm ? (
+                          <>
+                            Sua cota confirmada:{' '}
+                            <strong>
+                              {formatCentsBrl(
+                                tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents,
+                              )}
+                            </strong>{' '}
+                            (nova proposta: {formatCentsBrl(tx.myShare.shareAmountCents)})
+                          </>
+                        ) : (
+                          <>
+                            Sua cota:{' '}
+                            <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>
+                          </>
+                        )}
                         {tx.visibilityScope === 'full'
                           ? ` • Total: ${formatCentsBrl(tx.totalAmountCents)} (${SPLIT_RULE_LABELS[tx.splitRule]})`
                           : ''}
@@ -324,9 +518,23 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                         <div className={styles.participantsList}>
                           {tx.participants.map((p) => (
                             <span key={p.shareId} className={styles.participantChip}>
-                              {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} •{' '}
-                              {formatCentsBrl(p.shareAmountCents)} •{' '}
-                              {INVITATION_STATUS_LABELS[p.invitationStatus]})
+                              <span>
+                                {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} •{' '}
+                                {formatCentsBrl(p.shareAmountCents)} •{' '}
+                                {INVITATION_STATUS_LABELS[p.invitationStatus]})
+                              </span>
+                              {tx.viewerRole === 'owner' && !isCancelled && p.role !== 'owner' && (
+                                <Button
+                                  appearance="subtle"
+                                  size="small"
+                                  icon={<PersonDeleteRegular />}
+                                  aria-label={`Remover participante ${p.displayName}`}
+                                  onClick={() => {
+                                    setRemoveError(null);
+                                    setRemoveTarget({ transaction: tx, participant: p });
+                                  }}
+                                />
+                              )}
                             </span>
                           ))}
                         </div>
@@ -334,14 +542,37 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                     </div>
 
                     <div className={styles.actionsRow}>
+                      {needsReconfirm && (
+                        <Button
+                          appearance="primary"
+                          size="small"
+                          icon={<CheckmarkRegular />}
+                          disabled={reconfirmingId === tx.id}
+                          onClick={() => void handleReconfirm(tx)}
+                        >
+                          {reconfirmingId === tx.id
+                            ? 'Confirmando...'
+                            : 'Reconfirmar alteração'}
+                        </Button>
+                      )}
                       <Button
                         appearance="secondary"
                         size="small"
-                        icon={<TagRegular />}
-                        onClick={() => setMyShareTarget(tx)}
+                        icon={<HistoryRegular />}
+                        onClick={() => setAuditTarget(tx)}
                       >
-                        Minha categoria / notas
+                        Histórico
                       </Button>
+                      {!isCancelled && (
+                        <Button
+                          appearance="secondary"
+                          size="small"
+                          icon={<TagRegular />}
+                          onClick={() => setMyShareTarget(tx)}
+                        >
+                          Minha categoria / notas
+                        </Button>
+                      )}
                       {canEditShared && tx.visibilityScope === 'full' && (
                         <Button
                           appearance="secondary"
@@ -350,6 +581,20 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                           onClick={() => setEditTarget(tx)}
                         >
                           Editar divisão
+                        </Button>
+                      )}
+                      {tx.viewerRole === 'owner' && !isCancelled && (
+                        <Button
+                          appearance="secondary"
+                          size="small"
+                          icon={<DeleteRegular />}
+                          onClick={() => {
+                            setCancelError(null);
+                            setCancelReason('');
+                            setCancelTarget(tx);
+                          }}
+                        >
+                          Cancelar compartilhada
                         </Button>
                       )}
                     </div>
@@ -392,6 +637,110 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
           });
         }}
       />
+
+      <SharedAuditHistoryDialog target={auditTarget} onClose={() => setAuditTarget(null)} />
+
+      <Dialog
+        open={Boolean(removeTarget)}
+        onOpenChange={(_e, data) => {
+          if (!data.open && !isRemoving) setRemoveTarget(null);
+        }}
+      >
+        <DialogSurface className={sharedStyles.dialogSurface}>
+          <DialogBody>
+            <DialogTitle>Remover participante</DialogTitle>
+            <DialogContent>
+              {removeTarget && (
+                <div className={sharedStyles.formGrid}>
+                  {removeError && (
+                    <MessageBar intent="error">
+                      <MessageBarBody>{removeError}</MessageBarBody>
+                    </MessageBar>
+                  )}
+                  <Body1>
+                    Deseja remover{' '}
+                    <strong>{removeTarget.participant.displayName}</strong> da transação{' '}
+                    <strong>&ldquo;{removeTarget.transaction.description}&rdquo;</strong>?
+                  </Body1>
+                  <Body1 className={styles.emptyState}>
+                    O acesso do participante à transação e ao histórico será revogado imediatamente
+                    e a divisão restante será recalculada atomicamente (bloqueado se já existir
+                    acerto vinculado).
+                  </Body1>
+                </div>
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button
+                appearance="secondary"
+                disabled={isRemoving}
+                onClick={() => setRemoveTarget(null)}
+              >
+                Voltar
+              </Button>
+              <Button
+                appearance="primary"
+                disabled={isRemoving}
+                onClick={() => void handleConfirmRemoveParticipant()}
+              >
+                {isRemoving ? 'Removendo...' : 'Confirmar remoção'}
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(cancelTarget)}
+        onOpenChange={(_e, data) => {
+          if (!data.open && !isCancelling) setCancelTarget(null);
+        }}
+      >
+        <DialogSurface className={sharedStyles.dialogSurface}>
+          <DialogBody>
+            <DialogTitle>Cancelar transação compartilhada</DialogTitle>
+            <DialogContent>
+              {cancelTarget && (
+                <div className={sharedStyles.formGrid}>
+                  {cancelError && (
+                    <MessageBar intent="error">
+                      <MessageBarBody>{cancelError}</MessageBarBody>
+                    </MessageBar>
+                  )}
+                  <Body1>
+                    O cancelamento lógico notifica todos os participantes, registra o evento no
+                    histórico imutável e preserva eventuais acertos de contas já realizados.
+                  </Body1>
+                  <Field label="Motivo do cancelamento (opcional)">
+                    <Input
+                      value={cancelReason}
+                      maxLength={500}
+                      placeholder="Ex.: Compra estornada antes da cobrança"
+                      onChange={(_e, data) => setCancelReason(data.value)}
+                    />
+                  </Field>
+                </div>
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button
+                appearance="secondary"
+                disabled={isCancelling}
+                onClick={() => setCancelTarget(null)}
+              >
+                Voltar
+              </Button>
+              <Button
+                appearance="primary"
+                disabled={isCancelling}
+                onClick={() => void handleConfirmCancelTransaction()}
+              >
+                {isCancelling ? 'Cancelando...' : 'Confirmar cancelamento'}
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
     </>
   );
 }
