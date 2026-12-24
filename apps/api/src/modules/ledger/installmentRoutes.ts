@@ -7,12 +7,14 @@ import {
   type InstallmentPurchaseDto,
   type StatementStatus,
 } from '@bianchi-finance/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
+  expenseAdjustments,
   installmentPurchases,
   statements,
+  transactionShares,
   transactions,
   type InstallmentPurchaseRecord,
 } from '../../db/schema.js';
@@ -268,7 +270,7 @@ export async function registerInstallmentRoutes(
 
     const actorUserId = request.authUser!.id;
 
-    const deleted = await db.transaction(async (tx) => {
+    const outcome = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select({ id: installmentPurchases.id })
         .from(installmentPurchases)
@@ -278,21 +280,76 @@ export async function registerInstallmentRoutes(
             eq(installmentPurchases.ownerUserId, actorUserId),
           ),
         )
+        .for('update')
         .limit(1);
 
       if (!existing) {
-        return false;
+        return { kind: 'not_found' as const };
       }
 
       const affectedRows = await tx
-        .select({ statementId: transactions.statementId })
+        .select({
+          id: transactions.id,
+          statementId: transactions.statementId,
+          splitRule: transactions.splitRule,
+          cancelledAt: transactions.cancelledAt,
+        })
         .from(transactions)
         .where(
           and(
             eq(transactions.ownerUserId, actorUserId),
             eq(transactions.installmentPurchaseId, existing.id),
           ),
-        );
+        )
+        .for('update');
+
+      if (affectedRows.some((r) => r.cancelledAt !== null)) {
+        return { kind: 'shared_protected' as const };
+      }
+
+      const sharedIds = affectedRows.filter((r) => r.splitRule !== null).map((r) => r.id);
+      if (sharedIds.length > 0) {
+        const acceptedGuestShares = await tx
+          .select({ id: transactionShares.id })
+          .from(transactionShares)
+          .where(
+            and(
+              inArray(transactionShares.transactionId, sharedIds),
+              inArray(transactionShares.invitationStatus, ['accepted', 'pending_reconfirmation']),
+              sql`${transactionShares.role} <> 'owner'`,
+            ),
+          )
+          .limit(1);
+
+        if (acceptedGuestShares.length > 0) {
+          return { kind: 'shared_protected' as const };
+        }
+      }
+
+      const childIds = affectedRows.map((r) => r.id);
+      const adjStatements =
+        childIds.length > 0
+          ? await tx
+              .select({ statementId: expenseAdjustments.statementId })
+              .from(expenseAdjustments)
+              .where(
+                and(
+                  eq(expenseAdjustments.ownerUserId, actorUserId),
+                  inArray(expenseAdjustments.originalTransactionId, childIds),
+                ),
+              )
+          : [];
+
+      if (childIds.length > 0) {
+        await tx
+          .delete(transactions)
+          .where(
+            and(
+              eq(transactions.ownerUserId, actorUserId),
+              inArray(transactions.id, childIds),
+            ),
+          );
+      }
 
       await tx
         .delete(installmentPurchases)
@@ -303,16 +360,26 @@ export async function registerInstallmentRoutes(
           ),
         );
 
-      const affectedStatementIds = affectedRows
-        .map((r) => r.statementId)
-        .filter((id): id is string => id !== null);
+      const affectedStatementIds = Array.from(
+        new Set([
+          ...affectedRows.map((r) => r.statementId).filter((id): id is string => id !== null),
+          ...adjStatements.map((r) => r.statementId).filter((id): id is string => id !== null),
+        ]),
+      );
       await reconcileStatementsStatuses(tx, affectedStatementIds, actorUserId);
 
-      return true;
+      return { kind: 'deleted' as const };
     });
 
-    if (!deleted) {
+    if (outcome.kind === 'not_found') {
       return reply.status(404).send({ error: 'Compra parcelada não encontrada.' });
+    }
+
+    if (outcome.kind === 'shared_protected') {
+      return reply.status(409).send({
+        error:
+          'Esta compra parcelada possui parcelas compartilhadas já aceitas ou canceladas. Cancele as parcelas compartilhadas na tela de Compartilhadas para preservar histórico e acertos.',
+      });
     }
 
     return reply.status(204).send();

@@ -225,32 +225,37 @@ export const transactions = pgTable(
   'transactions',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    ownerUserId: uuid('owner_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
     type: text('type').notNull(),
     description: text('description').notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
     financialAccountId: uuid('financial_account_id').references(() => financialAccounts.id, {
-      onDelete: 'cascade',
+      onDelete: 'set null',
     }),
     destinationFinancialAccountId: uuid('destination_financial_account_id').references(
       () => financialAccounts.id,
-      { onDelete: 'cascade' },
+      { onDelete: 'set null' },
     ),
-    statementId: uuid('statement_id').references(() => statements.id, { onDelete: 'cascade' }),
+    statementId: uuid('statement_id').references(() => statements.id, { onDelete: 'set null' }),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
     installmentPurchaseId: uuid('installment_purchase_id').references(
       () => installmentPurchases.id,
-      { onDelete: 'cascade' },
+      { onDelete: 'set null' },
     ),
     installmentNumber: integer('installment_number'),
     totalInstallments: integer('total_installments'),
     importedDocumentId: uuid('imported_document_id').references(() => importedDocuments.id, {
       onDelete: 'set null',
     }),
+    splitRule: text('split_rule'),
+    privateNotes: text('private_notes'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledByUserId: uuid('cancelled_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    cancellationReason: text('cancellation_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -293,12 +298,17 @@ export const transactions = pgTable(
       sql`${table.type} IN ('income', 'expense', 'transfer', 'statement_payment')`,
     ),
     check(
+      'transactions_owner_or_shared',
+      sql`(${table.ownerUserId} IS NOT NULL OR ${table.splitRule} IS NOT NULL)`,
+    ),
+    check(
       'transactions_links_consistent',
       sql`(
-        (${table.type} = 'income' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NULL)
-        OR (${table.type} = 'expense' AND ${table.destinationFinancialAccountId} IS NULL AND ((${table.financialAccountId} IS NOT NULL AND ${table.statementId} IS NULL) OR (${table.financialAccountId} IS NULL AND ${table.statementId} IS NOT NULL)))
-        OR (${table.type} = 'transfer' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NOT NULL AND ${table.financialAccountId} <> ${table.destinationFinancialAccountId} AND ${table.statementId} IS NULL AND ${table.categoryId} IS NULL)
-        OR (${table.type} = 'statement_payment' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NOT NULL AND ${table.categoryId} IS NULL)
+        (${table.ownerUserId} IS NULL AND ${table.splitRule} IS NOT NULL AND ${table.type} IN ('income', 'expense') AND ${table.financialAccountId} IS NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NULL AND ${table.categoryId} IS NULL AND ${table.importedDocumentId} IS NULL AND ${table.privateNotes} IS NULL)
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'income' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NULL)
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'expense' AND ${table.destinationFinancialAccountId} IS NULL AND ((${table.financialAccountId} IS NOT NULL AND ${table.statementId} IS NULL) OR (${table.financialAccountId} IS NULL AND ${table.statementId} IS NOT NULL)))
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'transfer' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NOT NULL AND ${table.financialAccountId} <> ${table.destinationFinancialAccountId} AND ${table.statementId} IS NULL AND ${table.categoryId} IS NULL)
+        OR (${table.ownerUserId} IS NOT NULL AND ${table.type} = 'statement_payment' AND ${table.financialAccountId} IS NOT NULL AND ${table.destinationFinancialAccountId} IS NULL AND ${table.statementId} IS NOT NULL AND ${table.categoryId} IS NULL)
       )`,
     ),
     check(
@@ -312,6 +322,305 @@ export const transactions = pgTable(
           AND ${table.financialAccountId} IS NULL
           AND ${table.totalInstallments} >= 2
           AND ${table.installmentNumber} BETWEEN 1 AND ${table.totalInstallments}
+        )
+      )`,
+    ),
+    check(
+      'transactions_split_rule_valid',
+      sql`(${table.splitRule} IS NULL OR (${table.splitRule} IN ('equal', 'fixed_amount', 'percentage') AND ${table.type} IN ('income', 'expense')))`,
+    ),
+    check(
+      'transactions_private_notes_len',
+      sql`(${table.privateNotes} IS NULL OR length(${table.privateNotes}) <= 1000)`,
+    ),
+    check(
+      'transactions_cancelled_only_shared',
+      sql`(${table.cancelledAt} IS NULL OR ${table.splitRule} IS NOT NULL)`,
+    ),
+    check(
+      'transactions_cancellation_reason_len',
+      sql`(${table.cancellationReason} IS NULL OR length(btrim(${table.cancellationReason})) BETWEEN 1 AND 500)`,
+    ),
+  ],
+);
+
+export const transactionShares = pgTable(
+  'transaction_shares',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    transactionId: uuid('transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
+    participantUserId: uuid('participant_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    invitedEmailNormalized: text('invited_email_normalized').notNull(),
+    role: text('role').notNull(),
+    visibilityScope: text('visibility_scope').notNull().default('full'),
+    invitationStatus: text('invitation_status').notNull().default('pending'),
+    shareAmountCents: bigint('share_amount_cents', { mode: 'number' }).notNull(),
+    confirmedShareAmountCents: bigint('confirmed_share_amount_cents', { mode: 'number' }),
+    refundedShareAmountCents: bigint('refunded_share_amount_cents', { mode: 'number' })
+      .notNull()
+      .default(0),
+    sharePercentageBps: integer('share_percentage_bps'),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    privateNotes: text('private_notes'),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('transaction_shares_tx_email_uidx').on(
+      table.transactionId,
+      table.invitedEmailNormalized,
+    ),
+    uniqueIndex('transaction_shares_tx_participant_uidx')
+      .on(table.transactionId, table.participantUserId)
+      .where(sql`${table.participantUserId} IS NOT NULL`),
+    uniqueIndex('transaction_shares_tx_owner_role_uidx')
+      .on(table.transactionId)
+      .where(sql`${table.role} = 'owner'`),
+    index('transaction_shares_participant_status_idx').on(
+      table.participantUserId,
+      table.invitationStatus,
+    ),
+    index('transaction_shares_invited_email_unlinked_idx')
+      .on(table.invitedEmailNormalized)
+      .where(sql`${table.participantUserId} IS NULL`),
+    index('transaction_shares_owner_idx').on(table.ownerUserId),
+    check('transaction_shares_role_valid', sql`${table.role} IN ('owner', 'editor', 'viewer')`),
+    check(
+      'transaction_shares_visibility_valid',
+      sql`${table.visibilityScope} IN ('full', 'restricted')`,
+    ),
+    check(
+      'transaction_shares_visibility_by_role',
+      sql`(${table.role} = 'viewer' OR ${table.visibilityScope} = 'full')`,
+    ),
+    check(
+      'transaction_shares_status_valid',
+      sql`${table.invitationStatus} IN ('accepted', 'pending', 'declined', 'pending_reconfirmation')`,
+    ),
+    check(
+      'transaction_shares_owner_accepted',
+      sql`(
+        ${table.role} <> 'owner'
+        OR (${table.ownerUserId} IS NULL AND ${table.participantUserId} IS NULL AND ${table.invitationStatus} = 'accepted')
+        OR (${table.invitationStatus} IN ('accepted', 'pending_reconfirmation') AND ${table.participantUserId} = ${table.ownerUserId})
+      )`,
+    ),
+    check('transaction_shares_amount_positive', sql`${table.shareAmountCents} > 0`),
+    check(
+      'transaction_shares_confirmed_amount_positive',
+      sql`(${table.confirmedShareAmountCents} IS NULL OR ${table.confirmedShareAmountCents} > 0)`,
+    ),
+    check(
+      'transaction_shares_refunded_amount_range',
+      sql`${table.refundedShareAmountCents} >= 0 AND ${table.refundedShareAmountCents} <= ${table.shareAmountCents}`,
+    ),
+    check('transaction_shares_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check(
+      'transaction_shares_percentage_bps_valid',
+      sql`(${table.sharePercentageBps} IS NULL OR ${table.sharePercentageBps} BETWEEN 1 AND 9999)`,
+    ),
+    check(
+      'transaction_shares_email_valid',
+      sql`${table.invitedEmailNormalized} = lower(btrim(${table.invitedEmailNormalized})) AND position('@' in ${table.invitedEmailNormalized}) > 1`,
+    ),
+    check(
+      'transaction_shares_notes_len',
+      sql`(${table.privateNotes} IS NULL OR length(${table.privateNotes}) <= 1000)`,
+    ),
+  ],
+);
+
+export interface StoredAuditShareDiff {
+  shareId: string;
+  participantUserId: string | null;
+  displayName: string;
+  invitedEmail?: string;
+  role: 'owner' | 'editor' | 'viewer';
+  visibilityScope: 'full' | 'restricted';
+  shareAmountCentsBefore: number | null;
+  shareAmountCentsAfter: number | null;
+  sharePercentageBpsBefore?: number | null;
+  sharePercentageBpsAfter?: number | null;
+  statusBefore?: 'accepted' | 'pending' | 'declined' | 'pending_reconfirmation' | 'removed' | null;
+  statusAfter?: 'accepted' | 'pending' | 'declined' | 'pending_reconfirmation' | 'removed' | null;
+}
+
+export interface StoredAuditChanges {
+  description?: { before: string; after: string };
+  occurredOn?: { before: string; after: string };
+  totalAmountCents?: { before: number; after: number };
+  splitRule?: { before: 'equal' | 'fixed_amount' | 'percentage'; after: 'equal' | 'fixed_amount' | 'percentage' };
+  shares?: StoredAuditShareDiff[];
+  removedParticipant?: {
+    shareId: string;
+    participantUserId: string | null;
+    displayName: string;
+    shareAmountCentsBefore: number;
+  };
+  cancelled?: {
+    before: boolean;
+    after: boolean;
+    reason?: string | null;
+  };
+  ownerPrivate?: {
+    categoryId?: { before: string | null; after: string | null };
+    financialAccountId?: { before: string | null; after: string | null };
+    statementId?: { before: string | null; after: string | null };
+    importedDocumentId?: { before: string | null; after: string | null };
+    privateNotesChanged?: boolean;
+  };
+}
+
+export const auditEntries = pgTable(
+  'audit_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    entityType: text('entity_type').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    transactionId: uuid('transaction_id').references(() => transactions.id, {
+      onDelete: 'cascade',
+    }),
+    actorUserId: uuid('actor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    action: text('action').notNull(),
+    changes: jsonb('changes').$type<StoredAuditChanges>().notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('audit_entries_transaction_created_idx').on(table.transactionId, table.createdAt),
+    index('audit_entries_entity_created_idx').on(table.entityType, table.entityId, table.createdAt),
+    index('audit_entries_actor_idx').on(table.actorUserId),
+    check(
+      'audit_entries_entity_type_valid',
+      sql`${table.entityType} IN ('transaction', 'import_batch')`,
+    ),
+    check(
+      'audit_entries_action_valid',
+      sql`${table.action} IN (
+        'transaction_shared',
+        'share_accepted',
+        'share_declined',
+        'shared_updated',
+        'share_reconfirmed',
+        'participant_removed',
+        'shared_cancelled',
+        'refund_applied',
+        'imported_transaction_created',
+        'imported_transaction_updated'
+      )`,
+    ),
+  ],
+);
+
+export const settlements = pgTable(
+  'settlements',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    payerUserId: uuid('payer_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    receiverUserId: uuid('receiver_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    transactionId: uuid('transaction_id').references(() => transactions.id, {
+      onDelete: 'set null',
+    }),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    payerFinancialAccountId: uuid('payer_financial_account_id').references(
+      () => financialAccounts.id,
+      { onDelete: 'set null' },
+    ),
+    receiverFinancialAccountId: uuid('receiver_financial_account_id').references(
+      () => financialAccounts.id,
+      { onDelete: 'set null' },
+    ),
+    settledOn: date('settled_on', { mode: 'string' }).notNull(),
+    notes: text('notes'),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('settlements_payer_idx').on(table.payerUserId, table.settledOn),
+    index('settlements_receiver_idx').on(table.receiverUserId, table.settledOn),
+    index('settlements_transaction_idx')
+      .on(table.transactionId)
+      .where(sql`${table.transactionId} IS NOT NULL`),
+    check('settlements_amount_positive', sql`${table.amountCents} > 0`),
+    check('settlements_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check(
+      'settlements_distinct_parties',
+      sql`(${table.payerUserId} IS NULL OR ${table.receiverUserId} IS NULL OR ${table.payerUserId} <> ${table.receiverUserId})`,
+    ),
+    check(
+      'settlements_at_least_one_party',
+      sql`(${table.payerUserId} IS NOT NULL OR ${table.receiverUserId} IS NOT NULL)`,
+    ),
+    check(
+      'settlements_notes_len',
+      sql`(${table.notes} IS NULL OR length(${table.notes}) <= 500)`,
+    ),
+  ],
+);
+
+export const expenseAdjustments = pgTable(
+  'expense_adjustments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    originalTransactionId: uuid('original_transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    description: text('description').notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
+    occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+    financialAccountId: uuid('financial_account_id').references(() => financialAccounts.id, {
+      onDelete: 'cascade',
+    }),
+    statementId: uuid('statement_id').references(() => statements.id, {
+      onDelete: 'cascade',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('expense_adjustments_owner_tx_idx').on(table.ownerUserId, table.originalTransactionId),
+    index('expense_adjustments_owner_account_idx')
+      .on(table.ownerUserId, table.financialAccountId)
+      .where(sql`${table.financialAccountId} IS NOT NULL`),
+    index('expense_adjustments_owner_statement_idx')
+      .on(table.ownerUserId, table.statementId)
+      .where(sql`${table.statementId} IS NOT NULL`),
+    check('expense_adjustments_kind_valid', sql`${table.kind} IN ('refund', 'reimbursement')`),
+    check(
+      'expense_adjustments_description_not_empty',
+      sql`length(btrim(${table.description})) BETWEEN 1 AND 200`,
+    ),
+    check('expense_adjustments_amount_positive', sql`${table.amountCents} > 0`),
+    check('expense_adjustments_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check(
+      'expense_adjustments_destination_valid',
+      sql`(
+        (${table.kind} = 'reimbursement' AND ${table.financialAccountId} IS NOT NULL AND ${table.statementId} IS NULL)
+        OR (
+          ${table.kind} = 'refund'
+          AND (
+            (${table.financialAccountId} IS NOT NULL AND ${table.statementId} IS NULL)
+            OR (${table.financialAccountId} IS NULL AND ${table.statementId} IS NOT NULL)
+          )
         )
       )`,
     ),
@@ -511,6 +820,7 @@ export const accountBalancesView = pgView('v_account_balances', {
         END AS delta_cents
       FROM transactions
       WHERE financial_account_id IS NOT NULL
+        AND cancelled_at IS NULL
       UNION ALL
       SELECT
         owner_user_id,
@@ -519,11 +829,131 @@ export const accountBalancesView = pgView('v_account_balances', {
       FROM transactions
       WHERE type = 'transfer'
         AND destination_financial_account_id IS NOT NULL
+        AND cancelled_at IS NULL
+      UNION ALL
+      SELECT
+        payer_user_id AS owner_user_id,
+        payer_financial_account_id AS account_id,
+        -amount_cents AS delta_cents
+      FROM settlements
+      WHERE payer_user_id IS NOT NULL
+        AND payer_financial_account_id IS NOT NULL
+      UNION ALL
+      SELECT
+        receiver_user_id AS owner_user_id,
+        receiver_financial_account_id AS account_id,
+        amount_cents AS delta_cents
+      FROM settlements
+      WHERE receiver_user_id IS NOT NULL
+        AND receiver_financial_account_id IS NOT NULL
+      UNION ALL
+      SELECT
+        ea.owner_user_id,
+        ea.financial_account_id AS account_id,
+        ea.amount_cents AS delta_cents
+      FROM expense_adjustments ea
+      INNER JOIN transactions t
+        ON t.id = ea.original_transaction_id
+      WHERE ea.financial_account_id IS NOT NULL
+        AND t.cancelled_at IS NULL
     ) raw_flows
     GROUP BY owner_user_id, account_id
   ) flows
     ON flows.account_id = fa.id
    AND flows.owner_user_id = fa.owner_user_id
+`);
+
+export const effectivePersonalTransactionsView = pgView('v_effective_personal_transactions', {
+  ownerUserId: uuid('owner_user_id').notNull(),
+  occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+  type: text('type').notNull(),
+  categoryId: uuid('category_id'),
+  effectiveAmountCents: bigint('effective_amount_cents', { mode: 'number' }).notNull(),
+}).as(sql`
+  -- Private (non-shared) transactions belong 100% to their Owner, net of any linked Refunds & Reimbursements.
+  SELECT
+    t.owner_user_id,
+    t.occurred_on,
+    t.type,
+    t.category_id,
+    CASE
+      WHEN t.type = 'expense' THEN GREATEST(
+        0,
+        t.amount_cents - COALESCE((
+          SELECT SUM(ea.amount_cents)
+          FROM expense_adjustments ea
+          WHERE ea.original_transaction_id = t.id
+        ), 0)
+      )::bigint
+      ELSE t.amount_cents::bigint
+    END AS effective_amount_cents
+  FROM transactions t
+  WHERE t.owner_user_id IS NOT NULL
+    AND t.type IN ('income', 'expense')
+    AND t.cancelled_at IS NULL
+    AND t.split_rule IS NULL
+  UNION ALL
+  -- Shared transactions: Owner's effective personal share = net transaction amount (after refunds & owner reimbursements)
+  -- minus net confirmed non-owner shares (after proportional participant refunds).
+  SELECT
+    t.owner_user_id,
+    t.occurred_on,
+    t.type,
+    t.category_id,
+    CASE
+      WHEN t.type = 'expense' THEN GREATEST(
+        0,
+        t.amount_cents
+        - COALESCE((
+          SELECT SUM(ea.amount_cents)
+          FROM expense_adjustments ea
+          WHERE ea.original_transaction_id = t.id
+        ), 0)
+        - COALESCE((
+          SELECT SUM(GREATEST(0, gs.confirmed_share_amount_cents - gs.refunded_share_amount_cents))
+          FROM transaction_shares gs
+          WHERE gs.transaction_id = t.id
+            AND gs.role <> 'owner'
+            AND gs.invitation_status IN ('accepted', 'pending_reconfirmation')
+            AND gs.confirmed_share_amount_cents IS NOT NULL
+        ), 0)
+      )::bigint
+      ELSE GREATEST(
+        0,
+        t.amount_cents
+        - COALESCE((
+          SELECT SUM(gs.confirmed_share_amount_cents)
+          FROM transaction_shares gs
+          WHERE gs.transaction_id = t.id
+            AND gs.role <> 'owner'
+            AND gs.invitation_status IN ('accepted', 'pending_reconfirmation')
+            AND gs.confirmed_share_amount_cents IS NOT NULL
+        ), 0)
+      )::bigint
+    END AS effective_amount_cents
+  FROM transactions t
+  WHERE t.owner_user_id IS NOT NULL
+    AND t.type IN ('income', 'expense')
+    AND t.cancelled_at IS NULL
+    AND t.split_rule IS NOT NULL
+  UNION ALL
+  -- Shared transactions: Non-owner participant's confirmed individual share net of proportional refunds.
+  SELECT
+    ts.participant_user_id AS owner_user_id,
+    t.occurred_on,
+    t.type,
+    ts.category_id,
+    GREATEST(0, ts.confirmed_share_amount_cents - ts.refunded_share_amount_cents)::bigint AS effective_amount_cents
+  FROM transaction_shares ts
+  INNER JOIN transactions t
+    ON t.id = ts.transaction_id
+  WHERE t.type IN ('income', 'expense')
+    AND t.cancelled_at IS NULL
+    AND t.split_rule IS NOT NULL
+    AND ts.role <> 'owner'
+    AND ts.participant_user_id IS NOT NULL
+    AND ts.invitation_status IN ('accepted', 'pending_reconfirmation')
+    AND ts.confirmed_share_amount_cents IS NOT NULL
 `);
 
 export const monthlyCashflowSummaryView = pgView('v_monthly_cashflow_summary', {
@@ -535,21 +965,20 @@ export const monthlyCashflowSummaryView = pgView('v_monthly_cashflow_summary', {
   netBalanceCents: bigint('net_balance_cents', { mode: 'number' }).notNull(),
 }).as(sql`
   SELECT
-    owner_user_id,
-    EXTRACT(YEAR FROM occurred_on)::integer AS reference_year,
-    EXTRACT(MONTH FROM occurred_on)::integer AS reference_month,
-    COALESCE(SUM(amount_cents) FILTER (WHERE type = 'income'), 0)::bigint AS total_income_cents,
-    COALESCE(SUM(amount_cents) FILTER (WHERE type = 'expense'), 0)::bigint AS total_expense_cents,
+    effective.owner_user_id,
+    EXTRACT(YEAR FROM effective.occurred_on)::integer AS reference_year,
+    EXTRACT(MONTH FROM effective.occurred_on)::integer AS reference_month,
+    COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'income'), 0)::bigint AS total_income_cents,
+    COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'expense'), 0)::bigint AS total_expense_cents,
     (
-      COALESCE(SUM(amount_cents) FILTER (WHERE type = 'income'), 0)
-      - COALESCE(SUM(amount_cents) FILTER (WHERE type = 'expense'), 0)
+      COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'income'), 0)
+      - COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'expense'), 0)
     )::bigint AS net_balance_cents
-  FROM transactions
-  WHERE type IN ('income', 'expense')
+  FROM v_effective_personal_transactions effective
   GROUP BY
-    owner_user_id,
-    EXTRACT(YEAR FROM occurred_on)::integer,
-    EXTRACT(MONTH FROM occurred_on)::integer
+    effective.owner_user_id,
+    EXTRACT(YEAR FROM effective.occurred_on)::integer,
+    EXTRACT(MONTH FROM effective.occurred_on)::integer
 `);
 
 export const monthlyExpensesByCategoryView = pgView('v_monthly_expenses_by_category', {
@@ -562,24 +991,104 @@ export const monthlyExpensesByCategoryView = pgView('v_monthly_expenses_by_categ
   transactionCount: integer('transaction_count').notNull(),
 }).as(sql`
   SELECT
-    t.owner_user_id,
-    EXTRACT(YEAR FROM t.occurred_on)::integer AS reference_year,
-    EXTRACT(MONTH FROM t.occurred_on)::integer AS reference_month,
-    t.category_id,
+    effective.owner_user_id,
+    EXTRACT(YEAR FROM effective.occurred_on)::integer AS reference_year,
+    EXTRACT(MONTH FROM effective.occurred_on)::integer AS reference_month,
+    effective.category_id,
     COALESCE(c.name, 'Sem categoria') AS category_name,
-    SUM(t.amount_cents)::bigint AS total_expense_cents,
+    SUM(effective.effective_amount_cents)::bigint AS total_expense_cents,
     COUNT(*)::integer AS transaction_count
-  FROM transactions t
+  FROM v_effective_personal_transactions effective
   LEFT JOIN categories c
-    ON c.id = t.category_id
-   AND c.owner_user_id = t.owner_user_id
-  WHERE t.type = 'expense'
+    ON c.id = effective.category_id
+   AND c.owner_user_id = effective.owner_user_id
+  WHERE effective.type = 'expense'
+    AND effective.effective_amount_cents > 0
   GROUP BY
-    t.owner_user_id,
-    EXTRACT(YEAR FROM t.occurred_on)::integer,
-    EXTRACT(MONTH FROM t.occurred_on)::integer,
-    t.category_id,
+    effective.owner_user_id,
+    EXTRACT(YEAR FROM effective.occurred_on)::integer,
+    EXTRACT(MONTH FROM effective.occurred_on)::integer,
+    effective.category_id,
     COALESCE(c.name, 'Sem categoria')
+`);
+
+export const participantBalancesView = pgView('v_participant_balances', {
+  userId: uuid('user_id').notNull(),
+  counterpartyUserId: uuid('counterparty_user_id').notNull(),
+  counterpartyName: text('counterparty_name').notNull(),
+  netBalanceCents: bigint('net_balance_cents', { mode: 'number' }).notNull(),
+}).as(sql`
+  SELECT
+    ledger.user_id,
+    ledger.counterparty_user_id,
+    COALESCE(u.name, 'Usuário removido') AS counterparty_name,
+    SUM(ledger.delta_cents)::bigint AS net_balance_cents
+  FROM (
+    -- Shared expense: guest owes owner their confirmed share net of proportional refunds.
+    -- Shared income: owner owes guest their confirmed share.
+    SELECT
+      t.owner_user_id AS user_id,
+      ts.participant_user_id AS counterparty_user_id,
+      CASE
+        WHEN t.type = 'expense' THEN GREATEST(0, ts.confirmed_share_amount_cents - ts.refunded_share_amount_cents)
+        WHEN t.type = 'income' THEN -ts.confirmed_share_amount_cents
+        ELSE 0
+      END::bigint AS delta_cents
+    FROM transaction_shares ts
+    INNER JOIN transactions t
+      ON t.id = ts.transaction_id
+    WHERE t.owner_user_id IS NOT NULL
+      AND t.cancelled_at IS NULL
+      AND t.split_rule IS NOT NULL
+      AND t.type IN ('income', 'expense')
+      AND ts.role <> 'owner'
+      AND ts.participant_user_id IS NOT NULL
+      AND ts.invitation_status IN ('accepted', 'pending_reconfirmation')
+      AND ts.confirmed_share_amount_cents IS NOT NULL
+    UNION ALL
+    SELECT
+      ts.participant_user_id AS user_id,
+      t.owner_user_id AS counterparty_user_id,
+      CASE
+        WHEN t.type = 'expense' THEN -GREATEST(0, ts.confirmed_share_amount_cents - ts.refunded_share_amount_cents)
+        WHEN t.type = 'income' THEN ts.confirmed_share_amount_cents
+        ELSE 0
+      END::bigint AS delta_cents
+    FROM transaction_shares ts
+    INNER JOIN transactions t
+      ON t.id = ts.transaction_id
+    WHERE t.owner_user_id IS NOT NULL
+      AND t.cancelled_at IS NULL
+      AND t.split_rule IS NOT NULL
+      AND t.type IN ('income', 'expense')
+      AND ts.role <> 'owner'
+      AND ts.participant_user_id IS NOT NULL
+      AND ts.invitation_status IN ('accepted', 'pending_reconfirmation')
+      AND ts.confirmed_share_amount_cents IS NOT NULL
+    UNION ALL
+    -- Settlement: payer pays receiver (+ for payer, - for receiver).
+    SELECT
+      s.payer_user_id AS user_id,
+      s.receiver_user_id AS counterparty_user_id,
+      s.amount_cents::bigint AS delta_cents
+    FROM settlements s
+    WHERE s.payer_user_id IS NOT NULL
+      AND s.receiver_user_id IS NOT NULL
+    UNION ALL
+    SELECT
+      s.receiver_user_id AS user_id,
+      s.payer_user_id AS counterparty_user_id,
+      (-s.amount_cents)::bigint AS delta_cents
+    FROM settlements s
+    WHERE s.payer_user_id IS NOT NULL
+      AND s.receiver_user_id IS NOT NULL
+  ) ledger
+  LEFT JOIN users u
+    ON u.id = ledger.counterparty_user_id
+  GROUP BY
+    ledger.user_id,
+    ledger.counterparty_user_id,
+    COALESCE(u.name, 'Usuário removido')
 `);
 
 export const statementSummariesView = pgView('v_statement_summaries', {
@@ -595,6 +1104,7 @@ export const statementSummariesView = pgView('v_statement_summaries', {
   dueDate: date('due_date', { mode: 'string' }).notNull(),
   status: text('status').notNull(),
   totalExpensesCents: bigint('total_expenses_cents', { mode: 'number' }).notNull(),
+  refundCreditsCents: bigint('refund_credits_cents', { mode: 'number' }).notNull(),
   paidAmountCents: bigint('paid_amount_cents', { mode: 'number' }).notNull(),
   remainingBalanceCents: bigint('remaining_balance_cents', { mode: 'number' }).notNull(),
 }).as(sql`
@@ -611,18 +1121,22 @@ export const statementSummariesView = pgView('v_statement_summaries', {
     s.due_date,
     CASE
       WHEN COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0) > 0
-        AND COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)
-          >= COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)
+        AND (
+          COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)
+          + COALESCE(ref.refund_credits_cents, 0)
+        ) >= COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)
         THEN 'paid'
       WHEN (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date > s.closing_date
         THEN 'closed'
       ELSE 'open'
     END AS status,
     COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total_expenses_cents,
+    COALESCE(ref.refund_credits_cents, 0)::bigint AS refund_credits_cents,
     COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)::bigint AS paid_amount_cents,
     (
       COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)
       - COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)
+      - COALESCE(ref.refund_credits_cents, 0)
     )::bigint AS remaining_balance_cents
   FROM statements s
   INNER JOIN credit_cards cc
@@ -631,6 +1145,22 @@ export const statementSummariesView = pgView('v_statement_summaries', {
   LEFT JOIN transactions t
     ON t.statement_id = s.id
    AND t.owner_user_id = s.owner_user_id
+   AND t.cancelled_at IS NULL
+  LEFT JOIN (
+    SELECT
+      ea.statement_id,
+      ea.owner_user_id,
+      SUM(ea.amount_cents)::bigint AS refund_credits_cents
+    FROM expense_adjustments ea
+    INNER JOIN transactions orig
+      ON orig.id = ea.original_transaction_id
+    WHERE ea.kind = 'refund'
+      AND ea.statement_id IS NOT NULL
+      AND orig.cancelled_at IS NULL
+    GROUP BY ea.statement_id, ea.owner_user_id
+  ) ref
+    ON ref.statement_id = s.id
+   AND ref.owner_user_id = s.owner_user_id
   GROUP BY
     s.id,
     s.owner_user_id,
@@ -641,7 +1171,8 @@ export const statementSummariesView = pgView('v_statement_summaries', {
     s.reference_year,
     s.reference_month,
     s.closing_date,
-    s.due_date
+    s.due_date,
+    ref.refund_credits_cents
 `);
 
 export type UserRecord = typeof users.$inferSelect;
@@ -652,6 +1183,10 @@ export type StatementRecord = typeof statements.$inferSelect;
 export type CategoryRecord = typeof categories.$inferSelect;
 export type InstallmentPurchaseRecord = typeof installmentPurchases.$inferSelect;
 export type TransactionRecord = typeof transactions.$inferSelect;
+export type TransactionShareRecord = typeof transactionShares.$inferSelect;
+export type AuditEntryRecord = typeof auditEntries.$inferSelect;
+export type SettlementRecord = typeof settlements.$inferSelect;
+export type ExpenseAdjustmentRecord = typeof expenseAdjustments.$inferSelect;
 export type ImportedDocumentRecord = typeof importedDocuments.$inferSelect;
 export type ImportBatchRecord = typeof importBatches.$inferSelect;
 export type ImportBatchItemRecord = typeof importBatchItems.$inferSelect;

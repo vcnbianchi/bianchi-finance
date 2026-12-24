@@ -25,6 +25,7 @@ import {
   ChevronLeftRegular,
   ChevronRightRegular,
   PaymentFilled,
+  PeopleFilled,
   TagFilled,
 } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
@@ -487,8 +488,11 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                             {formatIsoDateBr(stmt.dueDate)}
                           </span>
                           <span className={sharedStyles.rowMeta}>
-                            Compras: {formatCentsBrl(stmt.totalExpensesCents)} · Pago:{' '}
-                            {formatCentsBrl(stmt.paidAmountCents)}
+                            Compras: {formatCentsBrl(stmt.totalExpensesCents)}
+                            {(stmt.refundCreditsCents ?? 0) > 0
+                              ? ` · Estornos: -${formatCentsBrl(stmt.refundCreditsCents!)}`
+                              : ''}{' '}
+                            · Pago: {formatCentsBrl(stmt.paidAmountCents)}
                           </span>
                         </div>
                       </div>
@@ -517,6 +521,54 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
               )}
             </section>
           </div>
+
+          <section className={sharedStyles.listCard} aria-label="Saldos entre participantes">
+            <div className={styles.sectionHeader}>
+              <div className={styles.sectionTitleGroup}>
+                <span className={styles.sectionIcon} aria-hidden="true">
+                  <PeopleFilled />
+                </span>
+                <h2 className={styles.sectionTitle}>Saldos Compartilhados</h2>
+              </div>
+              <Button appearance="subtle" size="small" onClick={() => onNavigate('/shared')}>
+                Gerenciar acertos
+              </Button>
+            </div>
+
+            <span className={sharedStyles.rowMeta}>
+              A receber: <strong>{formatCentsBrl(dashboard.totalReceivableCents)}</strong> · A pagar:{' '}
+              <strong>{formatCentsBrl(dashboard.totalPayableCents)}</strong>
+            </span>
+
+            {dashboard.participantBalances.length === 0 ? (
+              <div className={styles.emptyState}>
+                <Body1>Nenhum saldo pendente entre participantes.</Body1>
+              </div>
+            ) : (
+              dashboard.participantBalances.map((item) => {
+                const isReceivable = item.netBalanceCents > 0;
+                return (
+                  <div key={item.counterpartyUserId} className={sharedStyles.rowItem}>
+                    <div className={styles.rowInfo}>
+                      <span className={sharedStyles.rowTitle}>{item.counterpartyName}</span>
+                      <span className={sharedStyles.rowMeta}>
+                        {isReceivable ? 'Você tem a receber' : 'Você tem a pagar'}
+                      </span>
+                    </div>
+                    <span
+                      className={mergeClasses(
+                        styles.rowAmount,
+                        !isReceivable && styles.rowAmountNegative,
+                      )}
+                    >
+                      {isReceivable ? '+' : '-'}
+                      {formatCentsBrl(Math.abs(item.netBalanceCents))}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </section>
 
           <section className={sharedStyles.listCard} aria-label="Despesas por categoria no mês">
             <div className={styles.sectionHeader}>

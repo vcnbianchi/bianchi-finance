@@ -7,7 +7,7 @@ import {
   type FinancialAccountType,
   type StatementStatus,
 } from '@bianchi-finance/shared';
-import { and, asc, desc, eq, gt, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
@@ -15,6 +15,7 @@ import {
   accountBalancesView,
   monthlyCashflowSummaryView,
   monthlyExpensesByCategoryView,
+  participantBalancesView,
   statementSummariesView,
 } from '../../db/schema.js';
 
@@ -69,59 +70,73 @@ export async function registerReportingRoutes(
 
     const actorUserId = request.authUser!.id;
 
-    const [accountRows, summaryRows, categoryRows, statementRows] = await Promise.all([
-      db
-        .select()
-        .from(accountBalancesView)
-        .where(
-          and(
-            eq(accountBalancesView.ownerUserId, actorUserId),
-            isNull(accountBalancesView.archivedAt),
-          ),
-        )
-        .orderBy(asc(accountBalancesView.name)),
-      db
-        .select()
-        .from(monthlyCashflowSummaryView)
-        .where(
-          and(
-            eq(monthlyCashflowSummaryView.ownerUserId, actorUserId),
-            eq(monthlyCashflowSummaryView.referenceYear, referenceYear),
-            eq(monthlyCashflowSummaryView.referenceMonth, referenceMonth),
-          ),
-        )
-        .limit(1),
-      db
-        .select()
-        .from(monthlyExpensesByCategoryView)
-        .where(
-          and(
-            eq(monthlyExpensesByCategoryView.ownerUserId, actorUserId),
-            eq(monthlyExpensesByCategoryView.referenceYear, referenceYear),
-            eq(monthlyExpensesByCategoryView.referenceMonth, referenceMonth),
-          ),
-        )
-        .orderBy(
-          desc(monthlyExpensesByCategoryView.totalExpenseCents),
-          asc(monthlyExpensesByCategoryView.categoryName),
-        ),
-      db
-        .select()
-        .from(statementSummariesView)
-        .where(
-          and(
-            eq(statementSummariesView.ownerUserId, actorUserId),
-            eq(statementSummariesView.referenceYear, referenceYear),
-            eq(statementSummariesView.referenceMonth, referenceMonth),
-            or(
-              isNull(statementSummariesView.creditCardArchivedAt),
-              gt(statementSummariesView.totalExpensesCents, 0),
-              gt(statementSummariesView.paidAmountCents, 0),
+    const [accountRows, summaryRows, categoryRows, statementRows, participantBalanceRows] =
+      await Promise.all([
+        db
+          .select()
+          .from(accountBalancesView)
+          .where(
+            and(
+              eq(accountBalancesView.ownerUserId, actorUserId),
+              isNull(accountBalancesView.archivedAt),
             ),
+          )
+          .orderBy(asc(accountBalancesView.name)),
+        db
+          .select()
+          .from(monthlyCashflowSummaryView)
+          .where(
+            and(
+              eq(monthlyCashflowSummaryView.ownerUserId, actorUserId),
+              eq(monthlyCashflowSummaryView.referenceYear, referenceYear),
+              eq(monthlyCashflowSummaryView.referenceMonth, referenceMonth),
+            ),
+          )
+          .limit(1),
+        db
+          .select()
+          .from(monthlyExpensesByCategoryView)
+          .where(
+            and(
+              eq(monthlyExpensesByCategoryView.ownerUserId, actorUserId),
+              eq(monthlyExpensesByCategoryView.referenceYear, referenceYear),
+              eq(monthlyExpensesByCategoryView.referenceMonth, referenceMonth),
+            ),
+          )
+          .orderBy(
+            desc(monthlyExpensesByCategoryView.totalExpenseCents),
+            asc(monthlyExpensesByCategoryView.categoryName),
           ),
-        )
-        .orderBy(asc(statementSummariesView.dueDate), asc(statementSummariesView.creditCardName)),
-    ]);
+        db
+          .select()
+          .from(statementSummariesView)
+          .where(
+            and(
+              eq(statementSummariesView.ownerUserId, actorUserId),
+              eq(statementSummariesView.referenceYear, referenceYear),
+              eq(statementSummariesView.referenceMonth, referenceMonth),
+              or(
+                isNull(statementSummariesView.creditCardArchivedAt),
+                gt(statementSummariesView.totalExpensesCents, 0),
+                gt(statementSummariesView.paidAmountCents, 0),
+              ),
+            ),
+          )
+          .orderBy(
+            asc(statementSummariesView.dueDate),
+            asc(statementSummariesView.creditCardName),
+          ),
+        db
+          .select()
+          .from(participantBalancesView)
+          .where(
+            and(
+              eq(participantBalancesView.userId, actorUserId),
+              ne(participantBalancesView.netBalanceCents, 0),
+            ),
+          )
+          .orderBy(sql`ABS(${participantBalancesView.netBalanceCents}) DESC`),
+      ]);
 
     const accounts = accountRows.map((row) => ({
       id: row.financialAccountId,
@@ -163,6 +178,7 @@ export async function registerReportingRoutes(
       dueDate: row.dueDate,
       status: row.status as StatementStatus,
       totalExpensesCents: Number(row.totalExpensesCents),
+      refundCreditsCents: Number(row.refundCreditsCents),
       paidAmountCents: Number(row.paidAmountCents),
       remainingBalanceCents: Number(row.remainingBalanceCents),
     }));
@@ -173,6 +189,21 @@ export async function registerReportingRoutes(
     );
     const totalStatementsRemainingCents = statements.reduce(
       (sum, stmt) => sum + stmt.remainingBalanceCents,
+      0,
+    );
+
+    const participantBalances = participantBalanceRows.map((row) => ({
+      counterpartyUserId: row.counterpartyUserId,
+      counterpartyName: row.counterpartyName,
+      netBalanceCents: Number(row.netBalanceCents),
+    }));
+
+    const totalReceivableCents = participantBalances.reduce(
+      (sum, item) => (item.netBalanceCents > 0 ? sum + item.netBalanceCents : sum),
+      0,
+    );
+    const totalPayableCents = participantBalances.reduce(
+      (sum, item) => (item.netBalanceCents < 0 ? sum + Math.abs(item.netBalanceCents) : sum),
       0,
     );
 
@@ -187,6 +218,9 @@ export async function registerReportingRoutes(
       statements,
       totalStatementsExpensesCents,
       totalStatementsRemainingCents,
+      participantBalances,
+      totalReceivableCents,
+      totalPayableCents,
     };
 
     return reply.status(200).send(response);

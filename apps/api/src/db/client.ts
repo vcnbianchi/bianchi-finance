@@ -7,6 +7,10 @@ export interface DatabaseClient {
   db: ReturnType<typeof drizzle<typeof schema>>;
 }
 
+export type DbExecutor =
+  | DatabaseClient['db']
+  | Parameters<Parameters<DatabaseClient['db']['transaction']>[0]>[0];
+
 export function createDatabaseClient(connectionString: string): DatabaseClient {
   const pool = new Pool({
     connectionString,

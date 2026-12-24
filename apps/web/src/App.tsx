@@ -10,6 +10,7 @@ import { HealthStatusPage } from './pages/HealthStatusPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SharedTransactionsPage } from './pages/SharedTransactionsPage';
 import { SupportPage } from './pages/SupportPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { fetchCurrentUser, logoutSession } from './services/authClient';
@@ -17,6 +18,7 @@ import { fetchCurrentUser, logoutSession } from './services/authClient';
 const AUTH_PATHS = new Set<AppRoutePath>([
   '/',
   '/transactions',
+  '/shared',
   '/accounts',
   '/credit-cards',
   '/categories',
@@ -112,6 +114,9 @@ export function App() {
       case '/transactions':
         pageContent = <TransactionsPage csrfToken={csrfToken} />;
         break;
+      case '/shared':
+        pageContent = <SharedTransactionsPage csrfToken={csrfToken} />;
+        break;
       case '/accounts':
         pageContent = <AccountsPage csrfToken={csrfToken} />;
         break;
@@ -128,7 +133,17 @@ export function App() {
         pageContent = <SupportPage onNavigate={navigate} />;
         break;
       case '/settings':
-        pageContent = <SettingsPage user={user} csrfToken={csrfToken} />;
+        pageContent = (
+          <SettingsPage
+            user={user}
+            csrfToken={csrfToken}
+            onAccountDeleted={() => {
+              setUser(null);
+              setCsrfToken(null);
+              navigate('/login');
+            }}
+          />
+        );
         break;
       default:
         pageContent = <DashboardPage user={user} onNavigate={navigate} />;

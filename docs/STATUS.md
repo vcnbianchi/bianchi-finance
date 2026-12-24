@@ -4,21 +4,21 @@
 
 ## 1. Objetivo atual
 
-**Fatia M2 concluída (`TASK-007` e `TASK-008`).** Preparar o início da **Fatia M3** (Compartilhamento Controlado e Permissões Assimétricas) com a próxima tarefa `Ready`: [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md), após reavaliar `DP-04` (ativação de RLS no PostgreSQL).
+**MVP completo (`TASK-001`–`TASK-014`) concluído e verificado (2026-12-23):** todas as 4 fatias verticais (`M1`–`M4`), a suíte E2E (`Playwright`), a matriz de segurança (`SEC-01`–`SEC-10` e 8 cenários obrigatórios) e o procedimento real de backup criptografado/restauração isolada (`DP-05`) foram implementados, revisados e aprovados com evidências reais.
 
 ## 2. Tarefa em andamento
 
-Nenhuma tarefa em andamento no momento.
+- Nenhuma tarefa em andamento no momento.
 
 ## 3. Última entrega concluída
 
-**[`TASK-008`](../tasks/TASK-008-pdf-extraction-import-batch.md) — Extrator desacoplado (`DocumentExtractorPort`) e revisão de `Import Batch` com duplicidades — Fecha a Fatia M2 (`Status: Done`, 2026-12-23):**
+**[`TASK-014`](../tasks/TASK-014-e2e-security-backup-verification.md) — Suíte E2E (Playwright), verificação dos 8 cenários de segurança e backup/restauração (`DP-05`) — Fecha o MVP (`Status: Done`, 2026-12-23):**
 
-- Definida interface substituível `DocumentExtractorPort` (`ADR-0004`) e implementado `DeterministicPdfExtractor` com `unpdf` (limites de 50 páginas, 500k caracteres de texto extraído e timeout de 10s com destruição segura de `loadingTask`, suporte a faturas, extratos incluindo `R$ -`/`R$ +` e cupons fiscais em `pt-BR`/`BRL`) + camada de validação estrita/anti-XSS `validateExtractionOutput` (`SEC-08`, Cenário 7).
-- Criadas e endurecidas as tabelas `import_batches` (`warnings` nativo `jsonb`), `import_batch_items` (`currency_code = 'BRL'` + `CHECK` proibindo `income` em cartão) e coluna nullable `transactions.imported_document_id` (`ON DELETE SET NULL`) nas migrações `0009_dapper_jocasta.sql` e `0010_concerned_mulholland_black.sql` (aplicadas em `bianchi_finance` e `bianchi_finance_test`), com índice único `(owner_user_id, idempotency_key)` impedindo confirmação dupla.
-- Implementado módulo de revisão de `Import Batch` (`POST /imported-documents/:id/import-batch`, `GET /import-batches`, `GET /import-batches/:id`, `PATCH /import-batches/:id/items/:itemId`, `POST /import-batches/:id/confirm`, `POST /import-batches/:id/cancel`) via fachada limpa `ledgerImportFacade.ts` (`ADR-0002`), `duplicateMatcher.ts`, detecção de duplicidades em 3 camadas (alerta `SHA-256`, heurística `possible_duplicate` recalculada também ao editar itens e confirmação atômica idempotente com `SELECT ... FOR UPDATE`), além da política `DP-03` atômica (`FOR UPDATE` no cancelamento imediato, auto-cancelamento ao excluir PDF aberto e rotina `cleanupAbandonedImportBatches` de 7 dias em `server.ts`).
-- Criado fluxo completo de revisão em `apps/web` (`ImportBatchReviewPanel.tsx`, `ImportBatchItemRow.tsx`, `destinationSelect.ts`, `DocumentsPage.tsx` com destino padrão opcional na extração, `documentsClient.ts` e proxy `/import-batches`) com flush de edições pendentes antes de confirmar e chave de idempotência estável *(etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário)*.
-- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`) e `pnpm test` (**63/63** passando), com todos os apontamentos do `$ponytail-review` e `$code-review` (Standards e Spec) resolvidos.
+- Configurado `Playwright` (`playwright.config.ts`, `e2e/helpers.ts`, `e2e/mvp-journeys.spec.ts`) executando API e Web contra banco/bucket de teste isolados (`bianchi_finance_test` / `bianchi-finance-documents-test`) com **4/4 jornadas críticas do MVP aprovadas** em Chromium real (M1 completo com cadastro/logout/login, contas, cartões, categorias, parcelamentos, transferências, pagamento de fatura e Dashboard; M2 com upload PDF sintético, edição na revisão do `Import Batch`, alerta de duplicidade `SHA-256` + badge de item, cancelamento `DP-03` e exclusão física preservando transações; M3 com 3 usuários simultâneos validando privacidade visual `Viewer restricted` / `Editor`, reconfirmação `DP-01`, `Audit Entry` filtrado e `Settlement`; M4 com `Refund`/`Reimbursement` bruto vs. líquido e exclusão definitiva de conta com anonimização `"Usuário removido"`).
+- Corrigidos dois bugs reais descobertos pela suíte E2E: proxy Vite faltante para `/shared-balances` e `/settlements` (`apps/web/vite.config.ts`) e atributo `aria-hidden="true"` residual em `#root` após fechar o diálogo modal de exclusão definitiva de conta (`SettingsPage.tsx`).
+- Consolidada e fechada 100% da matriz `SEC-01`–`SEC-10` e dos 8 cenários obrigatórios em [`docs/SECURITY.md`](./SECURITY.md) (incluindo cookie `Secure` em produção, logs reais de `/auth/register` e `/auth/login` sem vazamento, e cobertura `404` anti-IDOR completa nas mutações de cartões e categorias).
+- Implementada rotina de backup criptografado em **AES-256-GCM** com chave dedicada (`BACKUP_ENCRYPTION_KEY`), `PGPASSWORD` injetado exclusivamente via `env`, bundle S3 binário com checksum `SHA-256` por objeto, retenção rotativa de 30 dias (`DP-05`) e verificação de restauração em banco PostgreSQL temporário isolado com **paridade exata nas 15 tabelas do MVP** e verificação das 4 views core (`apps/api/src/scripts/backupCrypto.ts`, `pgCli.ts`, `backup.ts`, `restoreVerify.ts`, `backupCrypto.test.ts` e [`docs/OPERATIONS_BACKUP.md`](./OPERATIONS_BACKUP.md)).
+- Validados `pnpm typecheck` (`4/4`), `pnpm build` (`3/3`), `pnpm test` (**86/86**), `pnpm test:e2e` (**4/4**) e execução real de `pnpm backup` + `pnpm backup:verify` (`tableCountParityVerified: true`), após resolução de 100% dos apontamentos de `$ponytail-review` e `$code-review` (`Standards` e `Spec`).
 
 ## 4. Bloqueios
 
@@ -26,25 +26,23 @@ Nenhum bloqueio técnico no momento.
 
 ## 5. Decisões pendentes
 
-- **Sincronização pendente no Paper:** sincronizar no Paper as telas entregues com etapa pulada a pedido (`Revisão de Import Batch`, `Documentos`, `Dashboard`, `Transações`, fluxo parcelado e modal de detalhes da compra parcelada) além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`).
-- Antes de iniciar [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) (Fatia M3): reavaliar `DP-04` (ativação de RLS no PostgreSQL).
+- **Sincronização pendente no Paper:** sincronizar no Paper as telas entregues com a etapa de prototipagem pulada por instrução explícita do usuário (`Exclusão de conta em Configurações`, `Estorno / Reembolso e exibição bruto vs. líquido`, `Saldos Compartilhados e Acertos`, `Histórico de alterações / Reconfirmação / Cancelamento`, `Compartilhadas`, modal de compartilhamento, `Revisão de Import Batch`, `Documentos`, `Dashboard`, `Transações`, fluxo parcelado e modal de detalhes da compra parcelada) além das pendências anteriores (`Tela de Configurações`, `Menus Flutuantes` e `Modais`).
+- _`DP-04` (RLS no PostgreSQL) reavaliada em 2026-12-23: mantida sem RLS durante o MVP e registrada como tarefa pós-MVP em [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md)._
 
 ## 6. Próximas tarefas
 
-- **Pronta agora (`Ready` — Fatia M3):** [`TASK-009`](../tasks/TASK-009-shared-transactions-permissions.md) — Compartilhamento de transações, `Share Invitation`, `Split Rule` e **Field Projector** *(reavaliar `DP-04` antes de codificar)*.
-- **Sequência da Fatia M3–M4 e E2E (`Backlog`):** `TASK-010` a `TASK-014` (ver [`docs/ROADMAP.md`](./ROADMAP.md)).
+- **Pós-MVP (`Backlog` — fora do escopo do MVP, aguardando priorização do usuário):** [`TASK-015`](../tasks/TASK-015-postgresql-rls-defense-in-depth.md) — Defesa em profundidade com PostgreSQL *Row-Level Security* (RLS).
 
 ## 7. Estado dos testes
 
-- **Última execução (`mise exec -- pnpm test` via Turborepo, Vitest 3.2.7):** **63/63 testes passando** (`@bianchi-finance/shared`: 6, `@bianchi-finance/api`: 50 com PostgreSQL, MinIO e `unpdf` reais em Docker cobrindo `/health`, `CA-01`, `CA-02`, `CA-03`, `CA-05`, `VIEW`s SQL do Dashboard, upload/download/exclusão física de PDFs privados, extração determinística + revisão de `Import Batch` com duplicidades, confirmação concorrente idempotente, `DP-03`, `SEC-01`, `SEC-02`, `SEC-03`, `SEC-05`, `SEC-06`, `SEC-07`, `SEC-08`, `SEC-09` e constraints PostgreSQL Core, `@bianchi-finance/web`: 7).
+- **Unitários + Integração (`mise exec -- pnpm test`, Vitest 3.2.7):** **86/86 testes passando** (`@bianchi-finance/shared`: 8, `@bianchi-finance/web`: 7, `@bianchi-finance/api`: 71 em 18 arquivos contra PostgreSQL, MinIO e `unpdf` reais — cobrindo Fatias M1–M4 completas, `CA-01`–`CA-06`, `DP-01`–`DP-03`, `DP-05` e `SEC-01`–`SEC-10`).
+- **E2E (`mise exec -- pnpm test:e2e`, Playwright 1.66.1 / Chromium):** **4/4 jornadas passando (41.1s)** contra API + Web + PostgreSQL + MinIO reais.
+- **Backup criptografado + Restauração isolada (`pnpm backup` + `pnpm backup:verify`):** **verificado** (`tableCountParityVerified: true` nas 15 tabelas do MVP, 4 views core íntegras, checksums S3 válidos e limpeza do banco temporário isolado).
 - **Build & Typecheck:** `pnpm typecheck` (`4/4`) e `pnpm build` (`3/3`) verdes.
-- **E2E (`Playwright`):** ainda não configurado (previsto na `TASK-014`).
 
 ## 8. Referência ao último commit relevante
 
-- `3ea8826` (2026-12-23) — `feat: implement basic dashboard and private PDF upload storage (TASK-006, TASK-007)`
-- `0bf495a` (2026-12-23) — `feat: implement credit card installment purchases and installment tracking` (`TASK-005`)
-- _Este commit inclui a entrega completa e revisada de `TASK-008` (fechamento da Fatia M2)._
+- Commit `feat: add Playwright E2E suite, security verification matrix, and encrypted backup/restore drill (TASK-014)` (2026-12-23) — entrega final e revisada de `TASK-014`, fechando o MVP (`TASK-001`–`TASK-014`). Commit anterior: `ad2db6b` (`TASK-013`).
 
 ---
 

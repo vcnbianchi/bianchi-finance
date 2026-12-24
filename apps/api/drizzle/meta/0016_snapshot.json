@@ -1,0 +1,3579 @@
+{
+  "id": "811c9db8-1e11-4eb9-826b-0d0720983d08",
+  "prevId": "8dce27b1-7a51-49c5-b6d7-0b3989ee8b88",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.audit_entries": {
+      "name": "audit_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "entity_type": {
+          "name": "entity_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changes": {
+          "name": "changes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "audit_entries_transaction_created_idx": {
+          "name": "audit_entries_transaction_created_idx",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_entries_entity_created_idx": {
+          "name": "audit_entries_entity_created_idx",
+          "columns": [
+            {
+              "expression": "entity_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_entries_actor_idx": {
+          "name": "audit_entries_actor_idx",
+          "columns": [
+            {
+              "expression": "actor_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "audit_entries_transaction_id_transactions_id_fk": {
+          "name": "audit_entries_transaction_id_transactions_id_fk",
+          "tableFrom": "audit_entries",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "audit_entries_actor_user_id_users_id_fk": {
+          "name": "audit_entries_actor_user_id_users_id_fk",
+          "tableFrom": "audit_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "audit_entries_entity_type_valid": {
+          "name": "audit_entries_entity_type_valid",
+          "value": "\"audit_entries\".\"entity_type\" IN ('transaction', 'import_batch')"
+        },
+        "audit_entries_action_valid": {
+          "name": "audit_entries_action_valid",
+          "value": "\"audit_entries\".\"action\" IN (\n        'transaction_shared',\n        'share_accepted',\n        'share_declined',\n        'shared_updated',\n        'share_reconfirmed',\n        'participant_removed',\n        'shared_cancelled',\n        'refund_applied',\n        'imported_transaction_created',\n        'imported_transaction_updated'\n      )"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.categories": {
+      "name": "categories",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_normalized": {
+          "name": "name_normalized",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "categories_owner_idx": {
+          "name": "categories_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "categories_owner_active_name_uidx": {
+          "name": "categories_owner_active_name_uidx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "name_normalized",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"categories\".\"archived_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "categories_owner_user_id_users_id_fk": {
+          "name": "categories_owner_user_id_users_id_fk",
+          "tableFrom": "categories",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "categories_name_not_empty": {
+          "name": "categories_name_not_empty",
+          "value": "length(btrim(\"categories\".\"name\")) >= 1"
+        },
+        "categories_name_normalized_valid": {
+          "name": "categories_name_normalized_valid",
+          "value": "\"categories\".\"name_normalized\" = lower(btrim(\"categories\".\"name_normalized\"))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.credit_cards": {
+      "name": "credit_cards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "brand": {
+          "name": "brand",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'other'"
+        },
+        "closing_day": {
+          "name": "closing_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_day": {
+          "name": "due_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "credit_cards_owner_idx": {
+          "name": "credit_cards_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "credit_cards_owner_user_id_users_id_fk": {
+          "name": "credit_cards_owner_user_id_users_id_fk",
+          "tableFrom": "credit_cards",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "credit_cards_name_not_empty": {
+          "name": "credit_cards_name_not_empty",
+          "value": "length(btrim(\"credit_cards\".\"name\")) >= 1"
+        },
+        "credit_cards_brand_valid": {
+          "name": "credit_cards_brand_valid",
+          "value": "\"credit_cards\".\"brand\" IN ('mastercard', 'visa', 'elo', 'amex', 'hipercard', 'other')"
+        },
+        "credit_cards_closing_day_range": {
+          "name": "credit_cards_closing_day_range",
+          "value": "\"credit_cards\".\"closing_day\" BETWEEN 1 AND 31"
+        },
+        "credit_cards_due_day_range": {
+          "name": "credit_cards_due_day_range",
+          "value": "\"credit_cards\".\"due_day\" BETWEEN 1 AND 31"
+        },
+        "credit_cards_currency_brl": {
+          "name": "credit_cards_currency_brl",
+          "value": "\"credit_cards\".\"currency_code\" = 'BRL'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expense_adjustments": {
+      "name": "expense_adjustments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_transaction_id": {
+          "name": "original_transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "financial_account_id": {
+          "name": "financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "statement_id": {
+          "name": "statement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "expense_adjustments_owner_tx_idx": {
+          "name": "expense_adjustments_owner_tx_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "original_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expense_adjustments_owner_account_idx": {
+          "name": "expense_adjustments_owner_account_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "financial_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"expense_adjustments\".\"financial_account_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expense_adjustments_owner_statement_idx": {
+          "name": "expense_adjustments_owner_statement_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "statement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"expense_adjustments\".\"statement_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expense_adjustments_owner_user_id_users_id_fk": {
+          "name": "expense_adjustments_owner_user_id_users_id_fk",
+          "tableFrom": "expense_adjustments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "expense_adjustments_original_transaction_id_transactions_id_fk": {
+          "name": "expense_adjustments_original_transaction_id_transactions_id_fk",
+          "tableFrom": "expense_adjustments",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "original_transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "expense_adjustments_financial_account_id_financial_accounts_id_fk": {
+          "name": "expense_adjustments_financial_account_id_financial_accounts_id_fk",
+          "tableFrom": "expense_adjustments",
+          "tableTo": "financial_accounts",
+          "columnsFrom": [
+            "financial_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "expense_adjustments_statement_id_statements_id_fk": {
+          "name": "expense_adjustments_statement_id_statements_id_fk",
+          "tableFrom": "expense_adjustments",
+          "tableTo": "statements",
+          "columnsFrom": [
+            "statement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "expense_adjustments_kind_valid": {
+          "name": "expense_adjustments_kind_valid",
+          "value": "\"expense_adjustments\".\"kind\" IN ('refund', 'reimbursement')"
+        },
+        "expense_adjustments_description_not_empty": {
+          "name": "expense_adjustments_description_not_empty",
+          "value": "length(btrim(\"expense_adjustments\".\"description\")) BETWEEN 1 AND 200"
+        },
+        "expense_adjustments_amount_positive": {
+          "name": "expense_adjustments_amount_positive",
+          "value": "\"expense_adjustments\".\"amount_cents\" > 0"
+        },
+        "expense_adjustments_currency_brl": {
+          "name": "expense_adjustments_currency_brl",
+          "value": "\"expense_adjustments\".\"currency_code\" = 'BRL'"
+        },
+        "expense_adjustments_destination_valid": {
+          "name": "expense_adjustments_destination_valid",
+          "value": "(\n        (\"expense_adjustments\".\"kind\" = 'reimbursement' AND \"expense_adjustments\".\"financial_account_id\" IS NOT NULL AND \"expense_adjustments\".\"statement_id\" IS NULL)\n        OR (\n          \"expense_adjustments\".\"kind\" = 'refund'\n          AND (\n            (\"expense_adjustments\".\"financial_account_id\" IS NOT NULL AND \"expense_adjustments\".\"statement_id\" IS NULL)\n            OR (\"expense_adjustments\".\"financial_account_id\" IS NULL AND \"expense_adjustments\".\"statement_id\" IS NOT NULL)\n          )\n        )\n      )"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.financial_accounts": {
+      "name": "financial_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bank_code": {
+          "name": "bank_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'other'"
+        },
+        "branch_number": {
+          "name": "branch_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_number": {
+          "name": "account_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_digit": {
+          "name": "account_digit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "initial_balance_cents": {
+          "name": "initial_balance_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "financial_accounts_owner_idx": {
+          "name": "financial_accounts_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "financial_accounts_owner_user_id_users_id_fk": {
+          "name": "financial_accounts_owner_user_id_users_id_fk",
+          "tableFrom": "financial_accounts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "financial_accounts_name_not_empty": {
+          "name": "financial_accounts_name_not_empty",
+          "value": "length(btrim(\"financial_accounts\".\"name\")) >= 1"
+        },
+        "financial_accounts_type_valid": {
+          "name": "financial_accounts_type_valid",
+          "value": "\"financial_accounts\".\"type\" IN ('checking', 'savings', 'cash', 'digital_wallet')"
+        },
+        "financial_accounts_bank_code_valid": {
+          "name": "financial_accounts_bank_code_valid",
+          "value": "\"financial_accounts\".\"bank_code\" IN ('nubank', 'itau', 'bradesco', 'bb', 'santander', 'caixa', 'inter', 'btg', 'c6', 'cash', 'other')"
+        },
+        "financial_accounts_currency_brl": {
+          "name": "financial_accounts_currency_brl",
+          "value": "\"financial_accounts\".\"currency_code\" = 'BRL'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.import_batch_items": {
+      "name": "import_batch_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "import_batch_id": {
+          "name": "import_batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_order": {
+          "name": "line_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "financial_account_id": {
+          "name": "financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credit_card_id": {
+          "name": "credit_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "possible_duplicate": {
+          "name": "possible_duplicate",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "candidate_transaction_id": {
+          "name": "candidate_transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'import'"
+        },
+        "linked_transaction_id": {
+          "name": "linked_transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_transaction_id": {
+          "name": "created_transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "import_batch_items_batch_order_uidx": {
+          "name": "import_batch_items_batch_order_uidx",
+          "columns": [
+            {
+              "expression": "import_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "line_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "import_batch_items_batch_idx": {
+          "name": "import_batch_items_batch_idx",
+          "columns": [
+            {
+              "expression": "import_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "import_batch_items_owner_idx": {
+          "name": "import_batch_items_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "import_batch_items_import_batch_id_import_batches_id_fk": {
+          "name": "import_batch_items_import_batch_id_import_batches_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "import_batches",
+          "columnsFrom": [
+            "import_batch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "import_batch_items_owner_user_id_users_id_fk": {
+          "name": "import_batch_items_owner_user_id_users_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "import_batch_items_financial_account_id_financial_accounts_id_fk": {
+          "name": "import_batch_items_financial_account_id_financial_accounts_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "financial_accounts",
+          "columnsFrom": [
+            "financial_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "import_batch_items_credit_card_id_credit_cards_id_fk": {
+          "name": "import_batch_items_credit_card_id_credit_cards_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "credit_cards",
+          "columnsFrom": [
+            "credit_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "import_batch_items_category_id_categories_id_fk": {
+          "name": "import_batch_items_category_id_categories_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "import_batch_items_candidate_transaction_id_transactions_id_fk": {
+          "name": "import_batch_items_candidate_transaction_id_transactions_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "candidate_transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "import_batch_items_linked_transaction_id_transactions_id_fk": {
+          "name": "import_batch_items_linked_transaction_id_transactions_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "linked_transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "import_batch_items_created_transaction_id_transactions_id_fk": {
+          "name": "import_batch_items_created_transaction_id_transactions_id_fk",
+          "tableFrom": "import_batch_items",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "created_transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "import_batch_items_line_order_positive": {
+          "name": "import_batch_items_line_order_positive",
+          "value": "\"import_batch_items\".\"line_order\" >= 1"
+        },
+        "import_batch_items_type_valid": {
+          "name": "import_batch_items_type_valid",
+          "value": "\"import_batch_items\".\"type\" IN ('income', 'expense')"
+        },
+        "import_batch_items_description_valid": {
+          "name": "import_batch_items_description_valid",
+          "value": "length(btrim(\"import_batch_items\".\"description\")) BETWEEN 1 AND 200"
+        },
+        "import_batch_items_amount_positive": {
+          "name": "import_batch_items_amount_positive",
+          "value": "\"import_batch_items\".\"amount_cents\" > 0"
+        },
+        "import_batch_items_currency_brl": {
+          "name": "import_batch_items_currency_brl",
+          "value": "\"import_batch_items\".\"currency_code\" = 'BRL'"
+        },
+        "import_batch_items_action_valid": {
+          "name": "import_batch_items_action_valid",
+          "value": "\"import_batch_items\".\"action\" IN ('import', 'ignore', 'link')"
+        },
+        "import_batch_items_destination_exclusive": {
+          "name": "import_batch_items_destination_exclusive",
+          "value": "NOT (\"import_batch_items\".\"financial_account_id\" IS NOT NULL AND \"import_batch_items\".\"credit_card_id\" IS NOT NULL)"
+        },
+        "import_batch_items_income_no_card": {
+          "name": "import_batch_items_income_no_card",
+          "value": "NOT (\"import_batch_items\".\"type\" = 'income' AND \"import_batch_items\".\"credit_card_id\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.import_batches": {
+      "name": "import_batches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imported_document_id": {
+          "name": "imported_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'processing'"
+        },
+        "is_duplicate_document": {
+          "name": "is_duplicate_document",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "duplicate_of_document_id": {
+          "name": "duplicate_of_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_financial_account_id": {
+          "name": "default_financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_credit_card_id": {
+          "name": "default_credit_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "warnings_json": {
+          "name": "warnings_json",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "import_batches_document_uidx": {
+          "name": "import_batches_document_uidx",
+          "columns": [
+            {
+              "expression": "imported_document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "import_batches_owner_idempotency_uidx": {
+          "name": "import_batches_owner_idempotency_uidx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"import_batches\".\"idempotency_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "import_batches_owner_created_idx": {
+          "name": "import_batches_owner_created_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "import_batches_status_created_idx": {
+          "name": "import_batches_status_created_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "import_batches_owner_user_id_users_id_fk": {
+          "name": "import_batches_owner_user_id_users_id_fk",
+          "tableFrom": "import_batches",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "import_batches_imported_document_id_imported_documents_id_fk": {
+          "name": "import_batches_imported_document_id_imported_documents_id_fk",
+          "tableFrom": "import_batches",
+          "tableTo": "imported_documents",
+          "columnsFrom": [
+            "imported_document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "import_batches_duplicate_of_document_id_imported_documents_id_fk": {
+          "name": "import_batches_duplicate_of_document_id_imported_documents_id_fk",
+          "tableFrom": "import_batches",
+          "tableTo": "imported_documents",
+          "columnsFrom": [
+            "duplicate_of_document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "import_batches_default_financial_account_id_financial_accounts_id_fk": {
+          "name": "import_batches_default_financial_account_id_financial_accounts_id_fk",
+          "tableFrom": "import_batches",
+          "tableTo": "financial_accounts",
+          "columnsFrom": [
+            "default_financial_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "import_batches_default_credit_card_id_credit_cards_id_fk": {
+          "name": "import_batches_default_credit_card_id_credit_cards_id_fk",
+          "tableFrom": "import_batches",
+          "tableTo": "credit_cards",
+          "columnsFrom": [
+            "default_credit_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "import_batches_status_valid": {
+          "name": "import_batches_status_valid",
+          "value": "\"import_batches\".\"status\" IN ('processing', 'ready_for_review', 'confirmed', 'cancelled', 'failed')"
+        },
+        "import_batches_default_destination_exclusive": {
+          "name": "import_batches_default_destination_exclusive",
+          "value": "NOT (\"import_batches\".\"default_financial_account_id\" IS NOT NULL AND \"import_batches\".\"default_credit_card_id\" IS NOT NULL)"
+        },
+        "import_batches_confirmed_has_idempotency": {
+          "name": "import_batches_confirmed_has_idempotency",
+          "value": "(\"import_batches\".\"status\" <> 'confirmed' OR (\"import_batches\".\"idempotency_key\" IS NOT NULL AND length(btrim(\"import_batches\".\"idempotency_key\")) >= 8 AND \"import_batches\".\"confirmed_at\" IS NOT NULL))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.imported_documents": {
+      "name": "imported_documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_type": {
+          "name": "document_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_filename": {
+          "name": "original_filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'application/pdf'"
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256_hash": {
+          "name": "sha256_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "imported_documents_storage_key_uidx": {
+          "name": "imported_documents_storage_key_uidx",
+          "columns": [
+            {
+              "expression": "storage_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "imported_documents_owner_created_idx": {
+          "name": "imported_documents_owner_created_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"imported_documents\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "imported_documents_owner_sha256_idx": {
+          "name": "imported_documents_owner_sha256_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "imported_documents_owner_user_id_users_id_fk": {
+          "name": "imported_documents_owner_user_id_users_id_fk",
+          "tableFrom": "imported_documents",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "imported_documents_type_valid": {
+          "name": "imported_documents_type_valid",
+          "value": "\"imported_documents\".\"document_type\" IN ('statement', 'bank_extract', 'receipt')"
+        },
+        "imported_documents_filename_valid": {
+          "name": "imported_documents_filename_valid",
+          "value": "length(btrim(\"imported_documents\".\"original_filename\")) BETWEEN 1 AND 255"
+        },
+        "imported_documents_mime_pdf": {
+          "name": "imported_documents_mime_pdf",
+          "value": "\"imported_documents\".\"mime_type\" = 'application/pdf'"
+        },
+        "imported_documents_size_valid": {
+          "name": "imported_documents_size_valid",
+          "value": "\"imported_documents\".\"size_bytes\" BETWEEN 1 AND 10485760"
+        },
+        "imported_documents_sha256_hex": {
+          "name": "imported_documents_sha256_hex",
+          "value": "\"imported_documents\".\"sha256_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.installment_purchases": {
+      "name": "installment_purchases",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_card_id": {
+          "name": "credit_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_amount_cents": {
+          "name": "total_amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_installments": {
+          "name": "total_installments",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "purchase_date": {
+          "name": "purchase_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "installment_purchases_owner_date_idx": {
+          "name": "installment_purchases_owner_date_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "purchase_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "installment_purchases_owner_card_idx": {
+          "name": "installment_purchases_owner_card_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "credit_card_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "installment_purchases_owner_user_id_users_id_fk": {
+          "name": "installment_purchases_owner_user_id_users_id_fk",
+          "tableFrom": "installment_purchases",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "installment_purchases_credit_card_id_credit_cards_id_fk": {
+          "name": "installment_purchases_credit_card_id_credit_cards_id_fk",
+          "tableFrom": "installment_purchases",
+          "tableTo": "credit_cards",
+          "columnsFrom": [
+            "credit_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "installment_purchases_category_id_categories_id_fk": {
+          "name": "installment_purchases_category_id_categories_id_fk",
+          "tableFrom": "installment_purchases",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "installment_purchases_description_not_empty": {
+          "name": "installment_purchases_description_not_empty",
+          "value": "length(btrim(\"installment_purchases\".\"description\")) >= 1"
+        },
+        "installment_purchases_total_installments_min": {
+          "name": "installment_purchases_total_installments_min",
+          "value": "\"installment_purchases\".\"total_installments\" >= 2"
+        },
+        "installment_purchases_total_amount_min": {
+          "name": "installment_purchases_total_amount_min",
+          "value": "\"installment_purchases\".\"total_amount_cents\" >= \"installment_purchases\".\"total_installments\""
+        },
+        "installment_purchases_currency_brl": {
+          "name": "installment_purchases_currency_brl",
+          "value": "\"installment_purchases\".\"currency_code\" = 'BRL'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "csrf_token_hash": {
+          "name": "csrf_token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sessions_token_hash_uidx": {
+          "name": "sessions_token_hash_uidx",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_user_id_idx": {
+          "name": "sessions_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_expires_at_idx": {
+          "name": "sessions_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sessions_token_hash_sha256_len": {
+          "name": "sessions_token_hash_sha256_len",
+          "value": "length(\"sessions\".\"token_hash\") = 64"
+        },
+        "sessions_csrf_hash_sha256_len": {
+          "name": "sessions_csrf_hash_sha256_len",
+          "value": "length(\"sessions\".\"csrf_token_hash\") = 64"
+        },
+        "sessions_expires_after_created": {
+          "name": "sessions_expires_after_created",
+          "value": "\"sessions\".\"expires_at\" > \"sessions\".\"created_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.settlements": {
+      "name": "settlements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "payer_user_id": {
+          "name": "payer_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receiver_user_id": {
+          "name": "receiver_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "payer_financial_account_id": {
+          "name": "payer_financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receiver_financial_account_id": {
+          "name": "receiver_financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "settled_on": {
+          "name": "settled_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "settlements_payer_idx": {
+          "name": "settlements_payer_idx",
+          "columns": [
+            {
+              "expression": "payer_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "settled_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "settlements_receiver_idx": {
+          "name": "settlements_receiver_idx",
+          "columns": [
+            {
+              "expression": "receiver_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "settled_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "settlements_transaction_idx": {
+          "name": "settlements_transaction_idx",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"settlements\".\"transaction_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "settlements_payer_user_id_users_id_fk": {
+          "name": "settlements_payer_user_id_users_id_fk",
+          "tableFrom": "settlements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "payer_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "settlements_receiver_user_id_users_id_fk": {
+          "name": "settlements_receiver_user_id_users_id_fk",
+          "tableFrom": "settlements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "receiver_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "settlements_transaction_id_transactions_id_fk": {
+          "name": "settlements_transaction_id_transactions_id_fk",
+          "tableFrom": "settlements",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "settlements_payer_financial_account_id_financial_accounts_id_fk": {
+          "name": "settlements_payer_financial_account_id_financial_accounts_id_fk",
+          "tableFrom": "settlements",
+          "tableTo": "financial_accounts",
+          "columnsFrom": [
+            "payer_financial_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "settlements_receiver_financial_account_id_financial_accounts_id_fk": {
+          "name": "settlements_receiver_financial_account_id_financial_accounts_id_fk",
+          "tableFrom": "settlements",
+          "tableTo": "financial_accounts",
+          "columnsFrom": [
+            "receiver_financial_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "settlements_created_by_user_id_users_id_fk": {
+          "name": "settlements_created_by_user_id_users_id_fk",
+          "tableFrom": "settlements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "settlements_amount_positive": {
+          "name": "settlements_amount_positive",
+          "value": "\"settlements\".\"amount_cents\" > 0"
+        },
+        "settlements_currency_brl": {
+          "name": "settlements_currency_brl",
+          "value": "\"settlements\".\"currency_code\" = 'BRL'"
+        },
+        "settlements_distinct_parties": {
+          "name": "settlements_distinct_parties",
+          "value": "(\"settlements\".\"payer_user_id\" IS NULL OR \"settlements\".\"receiver_user_id\" IS NULL OR \"settlements\".\"payer_user_id\" <> \"settlements\".\"receiver_user_id\")"
+        },
+        "settlements_at_least_one_party": {
+          "name": "settlements_at_least_one_party",
+          "value": "(\"settlements\".\"payer_user_id\" IS NOT NULL OR \"settlements\".\"receiver_user_id\" IS NOT NULL)"
+        },
+        "settlements_notes_len": {
+          "name": "settlements_notes_len",
+          "value": "(\"settlements\".\"notes\" IS NULL OR length(\"settlements\".\"notes\") <= 500)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.statements": {
+      "name": "statements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "credit_card_id": {
+          "name": "credit_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_year": {
+          "name": "reference_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_month": {
+          "name": "reference_month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closing_date": {
+          "name": "closing_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "statements_card_period_uidx": {
+          "name": "statements_card_period_uidx",
+          "columns": [
+            {
+              "expression": "credit_card_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reference_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reference_month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "statements_owner_idx": {
+          "name": "statements_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "statements_owner_period_idx": {
+          "name": "statements_owner_period_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reference_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reference_month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "statements_credit_card_id_credit_cards_id_fk": {
+          "name": "statements_credit_card_id_credit_cards_id_fk",
+          "tableFrom": "statements",
+          "tableTo": "credit_cards",
+          "columnsFrom": [
+            "credit_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "statements_owner_user_id_users_id_fk": {
+          "name": "statements_owner_user_id_users_id_fk",
+          "tableFrom": "statements",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "statements_reference_year_valid": {
+          "name": "statements_reference_year_valid",
+          "value": "\"statements\".\"reference_year\" BETWEEN 2000 AND 2100"
+        },
+        "statements_reference_month_valid": {
+          "name": "statements_reference_month_valid",
+          "value": "\"statements\".\"reference_month\" BETWEEN 1 AND 12"
+        },
+        "statements_status_valid": {
+          "name": "statements_status_valid",
+          "value": "\"statements\".\"status\" IN ('open', 'closed', 'paid')"
+        },
+        "statements_due_after_closing": {
+          "name": "statements_due_after_closing",
+          "value": "\"statements\".\"due_date\" >= \"statements\".\"closing_date\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.transaction_shares": {
+      "name": "transaction_shares",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "participant_user_id": {
+          "name": "participant_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invited_email_normalized": {
+          "name": "invited_email_normalized",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visibility_scope": {
+          "name": "visibility_scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'full'"
+        },
+        "invitation_status": {
+          "name": "invitation_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "share_amount_cents": {
+          "name": "share_amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_share_amount_cents": {
+          "name": "confirmed_share_amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refunded_share_amount_cents": {
+          "name": "refunded_share_amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "share_percentage_bps": {
+          "name": "share_percentage_bps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "private_notes": {
+          "name": "private_notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "responded_at": {
+          "name": "responded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "transaction_shares_tx_email_uidx": {
+          "name": "transaction_shares_tx_email_uidx",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "invited_email_normalized",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transaction_shares_tx_participant_uidx": {
+          "name": "transaction_shares_tx_participant_uidx",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "participant_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"transaction_shares\".\"participant_user_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transaction_shares_tx_owner_role_uidx": {
+          "name": "transaction_shares_tx_owner_role_uidx",
+          "columns": [
+            {
+              "expression": "transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"transaction_shares\".\"role\" = 'owner'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transaction_shares_participant_status_idx": {
+          "name": "transaction_shares_participant_status_idx",
+          "columns": [
+            {
+              "expression": "participant_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "invitation_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transaction_shares_invited_email_unlinked_idx": {
+          "name": "transaction_shares_invited_email_unlinked_idx",
+          "columns": [
+            {
+              "expression": "invited_email_normalized",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"transaction_shares\".\"participant_user_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transaction_shares_owner_idx": {
+          "name": "transaction_shares_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "transaction_shares_transaction_id_transactions_id_fk": {
+          "name": "transaction_shares_transaction_id_transactions_id_fk",
+          "tableFrom": "transaction_shares",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transaction_shares_owner_user_id_users_id_fk": {
+          "name": "transaction_shares_owner_user_id_users_id_fk",
+          "tableFrom": "transaction_shares",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transaction_shares_participant_user_id_users_id_fk": {
+          "name": "transaction_shares_participant_user_id_users_id_fk",
+          "tableFrom": "transaction_shares",
+          "tableTo": "users",
+          "columnsFrom": [
+            "participant_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transaction_shares_category_id_categories_id_fk": {
+          "name": "transaction_shares_category_id_categories_id_fk",
+          "tableFrom": "transaction_shares",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "transaction_shares_role_valid": {
+          "name": "transaction_shares_role_valid",
+          "value": "\"transaction_shares\".\"role\" IN ('owner', 'editor', 'viewer')"
+        },
+        "transaction_shares_visibility_valid": {
+          "name": "transaction_shares_visibility_valid",
+          "value": "\"transaction_shares\".\"visibility_scope\" IN ('full', 'restricted')"
+        },
+        "transaction_shares_visibility_by_role": {
+          "name": "transaction_shares_visibility_by_role",
+          "value": "(\"transaction_shares\".\"role\" = 'viewer' OR \"transaction_shares\".\"visibility_scope\" = 'full')"
+        },
+        "transaction_shares_status_valid": {
+          "name": "transaction_shares_status_valid",
+          "value": "\"transaction_shares\".\"invitation_status\" IN ('accepted', 'pending', 'declined', 'pending_reconfirmation')"
+        },
+        "transaction_shares_owner_accepted": {
+          "name": "transaction_shares_owner_accepted",
+          "value": "(\"transaction_shares\".\"role\" <> 'owner' OR (\"transaction_shares\".\"invitation_status\" IN ('accepted', 'pending_reconfirmation') AND \"transaction_shares\".\"participant_user_id\" = \"transaction_shares\".\"owner_user_id\"))"
+        },
+        "transaction_shares_amount_positive": {
+          "name": "transaction_shares_amount_positive",
+          "value": "\"transaction_shares\".\"share_amount_cents\" > 0"
+        },
+        "transaction_shares_confirmed_amount_positive": {
+          "name": "transaction_shares_confirmed_amount_positive",
+          "value": "(\"transaction_shares\".\"confirmed_share_amount_cents\" IS NULL OR \"transaction_shares\".\"confirmed_share_amount_cents\" > 0)"
+        },
+        "transaction_shares_refunded_amount_range": {
+          "name": "transaction_shares_refunded_amount_range",
+          "value": "\"transaction_shares\".\"refunded_share_amount_cents\" >= 0 AND \"transaction_shares\".\"refunded_share_amount_cents\" <= \"transaction_shares\".\"share_amount_cents\""
+        },
+        "transaction_shares_currency_brl": {
+          "name": "transaction_shares_currency_brl",
+          "value": "\"transaction_shares\".\"currency_code\" = 'BRL'"
+        },
+        "transaction_shares_percentage_bps_valid": {
+          "name": "transaction_shares_percentage_bps_valid",
+          "value": "(\"transaction_shares\".\"share_percentage_bps\" IS NULL OR \"transaction_shares\".\"share_percentage_bps\" BETWEEN 1 AND 9999)"
+        },
+        "transaction_shares_email_valid": {
+          "name": "transaction_shares_email_valid",
+          "value": "\"transaction_shares\".\"invited_email_normalized\" = lower(btrim(\"transaction_shares\".\"invited_email_normalized\")) AND position('@' in \"transaction_shares\".\"invited_email_normalized\") > 1"
+        },
+        "transaction_shares_notes_len": {
+          "name": "transaction_shares_notes_len",
+          "value": "(\"transaction_shares\".\"private_notes\" IS NULL OR length(\"transaction_shares\".\"private_notes\") <= 1000)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.transactions": {
+      "name": "transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "financial_account_id": {
+          "name": "financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "destination_financial_account_id": {
+          "name": "destination_financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "statement_id": {
+          "name": "statement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "installment_purchase_id": {
+          "name": "installment_purchase_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "installment_number": {
+          "name": "installment_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_installments": {
+          "name": "total_installments",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "imported_document_id": {
+          "name": "imported_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "split_rule": {
+          "name": "split_rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "private_notes": {
+          "name": "private_notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by_user_id": {
+          "name": "cancelled_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancellation_reason": {
+          "name": "cancellation_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "transactions_owner_occurred_idx": {
+          "name": "transactions_owner_occurred_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_type_idx": {
+          "name": "transactions_owner_type_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_account_idx": {
+          "name": "transactions_owner_account_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "financial_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_dest_account_idx": {
+          "name": "transactions_owner_dest_account_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "destination_financial_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_statement_idx": {
+          "name": "transactions_owner_statement_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "statement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_category_idx": {
+          "name": "transactions_owner_category_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_installment_purchase_idx": {
+          "name": "transactions_owner_installment_purchase_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "installment_purchase_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_imported_doc_idx": {
+          "name": "transactions_owner_imported_doc_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "imported_document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"transactions\".\"imported_document_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_owner_cashflow_period_idx": {
+          "name": "transactions_owner_cashflow_period_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(EXTRACT(YEAR FROM \"occurred_on\")::integer)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(EXTRACT(MONTH FROM \"occurred_on\")::integer)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"transactions\".\"type\" IN ('income', 'expense')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_installment_purchase_number_uidx": {
+          "name": "transactions_installment_purchase_number_uidx",
+          "columns": [
+            {
+              "expression": "installment_purchase_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "installment_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"transactions\".\"installment_purchase_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "transactions_owner_user_id_users_id_fk": {
+          "name": "transactions_owner_user_id_users_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transactions_financial_account_id_financial_accounts_id_fk": {
+          "name": "transactions_financial_account_id_financial_accounts_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "financial_accounts",
+          "columnsFrom": [
+            "financial_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transactions_destination_financial_account_id_financial_accounts_id_fk": {
+          "name": "transactions_destination_financial_account_id_financial_accounts_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "financial_accounts",
+          "columnsFrom": [
+            "destination_financial_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transactions_statement_id_statements_id_fk": {
+          "name": "transactions_statement_id_statements_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "statements",
+          "columnsFrom": [
+            "statement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transactions_category_id_categories_id_fk": {
+          "name": "transactions_category_id_categories_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transactions_installment_purchase_id_installment_purchases_id_fk": {
+          "name": "transactions_installment_purchase_id_installment_purchases_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "installment_purchases",
+          "columnsFrom": [
+            "installment_purchase_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transactions_imported_document_id_imported_documents_id_fk": {
+          "name": "transactions_imported_document_id_imported_documents_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "imported_documents",
+          "columnsFrom": [
+            "imported_document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transactions_cancelled_by_user_id_users_id_fk": {
+          "name": "transactions_cancelled_by_user_id_users_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "cancelled_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "transactions_description_not_empty": {
+          "name": "transactions_description_not_empty",
+          "value": "length(btrim(\"transactions\".\"description\")) >= 1"
+        },
+        "transactions_amount_positive": {
+          "name": "transactions_amount_positive",
+          "value": "\"transactions\".\"amount_cents\" > 0"
+        },
+        "transactions_currency_brl": {
+          "name": "transactions_currency_brl",
+          "value": "\"transactions\".\"currency_code\" = 'BRL'"
+        },
+        "transactions_type_valid": {
+          "name": "transactions_type_valid",
+          "value": "\"transactions\".\"type\" IN ('income', 'expense', 'transfer', 'statement_payment')"
+        },
+        "transactions_links_consistent": {
+          "name": "transactions_links_consistent",
+          "value": "(\n        (\"transactions\".\"type\" = 'income' AND \"transactions\".\"financial_account_id\" IS NOT NULL AND \"transactions\".\"destination_financial_account_id\" IS NULL AND \"transactions\".\"statement_id\" IS NULL)\n        OR (\"transactions\".\"type\" = 'expense' AND \"transactions\".\"destination_financial_account_id\" IS NULL AND ((\"transactions\".\"financial_account_id\" IS NOT NULL AND \"transactions\".\"statement_id\" IS NULL) OR (\"transactions\".\"financial_account_id\" IS NULL AND \"transactions\".\"statement_id\" IS NOT NULL)))\n        OR (\"transactions\".\"type\" = 'transfer' AND \"transactions\".\"financial_account_id\" IS NOT NULL AND \"transactions\".\"destination_financial_account_id\" IS NOT NULL AND \"transactions\".\"financial_account_id\" <> \"transactions\".\"destination_financial_account_id\" AND \"transactions\".\"statement_id\" IS NULL AND \"transactions\".\"category_id\" IS NULL)\n        OR (\"transactions\".\"type\" = 'statement_payment' AND \"transactions\".\"financial_account_id\" IS NOT NULL AND \"transactions\".\"destination_financial_account_id\" IS NULL AND \"transactions\".\"statement_id\" IS NOT NULL AND \"transactions\".\"category_id\" IS NULL)\n      )"
+        },
+        "transactions_installment_fields_consistent": {
+          "name": "transactions_installment_fields_consistent",
+          "value": "(\n        (\"transactions\".\"installment_purchase_id\" IS NULL AND \"transactions\".\"installment_number\" IS NULL AND \"transactions\".\"total_installments\" IS NULL)\n        OR (\n          \"transactions\".\"installment_purchase_id\" IS NOT NULL\n          AND \"transactions\".\"type\" = 'expense'\n          AND \"transactions\".\"statement_id\" IS NOT NULL\n          AND \"transactions\".\"financial_account_id\" IS NULL\n          AND \"transactions\".\"total_installments\" >= 2\n          AND \"transactions\".\"installment_number\" BETWEEN 1 AND \"transactions\".\"total_installments\"\n        )\n      )"
+        },
+        "transactions_split_rule_valid": {
+          "name": "transactions_split_rule_valid",
+          "value": "(\"transactions\".\"split_rule\" IS NULL OR (\"transactions\".\"split_rule\" IN ('equal', 'fixed_amount', 'percentage') AND \"transactions\".\"type\" IN ('income', 'expense')))"
+        },
+        "transactions_private_notes_len": {
+          "name": "transactions_private_notes_len",
+          "value": "(\"transactions\".\"private_notes\" IS NULL OR length(\"transactions\".\"private_notes\") <= 1000)"
+        },
+        "transactions_cancelled_only_shared": {
+          "name": "transactions_cancelled_only_shared",
+          "value": "(\"transactions\".\"cancelled_at\" IS NULL OR \"transactions\".\"split_rule\" IS NOT NULL)"
+        },
+        "transactions_cancellation_reason_len": {
+          "name": "transactions_cancellation_reason_len",
+          "value": "(\"transactions\".\"cancellation_reason\" IS NULL OR length(btrim(\"transactions\".\"cancellation_reason\")) BETWEEN 1 AND 500)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_normalized": {
+          "name": "email_normalized",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "users_email_normalized_uidx": {
+          "name": "users_email_normalized_uidx",
+          "columns": [
+            {
+              "expression": "email_normalized",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "users_name_not_empty": {
+          "name": "users_name_not_empty",
+          "value": "length(btrim(\"users\".\"name\")) >= 2"
+        },
+        "users_email_normalized_valid": {
+          "name": "users_email_normalized_valid",
+          "value": "\"users\".\"email_normalized\" = lower(btrim(\"users\".\"email_normalized\")) AND position('@' in \"users\".\"email_normalized\") > 1"
+        },
+        "users_password_hash_argon2id": {
+          "name": "users_password_hash_argon2id",
+          "value": "\"users\".\"password_hash\" LIKE '$argon2id$%'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {
+    "public.v_account_balances": {
+      "columns": {
+        "financial_account_id": {
+          "name": "financial_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bank_code": {
+          "name": "bank_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "initial_balance_cents": {
+          "name": "initial_balance_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_balance_cents": {
+          "name": "current_balance_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency_code": {
+          "name": "currency_code",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "definition": "\n  SELECT\n    fa.id AS financial_account_id,\n    fa.owner_user_id,\n    fa.name,\n    fa.type,\n    fa.bank_code,\n    fa.initial_balance_cents,\n    (fa.initial_balance_cents + COALESCE(flows.delta_cents, 0))::bigint AS current_balance_cents,\n    fa.currency_code,\n    fa.archived_at\n  FROM financial_accounts fa\n  LEFT JOIN (\n    SELECT\n      owner_user_id,\n      account_id,\n      SUM(delta_cents)::bigint AS delta_cents\n    FROM (\n      SELECT\n        owner_user_id,\n        financial_account_id AS account_id,\n        CASE\n          WHEN type = 'income' THEN amount_cents\n          WHEN type IN ('expense', 'transfer', 'statement_payment') THEN -amount_cents\n          ELSE 0\n        END AS delta_cents\n      FROM transactions\n      WHERE financial_account_id IS NOT NULL\n        AND cancelled_at IS NULL\n      UNION ALL\n      SELECT\n        owner_user_id,\n        destination_financial_account_id AS account_id,\n        amount_cents AS delta_cents\n      FROM transactions\n      WHERE type = 'transfer'\n        AND destination_financial_account_id IS NOT NULL\n        AND cancelled_at IS NULL\n      UNION ALL\n      SELECT\n        payer_user_id AS owner_user_id,\n        payer_financial_account_id AS account_id,\n        -amount_cents AS delta_cents\n      FROM settlements\n      WHERE payer_user_id IS NOT NULL\n        AND payer_financial_account_id IS NOT NULL\n      UNION ALL\n      SELECT\n        receiver_user_id AS owner_user_id,\n        receiver_financial_account_id AS account_id,\n        amount_cents AS delta_cents\n      FROM settlements\n      WHERE receiver_user_id IS NOT NULL\n        AND receiver_financial_account_id IS NOT NULL\n      UNION ALL\n      SELECT\n        ea.owner_user_id,\n        ea.financial_account_id AS account_id,\n        ea.amount_cents AS delta_cents\n      FROM expense_adjustments ea\n      INNER JOIN transactions t\n        ON t.id = ea.original_transaction_id\n      WHERE ea.financial_account_id IS NOT NULL\n        AND t.cancelled_at IS NULL\n    ) raw_flows\n    GROUP BY owner_user_id, account_id\n  ) flows\n    ON flows.account_id = fa.id\n   AND flows.owner_user_id = fa.owner_user_id\n",
+      "name": "v_account_balances",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.v_effective_personal_transactions": {
+      "columns": {
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "effective_amount_cents": {
+          "name": "effective_amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n  -- Private (non-shared) transactions belong 100% to their Owner, net of any linked Refunds & Reimbursements.\n  SELECT\n    t.owner_user_id,\n    t.occurred_on,\n    t.type,\n    t.category_id,\n    CASE\n      WHEN t.type = 'expense' THEN GREATEST(\n        0,\n        t.amount_cents - COALESCE((\n          SELECT SUM(ea.amount_cents)\n          FROM expense_adjustments ea\n          WHERE ea.original_transaction_id = t.id\n        ), 0)\n      )::bigint\n      ELSE t.amount_cents::bigint\n    END AS effective_amount_cents\n  FROM transactions t\n  WHERE t.type IN ('income', 'expense')\n    AND t.cancelled_at IS NULL\n    AND t.split_rule IS NULL\n  UNION ALL\n  -- Shared transactions: Owner's effective personal share = net transaction amount (after refunds & owner reimbursements)\n  -- minus net confirmed non-owner shares (after proportional participant refunds).\n  SELECT\n    t.owner_user_id,\n    t.occurred_on,\n    t.type,\n    t.category_id,\n    GREATEST(\n      0,\n      t.amount_cents\n      - COALESCE((\n        SELECT SUM(ea.amount_cents)\n        FROM expense_adjustments ea\n        WHERE ea.original_transaction_id = t.id\n      ), 0)\n      - COALESCE((\n        SELECT SUM(GREATEST(0, gs.confirmed_share_amount_cents - gs.refunded_share_amount_cents))\n        FROM transaction_shares gs\n        WHERE gs.transaction_id = t.id\n          AND gs.role <> 'owner'\n          AND gs.invitation_status IN ('accepted', 'pending_reconfirmation')\n          AND gs.confirmed_share_amount_cents IS NOT NULL\n      ), 0)\n    )::bigint AS effective_amount_cents\n  FROM transactions t\n  WHERE t.type IN ('income', 'expense')\n    AND t.cancelled_at IS NULL\n    AND t.split_rule IS NOT NULL\n  UNION ALL\n  -- Shared transactions: Non-owner participant's confirmed individual share net of proportional refunds.\n  SELECT\n    ts.participant_user_id AS owner_user_id,\n    t.occurred_on,\n    t.type,\n    ts.category_id,\n    GREATEST(0, ts.confirmed_share_amount_cents - ts.refunded_share_amount_cents)::bigint AS effective_amount_cents\n  FROM transaction_shares ts\n  INNER JOIN transactions t\n    ON t.id = ts.transaction_id\n  WHERE t.type IN ('income', 'expense')\n    AND t.cancelled_at IS NULL\n    AND t.split_rule IS NOT NULL\n    AND ts.role <> 'owner'\n    AND ts.participant_user_id IS NOT NULL\n    AND ts.invitation_status IN ('accepted', 'pending_reconfirmation')\n    AND ts.confirmed_share_amount_cents IS NOT NULL\n",
+      "name": "v_effective_personal_transactions",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.v_monthly_cashflow_summary": {
+      "columns": {
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_year": {
+          "name": "reference_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_month": {
+          "name": "reference_month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_income_cents": {
+          "name": "total_income_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_expense_cents": {
+          "name": "total_expense_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "net_balance_cents": {
+          "name": "net_balance_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n  SELECT\n    effective.owner_user_id,\n    EXTRACT(YEAR FROM effective.occurred_on)::integer AS reference_year,\n    EXTRACT(MONTH FROM effective.occurred_on)::integer AS reference_month,\n    COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'income'), 0)::bigint AS total_income_cents,\n    COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'expense'), 0)::bigint AS total_expense_cents,\n    (\n      COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'income'), 0)\n      - COALESCE(SUM(effective.effective_amount_cents) FILTER (WHERE effective.type = 'expense'), 0)\n    )::bigint AS net_balance_cents\n  FROM v_effective_personal_transactions effective\n  GROUP BY\n    effective.owner_user_id,\n    EXTRACT(YEAR FROM effective.occurred_on)::integer,\n    EXTRACT(MONTH FROM effective.occurred_on)::integer\n",
+      "name": "v_monthly_cashflow_summary",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.v_monthly_expenses_by_category": {
+      "columns": {
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_year": {
+          "name": "reference_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_month": {
+          "name": "reference_month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_name": {
+          "name": "category_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_expense_cents": {
+          "name": "total_expense_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transaction_count": {
+          "name": "transaction_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n  SELECT\n    effective.owner_user_id,\n    EXTRACT(YEAR FROM effective.occurred_on)::integer AS reference_year,\n    EXTRACT(MONTH FROM effective.occurred_on)::integer AS reference_month,\n    effective.category_id,\n    COALESCE(c.name, 'Sem categoria') AS category_name,\n    SUM(effective.effective_amount_cents)::bigint AS total_expense_cents,\n    COUNT(*)::integer AS transaction_count\n  FROM v_effective_personal_transactions effective\n  LEFT JOIN categories c\n    ON c.id = effective.category_id\n   AND c.owner_user_id = effective.owner_user_id\n  WHERE effective.type = 'expense'\n    AND effective.effective_amount_cents > 0\n  GROUP BY\n    effective.owner_user_id,\n    EXTRACT(YEAR FROM effective.occurred_on)::integer,\n    EXTRACT(MONTH FROM effective.occurred_on)::integer,\n    effective.category_id,\n    COALESCE(c.name, 'Sem categoria')\n",
+      "name": "v_monthly_expenses_by_category",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.v_participant_balances": {
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counterparty_user_id": {
+          "name": "counterparty_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counterparty_name": {
+          "name": "counterparty_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "net_balance_cents": {
+          "name": "net_balance_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n  SELECT\n    ledger.user_id,\n    ledger.counterparty_user_id,\n    COALESCE(u.name, 'Usuário removido') AS counterparty_name,\n    SUM(ledger.delta_cents)::bigint AS net_balance_cents\n  FROM (\n    -- Shared expense: guest owes owner their confirmed share net of proportional refunds.\n    -- Shared income: owner owes guest their confirmed share.\n    SELECT\n      t.owner_user_id AS user_id,\n      ts.participant_user_id AS counterparty_user_id,\n      CASE\n        WHEN t.type = 'expense' THEN GREATEST(0, ts.confirmed_share_amount_cents - ts.refunded_share_amount_cents)\n        WHEN t.type = 'income' THEN -ts.confirmed_share_amount_cents\n        ELSE 0\n      END::bigint AS delta_cents\n    FROM transaction_shares ts\n    INNER JOIN transactions t\n      ON t.id = ts.transaction_id\n    WHERE t.cancelled_at IS NULL\n      AND t.split_rule IS NOT NULL\n      AND t.type IN ('income', 'expense')\n      AND ts.role <> 'owner'\n      AND ts.participant_user_id IS NOT NULL\n      AND ts.invitation_status IN ('accepted', 'pending_reconfirmation')\n      AND ts.confirmed_share_amount_cents IS NOT NULL\n    UNION ALL\n    SELECT\n      ts.participant_user_id AS user_id,\n      t.owner_user_id AS counterparty_user_id,\n      CASE\n        WHEN t.type = 'expense' THEN -GREATEST(0, ts.confirmed_share_amount_cents - ts.refunded_share_amount_cents)\n        WHEN t.type = 'income' THEN ts.confirmed_share_amount_cents\n        ELSE 0\n      END::bigint AS delta_cents\n    FROM transaction_shares ts\n    INNER JOIN transactions t\n      ON t.id = ts.transaction_id\n    WHERE t.cancelled_at IS NULL\n      AND t.split_rule IS NOT NULL\n      AND t.type IN ('income', 'expense')\n      AND ts.role <> 'owner'\n      AND ts.participant_user_id IS NOT NULL\n      AND ts.invitation_status IN ('accepted', 'pending_reconfirmation')\n      AND ts.confirmed_share_amount_cents IS NOT NULL\n    UNION ALL\n    -- Settlement: payer pays receiver (+ for payer, - for receiver).\n    SELECT\n      s.payer_user_id AS user_id,\n      s.receiver_user_id AS counterparty_user_id,\n      s.amount_cents::bigint AS delta_cents\n    FROM settlements s\n    WHERE s.payer_user_id IS NOT NULL\n      AND s.receiver_user_id IS NOT NULL\n    UNION ALL\n    SELECT\n      s.receiver_user_id AS user_id,\n      s.payer_user_id AS counterparty_user_id,\n      (-s.amount_cents)::bigint AS delta_cents\n    FROM settlements s\n    WHERE s.payer_user_id IS NOT NULL\n      AND s.receiver_user_id IS NOT NULL\n  ) ledger\n  LEFT JOIN users u\n    ON u.id = ledger.counterparty_user_id\n  GROUP BY\n    ledger.user_id,\n    ledger.counterparty_user_id,\n    COALESCE(u.name, 'Usuário removido')\n",
+      "name": "v_participant_balances",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.v_statement_summaries": {
+      "columns": {
+        "statement_id": {
+          "name": "statement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_card_id": {
+          "name": "credit_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_card_name": {
+          "name": "credit_card_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_card_brand": {
+          "name": "credit_card_brand",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_card_archived_at": {
+          "name": "credit_card_archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_year": {
+          "name": "reference_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_month": {
+          "name": "reference_month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closing_date": {
+          "name": "closing_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_expenses_cents": {
+          "name": "total_expenses_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paid_amount_cents": {
+          "name": "paid_amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remaining_balance_cents": {
+          "name": "remaining_balance_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n  SELECT\n    s.id AS statement_id,\n    s.owner_user_id,\n    s.credit_card_id,\n    cc.name AS credit_card_name,\n    cc.brand AS credit_card_brand,\n    cc.archived_at AS credit_card_archived_at,\n    s.reference_year,\n    s.reference_month,\n    s.closing_date,\n    s.due_date,\n    CASE\n      WHEN COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0) > 0\n        AND (\n          COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)\n          + COALESCE(ref.refund_credits_cents, 0)\n        ) >= COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)\n        THEN 'paid'\n      WHEN (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date > s.closing_date\n        THEN 'closed'\n      ELSE 'open'\n    END AS status,\n    COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)::bigint AS total_expenses_cents,\n    (\n      COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)\n      + COALESCE(ref.refund_credits_cents, 0)\n    )::bigint AS paid_amount_cents,\n    (\n      COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0)\n      - COALESCE(SUM(t.amount_cents) FILTER (WHERE t.type = 'statement_payment'), 0)\n      - COALESCE(ref.refund_credits_cents, 0)\n    )::bigint AS remaining_balance_cents\n  FROM statements s\n  INNER JOIN credit_cards cc\n    ON cc.id = s.credit_card_id\n   AND cc.owner_user_id = s.owner_user_id\n  LEFT JOIN transactions t\n    ON t.statement_id = s.id\n   AND t.owner_user_id = s.owner_user_id\n   AND t.cancelled_at IS NULL\n  LEFT JOIN (\n    SELECT\n      ea.statement_id,\n      ea.owner_user_id,\n      SUM(ea.amount_cents)::bigint AS refund_credits_cents\n    FROM expense_adjustments ea\n    INNER JOIN transactions orig\n      ON orig.id = ea.original_transaction_id\n    WHERE ea.kind = 'refund'\n      AND ea.statement_id IS NOT NULL\n      AND orig.cancelled_at IS NULL\n    GROUP BY ea.statement_id, ea.owner_user_id\n  ) ref\n    ON ref.statement_id = s.id\n   AND ref.owner_user_id = s.owner_user_id\n  GROUP BY\n    s.id,\n    s.owner_user_id,\n    s.credit_card_id,\n    cc.name,\n    cc.brand,\n    cc.archived_at,\n    s.reference_year,\n    s.reference_month,\n    s.closing_date,\n    s.due_date,\n    ref.refund_credits_cents\n",
+      "name": "v_statement_summaries",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    }
+  },
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

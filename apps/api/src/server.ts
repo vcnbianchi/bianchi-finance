@@ -16,6 +16,7 @@ const app = await buildApp({
   logLevel: env.LOG_LEVEL,
   isProduction: env.NODE_ENV === 'production',
   allowedOrigin: env.WEB_ORIGIN,
+  authRateLimitMax: env.NODE_ENV === 'test' ? 100 : undefined,
 });
 
 const runAbandonedCleanup = () => {

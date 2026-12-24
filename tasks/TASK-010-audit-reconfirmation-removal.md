@@ -1,7 +1,7 @@
 # TASK-010 — Audit Entry filtrado, reconfirmação pós-aceite (DP-01) e remoção/cancelamento (DP-02)
 
 - **ID:** TASK-010
-- **Status:** Backlog
+- **Status:** Done
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M3 — Compartilhamento entre Usuários
 - **Dependências:** `TASK-009`
@@ -21,10 +21,10 @@ Garantir rastreabilidade segura (`Audit Entry`), proteção contra alterações 
 
 ## Critérios de aceite
 
-- [ ] Alterações em transações compartilhadas gravam `Audit Entry` imutável; leitura do histórico omite no servidor todos os campos proibidos para o papel/visibilidade do leitor (`CA-04`, `SEC-04`).
-- [ ] Alteração de valor ou divisão após aceite transita participações afetadas para `pending_reconfirmation` e não atualiza o saldo do participante até novo aceite (`DP-01`, Cenário 8).
-- [ ] Remover participante sem `Settlement` recalcula cotas atomicamente e revoga acesso imediatamente (`404` em novas requisições do removido); se já houver `Settlement`, a remoção é bloqueada (`DP-02`, Cenário 4).
-- [ ] Cancelar transação compartilhada já aceita aplica exclusão lógica, notifica participantes e preserva integridade de acertos já realizados (`CA-04`).
+- [x] Alterações em transações compartilhadas gravam `Audit Entry` imutável; leitura do histórico omite no servidor todos os campos proibidos para o papel/visibilidade do leitor (`CA-04`, `SEC-04`).
+- [x] Alteração de valor ou divisão após aceite transita participações afetadas para `pending_reconfirmation` e não atualiza o saldo do participante até novo aceite (`DP-01`, Cenário 8).
+- [x] Remover participante sem `Settlement` recalcula cotas atomicamente e revoga acesso imediatamente (`404` em novas requisições do removido); se já houver `Settlement`, a remoção é bloqueada (`DP-02`, Cenário 4).
+- [x] Cancelar transação compartilhada já aceita aplica exclusão lógica, notifica participantes e preserva integridade de acertos já realizados (`CA-04`).
 
 ## Estratégia de testes
 
@@ -36,7 +36,28 @@ Garantir rastreabilidade segura (`Audit Entry`), proteção contra alterações 
 
 ## Arquivos relacionados
 
-- A definir na execução (módulo *Sharing & Settlements*, tabela `audit_entries` e componentes de histórico/reconfirmação na UI).
+- [`apps/api/src/db/schema.ts`](../apps/api/src/db/schema.ts)
+- [`apps/api/src/db/auditWriter.ts`](../apps/api/src/db/auditWriter.ts)
+- [`apps/api/drizzle/0012_amazing_rafael_vega.sql`](../apps/api/drizzle/0012_amazing_rafael_vega.sql)
+- [`apps/api/drizzle/0013_audit_entries_immutable_delete.sql`](../apps/api/drizzle/0013_audit_entries_immutable_delete.sql)
+- [`apps/api/src/modules/sharing/fieldProjector.ts`](../apps/api/src/modules/sharing/fieldProjector.ts)
+- [`apps/api/src/modules/sharing/fieldProjector.test.ts`](../apps/api/src/modules/sharing/fieldProjector.test.ts)
+- [`apps/api/src/modules/sharing/sharingService.ts`](../apps/api/src/modules/sharing/sharingService.ts)
+- [`apps/api/src/modules/sharing/sharingRoutes.ts`](../apps/api/src/modules/sharing/sharingRoutes.ts)
+- [`apps/api/src/modules/sharing/auditReconfirmationRemoval.test.ts`](../apps/api/src/modules/sharing/auditReconfirmationRemoval.test.ts)
+- [`apps/api/src/modules/ledger/transactionRoutes.ts`](../apps/api/src/modules/ledger/transactionRoutes.ts)
+- [`apps/api/src/modules/ledger/installmentRoutes.ts`](../apps/api/src/modules/ledger/installmentRoutes.ts)
+- [`apps/api/src/modules/ledger/ledgerFacade.ts`](../apps/api/src/modules/ledger/ledgerFacade.ts)
+- [`apps/api/src/modules/ledger/ledgerImportFacade.ts`](../apps/api/src/modules/ledger/ledgerImportFacade.ts)
+- [`apps/api/src/modules/ledger/ledgerService.ts`](../apps/api/src/modules/ledger/ledgerService.ts)
+- [`apps/api/src/modules/documents/importBatchService.ts`](../apps/api/src/modules/documents/importBatchService.ts)
+- [`apps/api/src/config/logger.ts`](../apps/api/src/config/logger.ts)
+- [`packages/shared/src/index.ts`](../packages/shared/src/index.ts)
+- [`apps/web/src/services/sharingClient.ts`](../apps/web/src/services/sharingClient.ts)
+- [`apps/web/src/components/AppShell.tsx`](../apps/web/src/components/AppShell.tsx)
+- [`apps/web/src/components/sharing/SharedAuditHistoryDialog.tsx`](../apps/web/src/components/sharing/SharedAuditHistoryDialog.tsx)
+- [`apps/web/src/components/sharing/EditSharedTransactionDialog.tsx`](../apps/web/src/components/sharing/EditSharedTransactionDialog.tsx)
+- [`apps/web/src/pages/SharedTransactionsPage.tsx`](../apps/web/src/pages/SharedTransactionsPage.tsx)
 
 ## Evidências esperadas
 
@@ -44,7 +65,12 @@ Garantir rastreabilidade segura (`Audit Entry`), proteção contra alterações 
 
 ## Evidências de validação
 
-- Pendente.
+- Migrações `0012_amazing_rafael_vega.sql` e `0013_audit_entries_immutable_delete.sql` aplicadas em `bianchi_finance` e `bianchi_finance_test` (`db:migrate` com exit code `0`).
+- `mise exec -- pnpm typecheck`: **4/4** pacotes aprovados.
+- `mise exec -- pnpm build`: **3/3** pacotes compilados com sucesso.
+- `mise exec -- pnpm test`: **73/73 testes passando** (`@bianchi-finance/shared`: 7, `@bianchi-finance/web`: 7, `@bianchi-finance/api`: 59 em 14 arquivos, incluindo `auditReconfirmationRemoval.test.ts` com 4 cenários reais cobrindo Cenários 4 e 8, `DP-01`, `DP-02`, triggers de imutabilidade em `audit_entries`, `SEC-04`, `SEC-09`, cancelamento lógico e auditoria de transações importadas).
+- Revisões `$ponytail-review` e `$code-review` (`Standards` e `Spec`) executadas e todos os apontamentos corrigidos e revalidados.
+- _Nota:_ etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário para finalização do MVP.
 
 ## Decisões relevantes
 

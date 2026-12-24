@@ -15,6 +15,8 @@ import { registerImportBatchRoutes } from './modules/documents/importBatchRoutes
 import { createS3FileStorageFromEnv } from './modules/documents/s3FileStorage.js';
 import { registerLedgerRoutes } from './modules/ledger/ledgerRoutes.js';
 import { registerReportingRoutes } from './modules/reporting/reportingRoutes.js';
+import { registerSharingRoutes } from './modules/sharing/sharingRoutes.js';
+import { linkPendingShareInvitationsForUser } from './modules/sharing/sharingService.js';
 
 export interface BuildAppOptions {
   pool: Pool;
@@ -71,12 +73,23 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     return reply.status(dbUp ? 200 : 503).send(body);
   });
 
+  const ownsFileStorage = !options.fileStorage;
+  const fileStorage = options.fileStorage ?? createS3FileStorageFromEnv(loadEnv());
+
+  if (ownsFileStorage) {
+    app.addHook('onClose', async () => {
+      fileStorage.destroy?.();
+    });
+  }
+
   const { requireAuth, requireCsrf } = await registerAuthModule(app, {
     db,
+    fileStorage,
     isProduction: options.isProduction ?? false,
     allowedOrigin: options.allowedOrigin ?? 'http://localhost:5173',
     authRateLimitMax: options.authRateLimitMax,
     authRateLimitWindowMs: options.authRateLimitWindowMs,
+    onUserRegistered: linkPendingShareInvitationsForUser,
   });
 
   await registerLedgerRoutes(app, {
@@ -89,15 +102,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     db,
     requireAuth,
   });
-
-  const ownsFileStorage = !options.fileStorage;
-  const fileStorage = options.fileStorage ?? createS3FileStorageFromEnv(loadEnv());
-
-  if (ownsFileStorage) {
-    app.addHook('onClose', async () => {
-      fileStorage.destroy?.();
-    });
-  }
 
   await registerDocumentRoutes(app, {
     db,
@@ -112,6 +116,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     db,
     fileStorage,
     documentExtractor,
+    requireAuth,
+    requireCsrf,
+  });
+
+  await registerSharingRoutes(app, {
+    db,
     requireAuth,
     requireCsrf,
   });

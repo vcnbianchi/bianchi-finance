@@ -12,7 +12,7 @@ import {
   type StatementDto,
   type StatementStatus,
 } from '@bianchi-finance/shared';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -21,6 +21,7 @@ import {
   financialAccounts,
   installmentPurchases,
   statements,
+  transactionShares,
   transactions,
   type CategoryRecord,
   type CreditCardRecord,
@@ -28,6 +29,7 @@ import {
   type StatementRecord,
 } from '../../db/schema.js';
 import { normalizeCategoryName } from './defaultCategories.js';
+import { registerAdjustmentRoutes } from './adjustmentRoutes.js';
 import { registerInstallmentRoutes } from './installmentRoutes.js';
 import {
   getAccountBalancesMap,
@@ -146,6 +148,7 @@ function toStatementDto(row: StatementRecord, totals?: StatementTotals): Stateme
     dueDate: row.dueDate,
     status: totals?.status ?? (row.status as StatementStatus),
     totalExpensesCents: totals?.totalExpensesCents ?? 0,
+    refundCreditsCents: totals?.refundCreditsCents ?? 0,
     paidAmountCents: totals?.paidAmountCents ?? 0,
     remainingBalanceCents: totals?.remainingBalanceCents ?? 0,
     createdAt: row.createdAt.toISOString(),
@@ -698,7 +701,18 @@ export async function registerLedgerRoutes(
           ),
         );
 
-      const inUseCount = Number(txUsage?.count ?? 0);
+      const [shareUsage] = await tx
+        .select({ count: sql<string>`COUNT(*)` })
+        .from(transactionShares)
+        .where(
+          and(
+            eq(transactionShares.participantUserId, actorUserId),
+            eq(transactionShares.categoryId, params.data.id),
+            ne(transactionShares.role, 'owner'),
+          ),
+        );
+
+      const inUseCount = Number(txUsage?.count ?? 0) + Number(shareUsage?.count ?? 0);
 
       if (inUseCount > 0 && !replacementId && !uncategorize) {
         return {
@@ -708,7 +722,7 @@ export async function registerLedgerRoutes(
       }
 
       const now = new Date();
-      if (inUseCount > 0) {
+      if (Number(txUsage?.count ?? 0) > 0) {
         await tx
           .update(transactions)
           .set({
@@ -723,7 +737,7 @@ export async function registerLedgerRoutes(
           );
       }
 
-      // Always propagate replacement/uncategorize to installment_purchases even if individual installments were recategorized.
+      // Always propagate replacement/uncategorize to installment_purchases and private transaction_shares.
       if (replacementId || uncategorize || inUseCount > 0) {
         await tx
           .update(installmentPurchases)
@@ -735,6 +749,19 @@ export async function registerLedgerRoutes(
             and(
               eq(installmentPurchases.ownerUserId, actorUserId),
               eq(installmentPurchases.categoryId, params.data.id),
+            ),
+          );
+
+        await tx
+          .update(transactionShares)
+          .set({
+            categoryId: replacementId ?? null,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(transactionShares.participantUserId, actorUserId),
+              eq(transactionShares.categoryId, params.data.id),
             ),
           );
       }
@@ -767,4 +794,5 @@ export async function registerLedgerRoutes(
 
   await registerTransactionRoutes(app, options);
   await registerInstallmentRoutes(app, options);
+  await registerAdjustmentRoutes(app, options);
 }

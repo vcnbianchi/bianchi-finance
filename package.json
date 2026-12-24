@@ -7,10 +7,14 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:e2e": "playwright test",
+    "backup": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/backup.ts",
+    "backup:verify": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/restoreVerify.ts",
     "db:generate": "pnpm --filter @bianchi-finance/api db:generate",
     "db:migrate": "pnpm --filter @bianchi-finance/api db:migrate"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "turbo": "^2.5.0",
     "typescript": "^5.8.2"
   }

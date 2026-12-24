@@ -15,16 +15,19 @@ import {
   DocumentFilled,
   HomeFilled,
   PaymentFilled,
+  PeopleFilled,
   QuestionCircleRegular,
   SettingsFilled,
   SignOutRegular,
   TagFilled,
 } from '@fluentui/react-icons';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { listShareInvitations, listSharedTransactions } from '../services/sharingClient.js';
 
 export type AppRoutePath =
   | '/'
   | '/transactions'
+  | '/shared'
   | '/accounts'
   | '/credit-cards'
   | '/categories'
@@ -137,6 +140,20 @@ const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  navBadge: {
+    marginLeft: 'auto',
+    minWidth: '18px',
+    height: '18px',
+    paddingLeft: '5px',
+    paddingRight: '5px',
+    borderRadius: '999px',
+    backgroundColor: '#C50F1F',
+    color: '#FFFFFF',
+    fontSize: '11px',
+    fontWeight: 600,
+    lineHeight: '18px',
+    textAlign: 'center',
   },
   bottomSection: {
     display: 'flex',
@@ -269,10 +286,31 @@ interface AppShellProps {
 
 export function AppShell({ user, currentPath, onNavigate, onLogout, children }: AppShellProps) {
   const styles = useStyles();
+  const [sharedNotificationCount, setSharedNotificationCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      listShareInvitations(controller.signal),
+      listSharedTransactions(controller.signal),
+    ])
+      .then(([invitations, sharedTxs]) => {
+        if (controller.signal.aborted) return;
+        const reconfirmCount = sharedTxs.filter(
+          (tx) => !tx.cancelledAt && tx.myShare.invitationStatus === 'pending_reconfirmation',
+        ).length;
+        setSharedNotificationCount(invitations.length + reconfirmCount);
+      })
+      .catch(() => {
+        // Non-blocking badge refresh; pages handle their own error states.
+      });
+    return () => controller.abort();
+  }, [currentPath, user.id]);
 
   const navItems: Array<{ path: AppRoutePath; label: string; icon: JSX.Element }> = [
     { path: '/', label: 'Início', icon: <HomeFilled /> },
     { path: '/transactions', label: 'Transações', icon: <ArrowSwapFilled /> },
+    { path: '/shared', label: 'Compartilhadas', icon: <PeopleFilled /> },
     { path: '/accounts', label: 'Contas', icon: <BuildingBankFilled /> },
     { path: '/credit-cards', label: 'Cartões', icon: <PaymentFilled /> },
     { path: '/categories', label: 'Categorias', icon: <TagFilled /> },
@@ -316,6 +354,14 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
                     {item.icon}
                   </span>
                   <span>{item.label}</span>
+                  {item.path === '/shared' && sharedNotificationCount > 0 && (
+                    <span
+                      className={styles.navBadge}
+                      aria-label={`${sharedNotificationCount} pendência(s) em compartilhadas`}
+                    >
+                      {sharedNotificationCount}
+                    </span>
+                  )}
                 </button>
               );
             })}

@@ -1,5 +1,5 @@
 import type { DuplicateCandidateTransactionDto, ImportBatchItemType } from '@bianchi-finance/shared';
-import { and, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { statements, transactions } from '../../db/schema.js';
 import {
   LedgerHttpError,
@@ -84,6 +84,7 @@ export async function findDuplicateTransactionCandidates(
     .where(
       and(
         eq(transactions.ownerUserId, ownerUserId),
+        isNull(transactions.cancelledAt),
         inArray(transactions.type, ['income', 'expense']),
         inArray(transactions.amountCents, uniqueAmounts),
         gte(transactions.occurredOn, params.minOccurredOn),
@@ -131,7 +132,13 @@ export async function assertOwnedTransactionForLinking(
   const [existing] = await tx
     .select({ id: transactions.id })
     .from(transactions)
-    .where(and(eq(transactions.id, transactionId), eq(transactions.ownerUserId, ownerUserId)))
+    .where(
+      and(
+        eq(transactions.id, transactionId),
+        eq(transactions.ownerUserId, ownerUserId),
+        isNull(transactions.cancelledAt),
+      ),
+    )
     .limit(1);
 
   if (!existing) {
@@ -196,17 +203,34 @@ export async function linkDocumentToTransactionInTx(
   ownerUserId: string,
   transactionId: string,
   importedDocumentId: string,
-): Promise<void> {
-  const updated = await tx
+): Promise<{ previousImportedDocumentId: string | null }> {
+  const [existing] = await tx
+    .select({
+      id: transactions.id,
+      importedDocumentId: transactions.importedDocumentId,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.id, transactionId),
+        eq(transactions.ownerUserId, ownerUserId),
+        isNull(transactions.cancelledAt),
+      ),
+    )
+    .for('update')
+    .limit(1);
+
+  if (!existing) {
+    throw new LedgerHttpError(404, 'Transação para vínculo não encontrada.');
+  }
+
+  await tx
     .update(transactions)
     .set({
       importedDocumentId,
       updatedAt: new Date(),
     })
-    .where(and(eq(transactions.id, transactionId), eq(transactions.ownerUserId, ownerUserId)))
-    .returning({ id: transactions.id });
+    .where(and(eq(transactions.id, transactionId), eq(transactions.ownerUserId, ownerUserId)));
 
-  if (updated.length === 0) {
-    throw new LedgerHttpError(404, 'Transação para vínculo não encontrada.');
-  }
+  return { previousImportedDocumentId: existing.importedDocumentId };
 }

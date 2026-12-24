@@ -4,6 +4,8 @@ import type {
   CategoryDto,
   CategoryFilter,
   CreditCardDto,
+  ExpenseAdjustmentDto,
+  ExpenseAdjustmentKind,
   FinancialAccountDto,
   FinancialAccountType,
   InstallmentPurchaseDetailResponse,
@@ -340,4 +342,41 @@ export async function deleteInstallmentPurchase(
     method: 'DELETE',
     csrfTokenOverride,
   });
+}
+
+export async function listExpenseAdjustments(
+  transactionId: string,
+  signal?: AbortSignal,
+): Promise<ExpenseAdjustmentDto[]> {
+  const data = await requestJson<{ adjustments: ExpenseAdjustmentDto[] }>(
+    `/transactions/${transactionId}/adjustments`,
+    { signal },
+  );
+  return data.adjustments;
+}
+
+export interface CreateExpenseAdjustmentPayload {
+  kind: ExpenseAdjustmentKind;
+  description: string;
+  amountCents: number;
+  occurredOn: string;
+  financialAccountId?: string | null;
+  creditCardId?: string | null;
+  statementId?: string | null;
+}
+
+export async function createExpenseAdjustment(
+  transactionId: string,
+  payload: CreateExpenseAdjustmentPayload,
+  csrfTokenOverride?: string | null,
+): Promise<ExpenseAdjustmentDto> {
+  const data = await requestJson<{ adjustment: ExpenseAdjustmentDto }>(
+    `/transactions/${transactionId}/adjustments`,
+    {
+      method: 'POST',
+      body: payload,
+      csrfTokenOverride,
+    },
+  );
+  return data.adjustment;
 }

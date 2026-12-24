@@ -291,6 +291,65 @@ describe('Ledger & Accounts (Financial Accounts, Credit Cards, Statements, Categ
     });
     expect(badReplace.statusCode).toBe(404);
 
+    // Bob cannot PATCH, archive, or unarchive Alice's category or credit card (SEC-03 full mutation coverage)
+    const aliceCardRes = await app.inject({
+      method: 'POST',
+      url: '/credit-cards',
+      headers: {
+        cookie: alice.cookie,
+        origin: 'http://localhost:5173',
+        'x-csrf-token': alice.csrfToken,
+      },
+      payload: { name: 'Cartão Privado Alice', brand: 'visa', closingDay: 10, dueDay: 20 },
+    });
+    expect(aliceCardRes.statusCode).toBe(201);
+    const aliceCardId = aliceCardRes.json().creditCard.id as string;
+
+    const bobHeaders = {
+      cookie: bob.cookie,
+      origin: 'http://localhost:5173',
+      'x-csrf-token': bob.csrfToken,
+    };
+
+    const crossUserMutChecks = await Promise.all([
+      app.inject({
+        method: 'PATCH',
+        url: `/credit-cards/${aliceCardId}`,
+        headers: bobHeaders,
+        payload: { name: 'Hacked Card' },
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/credit-cards/${aliceCardId}/archive`,
+        headers: bobHeaders,
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/credit-cards/${aliceCardId}/unarchive`,
+        headers: bobHeaders,
+      }),
+      app.inject({
+        method: 'PATCH',
+        url: `/categories/${catId}`,
+        headers: bobHeaders,
+        payload: { name: 'Hacked Category' },
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/categories/${catId}/archive`,
+        headers: bobHeaders,
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/categories/${catId}/unarchive`,
+        headers: bobHeaders,
+      }),
+    ]);
+
+    for (const res of crossUserMutChecks) {
+      expect(res.statusCode).toBe(404);
+    }
+
     // Alice deletes her category cleanly
     const delOk = await app.inject({
       method: 'DELETE',

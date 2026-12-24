@@ -6,7 +6,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { DatabaseClient } from '../../db/client.js';
 import { users } from '../../db/schema.js';
+import type { FileStoragePort } from '../documents/fileStoragePort.js';
 import { seedDefaultCategories } from '../ledger/defaultCategories.js';
+import { AccountDeletionError, deleteUserAccountPermanently } from './accountDeletionService.js';
 import {
   hashPassword,
   normalizeEmail,
@@ -34,11 +36,21 @@ declare module 'fastify' {
 
 export interface AuthPluginOptions {
   db: DatabaseClient['db'];
+  fileStorage: FileStoragePort;
   isProduction: boolean;
   allowedOrigin: string;
   authRateLimitMax?: number;
   authRateLimitWindowMs?: number;
+  onUserRegistered?: (
+    tx: Parameters<Parameters<DatabaseClient['db']['transaction']>[0]>[0],
+    userId: string,
+    emailNormalized: string,
+  ) => Promise<void>;
 }
+
+const deleteAccountBodySchema = z.object({
+  password: z.string().min(1, 'Informe sua senha atual para confirmar a exclusão da conta.').max(128),
+});
 
 const registerBodySchema = z.object({
   name: z.string().trim().min(2, 'Informe um nome com pelo menos 2 caracteres.').max(120),
@@ -196,6 +208,9 @@ export async function registerAuthModule(
           }
 
           await seedDefaultCategories(tx, inserted.id);
+          if (options.onUserRegistered) {
+            await options.onUserRegistered(tx, inserted.id, emailNormalized);
+          }
           return inserted;
         });
 
@@ -296,6 +311,37 @@ export async function registerAuthModule(
   app.get('/auth/me', { preHandler: [requireAuth] }, async (request, reply) => {
     return reply.status(200).send({ user: request.authUser });
   });
+
+  app.post(
+    '/auth/account/delete',
+    { preHandler: [requireAuth, requireCsrf], config: { rateLimit: authRateLimit } },
+    async (request, reply) => {
+      const parsed = deleteAccountBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error:
+            parsed.error.issues[0]?.message ??
+            'Informe sua senha atual para confirmar a exclusão da conta.',
+        });
+      }
+
+      try {
+        await deleteUserAccountPermanently(
+          options.db,
+          options.fileStorage,
+          request.authUser!.id,
+          parsed.data.password,
+        );
+        clearAuthCookies(reply, options.isProduction);
+        return reply.status(204).send();
+      } catch (error) {
+        if (error instanceof AccountDeletionError) {
+          return reply.status(error.statusCode).send({ error: error.message });
+        }
+        throw error;
+      }
+    },
+  );
 
   return { requireAuth, requireCsrf };
 }

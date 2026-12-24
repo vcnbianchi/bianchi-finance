@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { PassThrough } from 'node:stream';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
 import { sha256Hex } from './crypto.js';
@@ -247,5 +248,64 @@ describe('Identity & Access (SEC-01, SEC-02, CA-01)', () => {
         `INSERT INTO users (name, email_normalized, password_hash) VALUES ('Teste', 'teste@example.com', 'plaintext_password')`,
       ),
     ).rejects.toThrow();
+  });
+
+  it('sets Secure cookie attribute when isProduction=true and never leaks password, email, or cookies in live login logs (SEC-01, SEC-09)', async () => {
+    const logChunks: string[] = [];
+    const logStream = new PassThrough();
+    logStream.on('data', (chunk: Buffer) => logChunks.push(chunk.toString('utf8')));
+
+    const app = await buildApp({
+      pool,
+      logLevel: 'info',
+      logStream,
+      isProduction: true,
+    });
+
+    const secretPassword = 'ProdSecretPassword999!';
+    const secretEmail = 'prod.logger.check@example.com';
+
+    const regRes = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        name: 'Prod Check',
+        email: secretEmail,
+        password: secretPassword,
+      },
+    });
+    expect(regRes.statusCode).toBe(201);
+
+    const setCookies = ([] as string[]).concat(regRes.headers['set-cookie'] ?? []);
+    const sessionHeader = setCookies.find((h) => h.startsWith(`${SESSION_COOKIE_NAME}=`));
+    const csrfHeader = setCookies.find((h) => h.startsWith(`${CSRF_COOKIE_NAME}=`));
+    expect(sessionHeader).toContain('HttpOnly');
+    expect(sessionHeader).toContain('SameSite=Lax');
+    expect(sessionHeader).toContain('Secure');
+    expect(csrfHeader).toContain('SameSite=Lax');
+    expect(csrfHeader).toContain('Secure');
+
+    const sessionToken = extractCookieValue(regRes.headers['set-cookie'], SESSION_COOKIE_NAME);
+
+    const loginRes = await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      headers: { cookie: `${SESSION_COOKIE_NAME}=${sessionToken}` },
+      payload: {
+        email: secretEmail,
+        password: secretPassword,
+      },
+    });
+    expect(loginRes.statusCode).toBe(200);
+    const loginSetCookies = ([] as string[]).concat(loginRes.headers['set-cookie'] ?? []);
+    expect(loginSetCookies.find((h) => h.startsWith(`${SESSION_COOKIE_NAME}=`))).toContain('Secure');
+
+    await app.close();
+
+    const capturedLogs = logChunks.join('\n');
+    expect(capturedLogs.length).toBeGreaterThan(0);
+    expect(capturedLogs).not.toContain(secretPassword);
+    expect(capturedLogs).not.toContain(secretEmail);
+    expect(capturedLogs).not.toContain(sessionToken);
   });
 });

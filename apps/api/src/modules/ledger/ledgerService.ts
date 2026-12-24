@@ -1,8 +1,8 @@
-import type { StatementStatus, TransactionDto, TransactionType } from '@bianchi-finance/shared';
-import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import type { SplitRule, StatementStatus, TransactionDto, TransactionType } from '@bianchi-finance/shared';
+import { and, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { DatabaseClient } from '../../db/client.js';
+import type { DatabaseClient, DbExecutor } from '../../db/client.js';
 import {
   accountBalancesView,
   categories,
@@ -10,6 +10,7 @@ import {
   financialAccounts,
   statementSummariesView,
   statements,
+  transactionShares,
   transactions,
 } from '../../db/schema.js';
 import {
@@ -17,18 +18,17 @@ import {
   type StatementCycleInfo,
 } from './statementCycle.js';
 
+export type { DbExecutor };
+
 export interface LedgerRoutesOptions {
   db: DatabaseClient['db'];
   requireAuth: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   requireCsrf: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 }
 
-export type DbExecutor =
-  | DatabaseClient['db']
-  | Parameters<Parameters<DatabaseClient['db']['transaction']>[0]>[0];
-
 export interface StatementTotals {
   totalExpensesCents: number;
+  refundCreditsCents: number;
   paidAmountCents: number;
   remainingBalanceCents: number;
   status: StatementStatus;
@@ -76,6 +76,7 @@ export interface TransactionRowWithCard {
   installmentNumber: number | null;
   totalInstallments: number | null;
   importedDocumentId: string | null;
+  splitRule: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -110,6 +111,7 @@ export const TRANSACTION_WITH_CARD_SELECT = {
   installmentNumber: transactions.installmentNumber,
   totalInstallments: transactions.totalInstallments,
   importedDocumentId: transactions.importedDocumentId,
+  splitRule: transactions.splitRule,
   createdAt: transactions.createdAt,
   updatedAt: transactions.updatedAt,
 } as const;
@@ -131,6 +133,7 @@ export function toTransactionDto(row: TransactionRowWithCard): TransactionDto {
     installmentNumber: row.installmentNumber,
     totalInstallments: row.totalInstallments,
     importedDocumentId: row.importedDocumentId,
+    splitRule: (row.splitRule as SplitRule | null) ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -180,6 +183,7 @@ export async function getStatementTotalsMap(
       statementId: statementSummariesView.statementId,
       status: statementSummariesView.status,
       totalExpensesCents: statementSummariesView.totalExpensesCents,
+      refundCreditsCents: statementSummariesView.refundCreditsCents,
       paidAmountCents: statementSummariesView.paidAmountCents,
       remainingBalanceCents: statementSummariesView.remainingBalanceCents,
     })
@@ -190,6 +194,7 @@ export async function getStatementTotalsMap(
   for (const row of rows) {
     map.set(row.statementId, {
       totalExpensesCents: Number(row.totalExpensesCents),
+      refundCreditsCents: Number(row.refundCreditsCents),
       paidAmountCents: Number(row.paidAmountCents),
       remainingBalanceCents: Number(row.remainingBalanceCents),
       status: row.status as StatementStatus,
@@ -205,6 +210,7 @@ export async function getCategoryTransactionCountsMap(
 ): Promise<Map<string, number>> {
   const whereConditions: SQL[] = [
     eq(transactions.ownerUserId, ownerUserId),
+    isNull(transactions.cancelledAt),
     categoryId
       ? eq(transactions.categoryId, categoryId)
       : sql`${transactions.categoryId} IS NOT NULL`,
@@ -225,6 +231,32 @@ export async function getCategoryTransactionCountsMap(
       map.set(row.categoryId, Number(row.count));
     }
   }
+
+  // Include non-owner Transaction Shares categorized privately by this user (owner shares mirror transactions.category_id).
+  const shareConditions: SQL[] = [
+    eq(transactionShares.participantUserId, ownerUserId),
+    ne(transactionShares.role, 'owner'),
+    isNull(transactions.cancelledAt),
+    categoryId
+      ? eq(transactionShares.categoryId, categoryId)
+      : sql`${transactionShares.categoryId} IS NOT NULL`,
+  ];
+  const shareRows = await db
+    .select({
+      categoryId: transactionShares.categoryId,
+      count: sql<string>`COUNT(*)`,
+    })
+    .from(transactionShares)
+    .innerJoin(transactions, eq(transactionShares.transactionId, transactions.id))
+    .where(and(...shareConditions))
+    .groupBy(transactionShares.categoryId);
+
+  for (const row of shareRows) {
+    if (row.categoryId) {
+      map.set(row.categoryId, (map.get(row.categoryId) ?? 0) + Number(row.count));
+    }
+  }
+
   return map;
 }
 

@@ -1,7 +1,7 @@
 # TASK-012 — Estornos (Refund) e Reembolsos (Reimbursement)
 
 - **ID:** TASK-012
-- **Status:** Backlog
+- **Status:** Done
 - **Triage:** ready-for-agent
 - **Fatia MVP:** M4 — Ajustes Financeiros
 - **Dependências:** `TASK-004`, `TASK-011`
@@ -19,10 +19,10 @@ Permitir registrar `Refund` (estornos de estabelecimentos/cartão) e `Reimbursem
 
 ## Critérios de aceite
 
-- [ ] `Refund` (total ou parcial) reduz o total de `Expense` sem aumentar `Income` e preserva o lançamento original no `Statement` (`CA-06`).
-- [ ] `Refund` em transação compartilhada recalcula proporcionalmente as cotas em centavos exatos e atualiza o saldo a pagar/a receber entre participantes (`CA-06`).
-- [ ] `Reimbursement` soma ao saldo da `Financial Account` e reduz o gasto líquido da despesa/categoria no Dashboard sem contar como `Income` (`CA-06`).
-- [ ] Isolamento mantido: usuário não pode vincular `Refund`/`Reimbursement` a `Expense` de terceiros (`SEC-03`).
+- [x] `Refund` (total ou parcial) reduz o total de `Expense` sem aumentar `Income` e preserva o lançamento original no `Statement` (`CA-06`).
+- [x] `Refund` em transação compartilhada recalcula proporcionalmente as cotas em centavos exatos e atualiza o saldo a pagar/a receber entre participantes (`CA-06`).
+- [x] `Reimbursement` soma ao saldo da `Financial Account` e reduz o gasto líquido da despesa/categoria no Dashboard sem contar como `Income` (`CA-06`).
+- [x] Isolamento mantido: usuário não pode vincular `Refund`/`Reimbursement` a `Expense` de terceiros (`SEC-03`).
 
 ## Estratégia de testes
 
@@ -35,7 +35,28 @@ Permitir registrar `Refund` (estornos de estabelecimentos/cartão) e `Reimbursem
 
 ## Arquivos relacionados
 
-- A definir na execução (módulos *Ledger & Accounts*, *Sharing & Settlements*, *Reporting* e UI de estorno/reembolso).
+- [`packages/shared/src/index.ts`](../packages/shared/src/index.ts)
+- [`packages/shared/src/index.test.ts`](../packages/shared/src/index.test.ts)
+- [`apps/api/src/db/schema.ts`](../apps/api/src/db/schema.ts)
+- [`apps/api/drizzle/0016_mushy_living_mummy.sql`](../apps/api/drizzle/0016_mushy_living_mummy.sql)
+- [`apps/api/drizzle/0017_cute_quasimodo.sql`](../apps/api/drizzle/0017_cute_quasimodo.sql)
+- [`apps/api/src/config/logger.ts`](../apps/api/src/config/logger.ts)
+- [`apps/api/src/modules/ledger/adjustmentRoutes.ts`](../apps/api/src/modules/ledger/adjustmentRoutes.ts)
+- [`apps/api/src/modules/ledger/adjustments.test.ts`](../apps/api/src/modules/ledger/adjustments.test.ts)
+- [`apps/api/src/modules/ledger/ledgerRoutes.ts`](../apps/api/src/modules/ledger/ledgerRoutes.ts)
+- [`apps/api/src/modules/ledger/ledgerService.ts`](../apps/api/src/modules/ledger/ledgerService.ts)
+- [`apps/api/src/modules/ledger/transactionRoutes.ts`](../apps/api/src/modules/ledger/transactionRoutes.ts)
+- [`apps/api/src/modules/ledger/installmentRoutes.ts`](../apps/api/src/modules/ledger/installmentRoutes.ts)
+- [`apps/api/src/modules/sharing/sharingAdjustmentFacade.ts`](../apps/api/src/modules/sharing/sharingAdjustmentFacade.ts)
+- [`apps/api/src/modules/sharing/sharingService.ts`](../apps/api/src/modules/sharing/sharingService.ts)
+- [`apps/api/src/modules/sharing/fieldProjector.ts`](../apps/api/src/modules/sharing/fieldProjector.ts)
+- [`apps/api/src/modules/sharing/fieldProjector.test.ts`](../apps/api/src/modules/sharing/fieldProjector.test.ts)
+- [`apps/api/src/modules/reporting/reportingRoutes.ts`](../apps/api/src/modules/reporting/reportingRoutes.ts)
+- [`apps/web/src/services/ledgerClient.ts`](../apps/web/src/services/ledgerClient.ts)
+- [`apps/web/src/components/transactions/ExpenseAdjustmentDialog.tsx`](../apps/web/src/components/transactions/ExpenseAdjustmentDialog.tsx)
+- [`apps/web/src/pages/TransactionsPage.tsx`](../apps/web/src/pages/TransactionsPage.tsx)
+- [`apps/web/src/pages/SharedTransactionsPage.tsx`](../apps/web/src/pages/SharedTransactionsPage.tsx)
+- [`apps/web/src/pages/DashboardPage.tsx`](../apps/web/src/pages/DashboardPage.tsx)
 
 ## Evidências esperadas
 
@@ -43,7 +64,12 @@ Permitir registrar `Refund` (estornos de estabelecimentos/cartão) e `Reimbursem
 
 ## Evidências de validação
 
-- Pendente.
+- Migrações `0016_mushy_living_mummy.sql` e `0017_cute_quasimodo.sql` aplicadas em `bianchi_finance` e `bianchi_finance_test` (`db:migrate` com exit code `0`).
+- `mise exec -- pnpm typecheck`: **4/4** pacotes aprovados.
+- `mise exec -- pnpm build`: **3/3** pacotes compilados com sucesso.
+- `mise exec -- pnpm test`: **80/80 testes passando** (`@bianchi-finance/shared`: 8 incluindo `calculateProportionalRefundCents`, `@bianchi-finance/web`: 7, `@bianchi-finance/api`: 65 em 16 arquivos incluindo `adjustments.test.ts` cobrindo estorno total/parcial em conta e cartão preservando fatura, estorno proporcional em despesa compartilhada com `Audit Entry` filtrado, reembolso externo sem inflar `Income` e isolamento `SEC-02`/`SEC-03`/`SEC-04`).
+- Revisões `$ponytail-review` e `$code-review` (`Standards` e `Spec`) executadas e todos os apontamentos resolvidos e revalidados.
+- _Nota:_ etapa de prototipagem/verificação no Paper pulada por instrução explícita do usuário para finalização do MVP.
 
 ## Decisões relevantes
 
