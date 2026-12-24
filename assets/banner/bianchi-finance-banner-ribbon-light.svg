@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" fill="none" role="img" aria-label="Bianchi Finance — Gestão financeira pessoal (Suíte Bianchi)">
+  <defs>
+    <clipPath id="bf-b6l-frame-clip">
+      <rect x="0" y="0" width="1280" height="320" rx="20"/>
+    </clipPath>
+
+    <clipPath id="bf-b6l-ribbon-clip">
+      <path d="M 0 0 L 424 0 L 352 320 L 0 320 Z"/>
+    </clipPath>
+
+    <linearGradient id="bf-b6l-emerald-zone" x1="0" y1="0" x2="424" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#076342"/>
+      <stop offset="52%" stop-color="#11A66E"/>
+      <stop offset="100%" stop-color="#1DD08D"/>
+    </linearGradient>
+
+    <linearGradient id="bf-b6l-light-zone" x1="352" y1="0" x2="1280" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F6F7F8"/>
+    </linearGradient>
+
+    <linearGradient id="bf-b6l-slash" x1="424" y1="0" x2="352" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#69F2BE" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#16C784" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#0078D4" stop-opacity="0.75"/>
+    </linearGradient>
+
+    <linearGradient id="bf-b6l-icon-bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F3F2F1"/>
+    </linearGradient>
+
+    <!-- Canonical Bianchi Finance Mark (Light Ramp inside elevated White App Icon) -->
+    <linearGradient id="bf-b6l-spine" x1="24" y1="16" x2="66" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3FE0A2"/>
+      <stop offset="48%" stop-color="#16C784"/>
+      <stop offset="100%" stop-color="#09734B"/>
+    </linearGradient>
+    <linearGradient id="bf-b6l-lower" x1="26" y1="56" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B7E53"/>
+      <stop offset="52%" stop-color="#14B87A"/>
+      <stop offset="100%" stop-color="#2CD997"/>
+    </linearGradient>
+    <linearGradient id="bf-b6l-upper" x1="26" y1="16" x2="100" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#69F2BE"/>
+      <stop offset="50%" stop-color="#24D692"/>
+      <stop offset="100%" stop-color="#16C784"/>
+    </linearGradient>
+    <linearGradient id="bf-b6l-overlap" x1="30" y1="54" x2="78" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A3F9D8" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="bf-b6l-shadow" x1="56" y1="58" x2="64" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#043D28" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#043D28" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bf-b6l-rim" x1="26" y1="16" x2="96" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="bf-b6l-lower-clip">
+      <path d="M 24 68 C 24 58.5 32.5 52 41.8 54.4 L 91.5 67.2 C 99 69.1 104 75.8 104 83.6 C 104 91.4 99 98.1 91.5 100.1 L 41.8 112.4 C 32.5 114.7 24 108.1 24 98.6 Z"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#bf-b6l-frame-clip)">
+    <!-- Right Light Zone -->
+    <rect x="0" y="0" width="1280" height="320" fill="url(#bf-b6l-light-zone)"/>
+
+    <!-- Left Emerald Ribbon Zone -->
+    <g clip-path="url(#bf-b6l-ribbon-clip)">
+      <rect x="0" y="0" width="440" height="320" fill="url(#bf-b6l-emerald-zone)"/>
+      <!-- Translucent Fluent geometric watermark inside ribbon -->
+      <g transform="translate(-40 -10) scale(3.2)" opacity="0.12">
+        <path d="M 24 68 C 24 58.5 32.5 52 41.8 54.4 L 91.5 67.2 C 99 69.1 104 75.8 104 83.6 C 104 91.4 99 98.1 91.5 100.1 L 41.8 112.4 C 32.5 114.7 24 108.1 24 98.6 Z" fill="#FFFFFF"/>
+        <path d="M 24 30 C 24 20.4 32.5 13.8 41.8 16.1 L 88.2 27.6 C 95.6 29.5 100.5 36.1 100.5 43.8 C 100.5 51.5 95.6 58.1 88.2 60.1 L 41.8 72.8 C 32.5 75.3 24 68.7 24 59.1 Z" fill="#FFFFFF"/>
+      </g>
+
+      <!-- Elevated App Icon Light inside Emerald Zone -->
+      <g transform="translate(114 82) scale(1.12)">
+        <rect x="4" y="10" width="120" height="120" rx="28" fill="#032E1E" fill-opacity="0.28"/>
+        <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bf-b6l-icon-bg)" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="1.5"/>
+        <g transform="translate(17.92 17.92) scale(0.72)">
+          <path d="M 24 30 C 24 20.5 33.5 14 43 16.2 L 54 18.8 C 61 20.4 66 26.6 66 33.8 L 66 94.2 C 66 101.4 61 107.6 54 109.2 L 43 111.8 C 33.5 114 24 107.5 24 98 Z" fill="url(#bf-b6l-spine)"/>
+          <path d="M 24 68 C 24 58.5 32.5 52 41.8 54.4 L 91.5 67.2 C 99 69.1 104 75.8 104 83.6 C 104 91.4 99 98.1 91.5 100.1 L 41.8 112.4 C 32.5 114.7 24 108.1 24 98.6 Z" fill="url(#bf-b6l-lower)"/>
+          <g clip-path="url(#bf-b6l-lower-clip)">
+            <path d="M 24 34 C 24 24.4 32.5 17.8 41.8 20.1 L 88.2 31.6 C 95.6 33.5 100.5 40.1 100.5 47.8 C 100.5 55.5 95.6 62.1 88.2 64.1 L 41.8 76.8 C 32.5 79.3 24 72.7 24 63.1 Z" fill="url(#bf-b6l-shadow)"/>
+          </g>
+          <path d="M 24 30 C 24 20.4 32.5 13.8 41.8 16.1 L 88.2 27.6 C 95.6 29.5 100.5 36.1 100.5 43.8 C 100.5 51.5 95.6 58.1 88.2 60.1 L 41.8 72.8 C 32.5 75.3 24 68.7 24 59.1 Z" fill="url(#bf-b6l-upper)" fill-opacity="0.94"/>
+          <g clip-path="url(#bf-b6l-lower-clip)">
+            <path d="M 24 30 C 24 20.4 32.5 13.8 41.8 16.1 L 88.2 27.6 C 95.6 29.5 100.5 36.1 100.5 43.8 C 100.5 51.5 95.6 58.1 88.2 60.1 L 41.8 72.8 C 32.5 75.3 24 68.7 24 59.1 Z" fill="url(#bf-b6l-overlap)"/>
+          </g>
+          <path d="M 25.5 30 C 25.5 21.4 33.2 15.4 41.5 17.5 L 87.8 29 C 94.5 30.7 99 36.6 99 43.8" stroke="url(#bf-b6l-rim)" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+      </g>
+
+      <text x="186" y="264" text-anchor="middle" fill="#FFFFFF" fill-opacity="0.92" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="12" font-weight="600" letter-spacing="1.6">SUÍTE BIANCHI</text>
+    </g>
+
+    <!-- Diagonal Accent Separator -->
+    <line x1="424" y1="0" x2="352" y2="320" stroke="url(#bf-b6l-slash)" stroke-width="3"/>
+
+    <!-- Right Content Block -->
+    <g transform="translate(464 52)">
+      <!-- Top Badges -->
+      <rect x="0" y="0" width="134" height="26" rx="13" fill="#0078D4" fill-opacity="0.09" stroke="#0078D4" stroke-opacity="0.22" stroke-width="1"/>
+      <circle cx="14" cy="13" r="3.5" fill="#0078D4"/>
+      <text x="25" y="17" fill="#005A9E" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="11" font-weight="700" letter-spacing="0.9">SUÍTE BIANCHI</text>
+
+      <rect x="146" y="0" width="106" height="26" rx="13" fill="#F3F2F1" stroke="#DFDFDD" stroke-width="1"/>
+      <text x="199" y="17" text-anchor="middle" fill="#52525B" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="11" font-weight="600" letter-spacing="0.7">APACHE-2.0</text>
+
+      <!-- Main Wordmark -->
+      <text x="0" y="88" font-family="'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif" font-size="56" letter-spacing="-1.2">
+        <tspan fill="#1B1B1F" font-weight="700">Bianchi </tspan><tspan fill="#12AE72" font-weight="600">Finance</tspan>
+      </text>
+
+      <!-- Value Proposition -->
+      <text x="2" y="126" fill="#464A54" font-family="'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif" font-size="19" font-weight="400">Gestão financeira pessoal com contas, cartões, extração de PDFs</text>
+      <text x="2" y="152" fill="#464A54" font-family="'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif" font-size="19" font-weight="400">e compartilhamento de transações com privacidade por padrão.</text>
+
+      <!-- Tech / Architecture Pills -->
+      <g transform="translate(0 184)">
+        <rect x="0" y="0" width="116" height="32" rx="8" fill="#FFFFFF" stroke="#DFE2E6" stroke-width="1"/>
+        <circle cx="15" cy="16" r="3.5" fill="#0078D4"/>
+        <text x="27" y="20.5" fill="#23262E" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="13" font-weight="500">TypeScript</text>
+
+        <rect x="128" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#DFE2E6" stroke-width="1"/>
+        <circle cx="143" cy="16" r="3.5" fill="#16C784"/>
+        <text x="155" y="20.5" fill="#23262E" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="13" font-weight="500">React + Fluent UI</text>
+
+        <rect x="294" y="0" width="96" height="32" rx="8" fill="#FFFFFF" stroke="#DFE2E6" stroke-width="1"/>
+        <circle cx="309" cy="16" r="3.5" fill="#FF8C00"/>
+        <text x="321" y="20.5" fill="#23262E" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="13" font-weight="500">Fastify</text>
+
+        <rect x="402" y="0" width="124" height="32" rx="8" fill="#FFFFFF" stroke="#DFE2E6" stroke-width="1"/>
+        <circle cx="417" cy="16" r="3.5" fill="#8A63D2"/>
+        <text x="429" y="20.5" fill="#23262E" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="13" font-weight="500">PostgreSQL</text>
+
+        <rect x="538" y="0" width="118" height="32" rx="8" fill="#FFFFFF" stroke="#DFE2E6" stroke-width="1"/>
+        <circle cx="553" cy="16" r="3.5" fill="#11A66C"/>
+        <text x="565" y="20.5" fill="#23262E" font-family="'Segoe UI Variable Text', 'Segoe UI', sans-serif" font-size="13" font-weight="500">Self-Hosted</text>
+      </g>
+    </g>
+  </g>
+
+  <rect x="0.75" y="0.75" width="1278.5" height="318.5" rx="19.25" stroke="#DFDFDD" stroke-width="1.5"/>
+</svg>

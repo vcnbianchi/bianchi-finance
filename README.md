@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner/bianchi-finance-banner-acrylic-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/banner/bianchi-finance-banner-acrylic-light.svg" />
+  <img alt="Bianchi Finance — Gestão financeira pessoal (Suíte Bianchi)" src="./assets/banner/bianchi-finance-banner-acrylic-light.svg" width="100%" />
+</picture>
+
 # Bianchi Finance
 
 Aplicação web de gestão financeira pessoal, pertencente à **suíte Bianchi**.
@@ -38,6 +44,8 @@ Qualquer desenvolvedor ou agente de IA consegue retomar o projeto usando **apena
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): arquitetura, pilha tecnológica e modelo conceitual aprovados.
 - `docs/adr/`: registros de decisões arquiteturais (*Architecture Decision Records*).
 - `docs/agents/`: convenções do rastreador local de tarefas, rótulos de triagem e documentação de domínio.
+- `assets/banner/`: banners oficiais do projeto em SVG, em temas claro e escuro (variantes Fluent Acrylic, Editorial Minimal e Emerald Ribbon).
+- `assets/brand/`: ativos vetoriais oficiais de marca (logos, ícones e tokens da suíte Bianchi).
 - `tasks/`: arquivos individuais de tarefas versionados no Git (com modelo em [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)).
 
 ## Licença

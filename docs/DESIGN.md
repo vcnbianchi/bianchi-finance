@@ -12,7 +12,7 @@ Qualquer agente de IA ou desenvolvedor encarregado de criar ou evoluir variantes
 - **Regra de ouro da família:** a geometria vetorial do símbolo é **100% idêntica e imutável** em toda a suíte. A diferenciação entre a marca-mãe (**Bianchi**) e cada aplicativo filho (**Bianchi Finance**, etc.) ocorre **exclusivamente** por:
   1. **Cor-âncora e sua rampa tonal** (gradientes e brilhos derivados);
   2. **Nome do produto e subtítulo** nos lockups horizontais.
-- **Fonte única de ativos e tokens:** [`assets/brand/`](../assets/brand/README.md) e [`assets/brand/tokens.json`](../assets/brand/tokens.json).
+- **Fonte única de ativos e tokens:** [`assets/brand/`](../assets/brand/README.md), [`assets/brand/tokens.json`](../assets/brand/tokens.json) e [`assets/banner/`](../assets/banner/).
 
 ---
 
@@ -128,7 +128,7 @@ Cada nova aplicação da suíte (`bianchi-<app>`) deve possuir um diretório pr�
      - `bn` → `bianchi` (Suíte)
      - `bf` → `bianchi-finance`
    - Exemplo para um futuro `Bianchi Tasks`: `bt-mark-spine`, `bt-icon-d-lower-clip`, `bt-logo-l-upper`.
-3. **SVG puro e portátil**: use apenas `<path>`, `<rect>`, `<text>`, `<tspan>`, `<linearGradient>`, `<clipPath>` e `fill-opacity`. Não dependa de `mix-blend-mode`, filtros `<feGaussianBlur>` ou CSS externo, garantindo renderização idêntica em navegadores, Figma, Paper, VS Code, Illustrator e Inkscape.
+3. **SVG puro e portátil**: use apenas `<path>`, `<rect>`, `<circle>`, `<line>`, `<text>`, `<tspan>`, `<linearGradient>`, `<radialGradient>`, `<clipPath>` e `fill-opacity`. Não dependa de `mix-blend-mode`, filtros `<feGaussianBlur>` ou CSS externo, garantindo renderização idêntica em navegadores, GitHub, Figma, Paper, VS Code, Illustrator e Inkscape.
 4. **Tipografia Fluent**:
    - Títulos: `font-family="'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif"`
    - Subtítulos: `font-family="'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif"`
@@ -153,9 +153,43 @@ Ao desenvolver um novo aplicativo da suíte Bianchi, execute os passos abaixo na
    - Listar os novos arquivos em [`assets/brand/README.md`](../assets/brand/README.md);
    - Registrar a sigla reservada na Seção 6 deste `DESIGN.md`.
 5. **Validar tecnicamente antes de concluir:**
-   - Validar que **todos** os `.svg` em `assets/brand/` são XML bem-formados;
-   - Confirmar **zero IDs duplicados** em todo o diretório `assets/brand/`;
+   - Validar que **todos** os `.svg` em `assets/brand/` e `assets/banner/` são XML bem-formados;
+   - Confirmar **zero IDs duplicados** em todo o diretório `assets/`;
    - Validar que `assets/brand/tokens.json` é JSON válido;
    - Abrir [`assets/brand/preview.html`](../assets/brand/preview.html) e inspecionar visualmente contraste, alinhamento tipográfico e nitidez em `16px` e `32px`.
 6. **Integração no Frontend (quando aplicável):**
    - Seguir a regra do [`AGENTS.md`](../AGENTS.md): qualquer alteração visual em telas reais do frontend exige prototipagem/atualização prévia no **Paper** e aprovação explícita do usuário antes da implementação em código.
+
+---
+
+## 8. Banners Oficiais de Repositório (`assets/banner/`)
+
+Os banners de cabeçalho para `README.md` e documentação da suíte seguem a mesma identidade **Fluent Cube** dos logotipos, garantindo unidade visual em temas claro e escuro no GitHub.
+
+### 8.1 Especificações Canônicas
+
+- **Dimensões e proporção:** `viewBox="0 0 1280 320"` (`1280×320`, proporção `4:1`) com cantos arredondados `rx="20"` e borda sutil (`1.5px`) para contraste limpo tanto em páginas claras quanto escuras.
+- **Paridade Claro/Escuro (`1:1`):** cada variante de banner deve possuir par `*-light.svg` e `*-dark.svg` com **geometria e coordenadas idênticas**, evitando salto visual ao alternar o tema do sistema.
+  - Versão `dark`: usa a rampa escura do símbolo (Seção 4) sobre superfícies `#121419`–`#1B1B1F` e cor-âncora `#16C784` no nome do app.
+  - Versão `light`: usa a rampa clara do símbolo sobre superfícies `#FFFFFF`–`#F5F5F4` e tom levemente escurecido (`#12AE72`) no `<text>` do nome do app para legibilidade sobre fundo branco (conforme diretriz da Seção 2).
+- **Convenção de arquivos e IDs:** `bianchi-<app>-banner-<estilo>-<tema>.svg`, com prefixos de `<defs>` exclusivos por variante e tema (ex.: `bf-b1-` / `bf-b1l-`, `bf-b5-` / `bf-b5l-`, `bf-b6-` / `bf-b6l-`).
+
+### 8.2 Variantes Persistidas — Bianchi Finance
+
+| Estilo | Tema Escuro (`dark`) | Tema Claro (`light`) | Prefixos `<defs>` | Uso |
+|---|---|---|---|---|
+| **Fluent Acrylic Hero** | [`bianchi-finance-banner-acrylic-dark.svg`](../assets/banner/bianchi-finance-banner-acrylic-dark.svg) | [`bianchi-finance-banner-acrylic-light.svg`](../assets/banner/bianchi-finance-banner-acrylic-light.svg) | `bf-b1-` / `bf-b1l-` | **Ativo no `README.md`** |
+| **Editorial Minimal Center** | [`bianchi-finance-banner-minimal-dark.svg`](../assets/banner/bianchi-finance-banner-minimal-dark.svg) | [`bianchi-finance-banner-minimal-light.svg`](../assets/banner/bianchi-finance-banner-minimal-light.svg) | `bf-b5-` / `bf-b5l-` | Variante alternativa minimalista |
+| **Emerald Ribbon & Architecture** | [`bianchi-finance-banner-ribbon-dark.svg`](../assets/banner/bianchi-finance-banner-ribbon-dark.svg) | [`bianchi-finance-banner-ribbon-light.svg`](../assets/banner/bianchi-finance-banner-ribbon-light.svg) | `bf-b6-` / `bf-b6l-` | Variante alternativa técnica / open-source |
+
+### 8.3 Integração no `README.md` (Tema Automático no GitHub)
+
+Para alternar automaticamente entre os temas claro e escuro no GitHub, utilize o elemento `<picture>` com `prefers-color-scheme`:
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner/bianchi-finance-banner-acrylic-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./assets/banner/bianchi-finance-banner-acrylic-light.svg" />
+  <img alt="Bianchi Finance — Gestão financeira pessoal (Suíte Bianchi)" src="./assets/banner/bianchi-finance-banner-acrylic-light.svg" width="100%" />
+</picture>
+```

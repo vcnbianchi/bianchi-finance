@@ -111,6 +111,43 @@
       .swatch-info { padding: 10px 12px; font-size: 13px; }
       .swatch-info strong { display: block; margin-bottom: 2px; }
       .swatch-info span { color: var(--muted); font-family: ui-monospace, monospace; font-size: 12px; }
+      .banner-group {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .banner-group-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .banner-group-header h3 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+      }
+      .pill-active {
+        font-size: 11px;
+        font-weight: 600;
+        color: #0b7e53;
+        background: rgba(22, 199, 132, 0.14);
+        border: 1px solid rgba(22, 199, 132, 0.35);
+        border-radius: 999px;
+        padding: 2px 10px;
+      }
+      .banner-tile {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .banner-tile.light { background: #ffffff; }
+      .banner-tile.dark { background: #0d1117; border-color: #2e2e36; }
+      .banner-tile.dark .label { color: #a1a1aa; }
+      .banner-tile img { width: 100%; height: auto; display: block; border-radius: 8px; }
     </style>
   </head>
   <body>
@@ -235,6 +272,59 @@
           <div class="swatch"><div class="swatch-color" style="background:#FF8C00"></div><div class="swatch-info"><strong>Ação</strong><span>#FF8C00</span></div></div>
           <div class="swatch"><div class="swatch-color" style="background:#F3F2F1"></div><div class="swatch-info"><strong>Superfície</strong><span>#F3F2F1</span></div></div>
           <div class="swatch"><div class="swatch-color" style="background:#1B1B1F"></div><div class="swatch-info"><strong>Texto</strong><span>#1B1B1F</span></div></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>6. Banners Oficiais de Repositório (1280×320, Claro e Escuro)</h2>
+
+        <div class="banner-group">
+          <div class="banner-group-header">
+            <h3>Fluent Acrylic Hero</h3>
+            <span class="pill-active">Ativo no README.md (&lt;picture&gt;)</span>
+          </div>
+          <div class="grid-2">
+            <div class="banner-tile light">
+              <img src="../banner/bianchi-finance-banner-acrylic-light.svg" alt="Bianchi Finance Banner Fluent Acrylic Light" />
+              <span class="label">assets/banner/bianchi-finance-banner-acrylic-light.svg</span>
+            </div>
+            <div class="banner-tile dark">
+              <img src="../banner/bianchi-finance-banner-acrylic-dark.svg" alt="Bianchi Finance Banner Fluent Acrylic Dark" />
+              <span class="label">assets/banner/bianchi-finance-banner-acrylic-dark.svg</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="banner-group">
+          <div class="banner-group-header">
+            <h3>Editorial Minimal Center</h3>
+          </div>
+          <div class="grid-2">
+            <div class="banner-tile light">
+              <img src="../banner/bianchi-finance-banner-minimal-light.svg" alt="Bianchi Finance Banner Editorial Minimal Light" />
+              <span class="label">assets/banner/bianchi-finance-banner-minimal-light.svg</span>
+            </div>
+            <div class="banner-tile dark">
+              <img src="../banner/bianchi-finance-banner-minimal-dark.svg" alt="Bianchi Finance Banner Editorial Minimal Dark" />
+              <span class="label">assets/banner/bianchi-finance-banner-minimal-dark.svg</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="banner-group">
+          <div class="banner-group-header">
+            <h3>Emerald Ribbon &amp; Architecture</h3>
+          </div>
+          <div class="grid-2">
+            <div class="banner-tile light">
+              <img src="../banner/bianchi-finance-banner-ribbon-light.svg" alt="Bianchi Finance Banner Emerald Ribbon Light" />
+              <span class="label">assets/banner/bianchi-finance-banner-ribbon-light.svg</span>
+            </div>
+            <div class="banner-tile dark">
+              <img src="../banner/bianchi-finance-banner-ribbon-dark.svg" alt="Bianchi Finance Banner Emerald Ribbon Dark" />
+              <span class="label">assets/banner/bianchi-finance-banner-ribbon-dark.svg</span>
+            </div>
+          </div>
         </div>
       </section>
     </main>
