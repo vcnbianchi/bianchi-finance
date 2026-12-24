@@ -30,9 +30,7 @@ const documentIdParamsSchema = z.object({
 });
 
 const documentTypeSchema = z.enum(IMPORTED_DOCUMENT_TYPES, {
-  errorMap: () => ({
-    message: 'Tipo de documento inválido. Selecione fatura, extrato ou cupom fiscal.',
-  }),
+  error: 'Tipo de documento inválido. Selecione fatura, extrato ou cupom fiscal.',
 });
 
 export interface DocumentRoutesOptions {

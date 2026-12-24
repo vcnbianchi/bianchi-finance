@@ -39,7 +39,7 @@ const optionalUuidOrNull = z.string().uuid('Identificador inválido.').nullable(
 
 const createTransactionSchema = z.object({
   type: z.enum(TRANSACTION_TYPES, {
-    errorMap: () => ({ message: 'Tipo de transação inválido.' }),
+    error: 'Tipo de transação inválido.',
   }),
   description: z.string().trim().min(1, 'Informe a descrição da transação.').max(200),
   amountCents: z
@@ -59,7 +59,7 @@ const updateTransactionSchema = z
   .object({
     type: z
       .enum(TRANSACTION_TYPES, {
-        errorMap: () => ({ message: 'Tipo de transação inválido.' }),
+        error: 'Tipo de transação inválido.',
       })
       .optional(),
     description: z.string().trim().min(1, 'Informe a descrição da transação.').max(200).optional(),

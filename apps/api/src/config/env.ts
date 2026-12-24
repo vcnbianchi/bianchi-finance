@@ -35,7 +35,7 @@ const envSchema = z
       env.DATABASE_URL.includes('@localhost')
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['DATABASE_URL'],
         message: 'DATABASE_URL must use production credentials and host when NODE_ENV=production.',
       });
@@ -43,7 +43,7 @@ const envSchema = z
 
     if (!env.S3_ENDPOINT.startsWith('https://')) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['S3_ENDPOINT'],
         message: 'S3_ENDPOINT must use HTTPS (TLS) when NODE_ENV=production.',
       });
@@ -51,7 +51,7 @@ const envSchema = z
 
     if (env.S3_ACCESS_KEY_ID === 'bianchi_minio') {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['S3_ACCESS_KEY_ID'],
         message: 'S3_ACCESS_KEY_ID must not use the local development default in production.',
       });
@@ -59,7 +59,7 @@ const envSchema = z
 
     if (env.S3_SECRET_ACCESS_KEY === 'change_me_local_minio_only') {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['S3_SECRET_ACCESS_KEY'],
         message: 'S3_SECRET_ACCESS_KEY must not use the local development default in production.',
       });

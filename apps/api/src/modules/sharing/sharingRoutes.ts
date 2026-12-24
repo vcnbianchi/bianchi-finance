@@ -36,13 +36,13 @@ const removeParticipantParamsSchema = z.object({
 });
 
 const positiveCentsSchema = z
-  .number({ invalid_type_error: 'Informe um valor inteiro positivo em centavos.' })
+  .number({ error: 'Informe um valor inteiro positivo em centavos.' })
   .int('O valor da cota deve ser um número inteiro em centavos.')
   .safe('Valor fora do limite suportado.')
   .positive('Cada cota deve ser maior que zero.');
 
 const optionalBpsSchema = z
-  .number({ invalid_type_error: 'Informe um percentual válido.' })
+  .number({ error: 'Informe um percentual válido.' })
   .int('Percentual inválido.')
   .min(1, 'Percentual mínimo é 0,01%.')
   .max(9999, 'Percentual máximo é 99,99%.')
@@ -51,9 +51,7 @@ const optionalBpsSchema = z
 
 const shareTransactionBodySchema = z.object({
   splitRule: z.enum(SPLIT_RULES, {
-    errorMap: () => ({
-      message: 'Regra de divisão inválida. Use igualitária, valor fixo ou percentual.',
-    }),
+    error: 'Regra de divisão inválida. Use igualitária, valor fixo ou percentual.',
   }),
   ownerShareAmountCents: positiveCentsSchema,
   ownerSharePercentageBps: optionalBpsSchema,
@@ -62,11 +60,11 @@ const shareTransactionBodySchema = z.object({
       z.object({
         email: z.string().trim().email('Informe um e-mail válido para o participante.').max(254),
         role: z.enum(INVITABLE_PARTICIPANT_ROLES, {
-          errorMap: () => ({ message: 'Papel inválido. Escolha Editor ou Visualizador.' }),
+          error: 'Papel inválido. Escolha Editor ou Visualizador.',
         }),
         visibilityScope: z
           .enum(VISIBILITY_SCOPES, {
-            errorMap: () => ({ message: 'Escopo de visibilidade inválido.' }),
+            error: 'Escopo de visibilidade inválido.',
           })
           .optional(),
         shareAmountCents: positiveCentsSchema,
@@ -80,7 +78,7 @@ const shareTransactionBodySchema = z.object({
 const updateSharedFieldsBodySchema = z
   .object({
     description: z
-      .string({ invalid_type_error: 'Informe uma descrição válida.' })
+      .string({ error: 'Informe uma descrição válida.' })
       .trim()
       .min(1, 'A descrição é obrigatória.')
       .max(200, 'A descrição pode ter no máximo 200 caracteres.')
@@ -88,7 +86,7 @@ const updateSharedFieldsBodySchema = z
     totalAmountCents: positiveCentsSchema.optional(),
     splitRule: z
       .enum(SPLIT_RULES, {
-        errorMap: () => ({ message: 'Regra de divisão inválida.' }),
+        error: 'Regra de divisão inválida.',
       })
       .optional(),
     shares: z
@@ -110,7 +108,7 @@ const removeParticipantBodySchema = z
   .object({
     splitRule: z
       .enum(SPLIT_RULES, {
-        errorMap: () => ({ message: 'Regra de divisão inválida.' }),
+        error: 'Regra de divisão inválida.',
       })
       .optional(),
     shares: z
@@ -129,7 +127,7 @@ const removeParticipantBodySchema = z
 const cancelSharedBodySchema = z
   .object({
     reason: z
-      .string({ invalid_type_error: 'Informe um motivo válido.' })
+      .string({ error: 'Informe um motivo válido.' })
       .trim()
       .max(500, 'O motivo do cancelamento pode ter no máximo 500 caracteres.')
       .nullable()
@@ -141,7 +139,7 @@ const updateMyShareBodySchema = z
   .object({
     categoryId: z.string().uuid('Identificador de categoria inválido.').nullable().optional(),
     privateNotes: z
-      .string({ invalid_type_error: 'Informe notas válidas.' })
+      .string({ error: 'Informe notas válidas.' })
       .max(1000, 'As notas privadas podem ter no máximo 1.000 caracteres.')
       .nullable()
       .optional(),

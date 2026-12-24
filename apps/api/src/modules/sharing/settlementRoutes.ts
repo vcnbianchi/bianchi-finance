@@ -15,23 +15,23 @@ const settlementIdParamsSchema = z.object({
 
 const createSettlementBodySchema = z.object({
   direction: z.enum(SETTLEMENT_DIRECTIONS, {
-    errorMap: () => ({ message: 'Informe se você está pagando ou recebendo o acerto.' }),
+    error: 'Informe se você está pagando ou recebendo o acerto.',
   }),
   counterpartyUserId: z.string().uuid('Participante inválido.'),
   amountCents: z
-    .number({ invalid_type_error: 'Informe um valor inteiro positivo em centavos.' })
+    .number({ error: 'Informe um valor inteiro positivo em centavos.' })
     .int('O valor do acerto deve ser um número inteiro em centavos.')
     .safe('Valor fora do limite suportado.')
     .positive('O valor do acerto deve ser maior que zero.'),
   settledOn: z
-    .string({ required_error: 'Informe a data do acerto.' })
+    .string({ error: 'Informe a data do acerto.' })
     .refine(isValidIsoCalendarDate, {
       message: 'Data do acerto inválida. Use o formato AAAA-MM-DD.',
     }),
   financialAccountId: z.string().uuid('Conta financeira inválida.').nullable().optional(),
   transactionId: z.string().uuid('Transação inválida.').nullable().optional(),
   notes: z
-    .string({ invalid_type_error: 'Informe observações válidas.' })
+    .string({ error: 'Informe observações válidas.' })
     .max(500, 'As observações podem ter no máximo 500 caracteres.')
     .nullable()
     .optional(),

@@ -27,13 +27,13 @@ export interface ReportingRoutesOptions {
 const dashboardQuerySchema = z
   .object({
     year: z.coerce
-      .number({ invalid_type_error: 'Ano de referência inválido.' })
+      .number({ error: 'Ano de referência inválido.' })
       .int('Ano de referência inválido.')
       .min(2000, 'Ano de referência inválido.')
       .max(2100, 'Ano de referência inválido.')
       .optional(),
     month: z.coerce
-      .number({ invalid_type_error: 'Mês de referência inválido.' })
+      .number({ error: 'Mês de referência inválido.' })
       .int('Mês de referência inválido.')
       .min(1, 'Mês de referência inválido.')
       .max(12, 'Mês de referência inválido.')

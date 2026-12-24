@@ -53,7 +53,7 @@ const optionalShortText = z
 const createAccountSchema = z.object({
   name: z.string().trim().min(1, 'Informe o nome da conta.').max(100),
   type: z.enum(FINANCIAL_ACCOUNT_TYPES, {
-    errorMap: () => ({ message: 'Tipo de conta inválido.' }),
+    error: 'Tipo de conta inválido.',
   }),
   bankCode: z.enum(BANK_CODES).default('other'),
   branchNumber: optionalShortText,
