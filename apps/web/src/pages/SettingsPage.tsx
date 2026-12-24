@@ -412,7 +412,15 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
     try {
       await deleteAccountPermanently(deletePassword, csrfToken);
       setIsDeleteDialogOpen(false);
-      onAccountDeleted();
+      // Fluent UI's modal Dialog (tabster) marks #root with aria-hidden="true" while open;
+      // ensure it is cleared before SettingsPage unmounts and navigates to /login.
+      window.requestAnimationFrame(() => {
+        const rootEl = document.getElementById('root');
+        if (rootEl?.getAttribute('aria-hidden') === 'true') {
+          rootEl.removeAttribute('aria-hidden');
+        }
+        onAccountDeleted();
+      });
     } catch (error) {
       setDeleteError(
         error instanceof AuthApiError

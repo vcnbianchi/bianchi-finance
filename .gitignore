@@ -22,3 +22,8 @@ Thumbs.db
 coverage/
 playwright-report/
 test-results/
+
+# Local encrypted backups (never commit dumps or keys)
+backups/
+*.sql.enc
+*.bundle.enc

@@ -2,11 +2,12 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 const apiTarget = process.env.VITE_API_URL ?? 'http://localhost:3333';
+const devPort = Number(process.env.VITE_PORT ?? 5173);
 
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5173,
+    port: devPort,
     proxy: {
       '/health': {
         target: apiTarget,
@@ -53,6 +54,14 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/shared-transactions': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/shared-balances': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/settlements': {
         target: apiTarget,
         changeOrigin: true,
       },

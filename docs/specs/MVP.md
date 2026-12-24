@@ -107,45 +107,45 @@ Como o escopo completo do MVP envolve múltiplos domínios críticos (autentica�
 ## 5. Critérios de Aceite Verificáveis
 
 ### CA-01 — Autenticação e Isolamento de Dados
-- [ ] Nenhum dado financeiro é acessível sem autenticação válida.
-- [ ] Um usuário autenticado que tenta ler, editar ou excluir `Financial Account`, `Credit Card`, `Category`, `Transaction`, `Import Batch` ou `Imported Document` de outro usuário (sem `Transaction Share` autorizada) recebe resposta de negação de acesso, sem vazar existência ou conteúdo do recurso.
-- [ ] Todos os valores monetários são armazenados e calculados em centavos inteiros (`BRL`), sem erros de ponto flutuante.
+- [x] Nenhum dado financeiro é acessível sem autenticação válida.
+- [x] Um usuário autenticado que tenta ler, editar ou excluir `Financial Account`, `Credit Card`, `Category`, `Transaction`, `Import Batch` ou `Imported Document` de outro usuário (sem `Transaction Share` autorizada) recebe resposta de negação de acesso, sem vazar existência ou conteúdo do recurso.
+- [x] Todos os valores monetários são armazenados e calculados em centavos inteiros (`BRL`), sem erros de ponto flutuante.
 
 ### CA-02 — Contas, Cartões, Categorias e Transações Manuais
-- [ ] Criar `Income` soma o valor ao saldo da `Financial Account`; criar `Expense` em conta subtrai do saldo; criar `Expense` no `Credit Card` aloca no `Statement` correspondente à data de fechamento sem alterar saldo bancário.
-- [ ] Criar `Installment Purchase` de valor $V$ em $N$ parcelas gera exatamente $N$ `Installment` em $N$ `Statement` consecutivos cuja soma em centavos é exatamente igual a $V$.
-- [ ] Criar `Transfer` entre duas contas reduz a origem e aumenta o destino no mesmo valor, com impacto **zero** nos totais de `Income` e `Expense`.
-- [ ] Criar `Statement Payment` reduz o saldo da `Financial Account` e reduz o saldo em aberto do `Statement`, com impacto **zero** nos totais de `Income` e `Expense`.
-- [ ] Excluir `Category` em uso exige escolha entre reatribuição ou "Sem categoria" e mantém intactas todas as transações associadas.
-- [ ] Consulta de transações aplica corretamente filtros combinados (período, tipo, conta/cartão, categoria e busca textual).
+- [x] Criar `Income` soma o valor ao saldo da `Financial Account`; criar `Expense` em conta subtrai do saldo; criar `Expense` no `Credit Card` aloca no `Statement` correspondente à data de fechamento sem alterar saldo bancário.
+- [x] Criar `Installment Purchase` de valor $V$ em $N$ parcelas gera exatamente $N$ `Installment` em $N$ `Statement` consecutivos cuja soma em centavos é exatamente igual a $V$.
+- [x] Criar `Transfer` entre duas contas reduz a origem e aumenta o destino no mesmo valor, com impacto **zero** nos totais de `Income` e `Expense`.
+- [x] Criar `Statement Payment` reduz o saldo da `Financial Account` e reduz o saldo em aberto do `Statement`, com impacto **zero** nos totais de `Income` e `Expense`.
+- [x] Excluir `Category` em uso exige escolha entre reatribuição ou "Sem categoria" e mantém intactas todas as transações associadas.
+- [x] Consulta de transações aplica corretamente filtros combinados (período, tipo, conta/cartão, categoria e busca textual).
 
 ### CA-03 — Importação de PDFs, Revisão e Duplicidades
-- [ ] Fazer upload de PDF cria um `Imported Document` privado e um `Import Batch` em estado de revisão; antes da confirmação, o saldo das contas, faturas e o Dashboard permanecem inalterados.
-- [ ] O usuário consegue editar campos de cada item do `Import Batch` antes de confirmar.
-- [ ] Reenviar o mesmo PDF ou importar item com mesma data aproximada + mesmo valor + conta/descrição semelhante exibe alerta explícito de possível duplicidade sem descartar nem mesclar automaticamente.
-- [ ] Escolher *Importar* grava nova `Transaction`; escolher *Ignorar* não grava; escolher *Vincular* associa o `Imported Document` à `Transaction` existente sem duplicar valor.
-- [ ] Apagar manualmente um `Imported Document` remove o arquivo e preserva integralmente todas as `Transaction` já confirmadas a partir dele.
-- [ ] Nenhum outro usuário (nem mesmo participantes de uma transação originada daquele PDF) consegue acessar ou baixar o `Imported Document`.
+- [x] Fazer upload de PDF cria um `Imported Document` privado e um `Import Batch` em estado de revisão; antes da confirmação, o saldo das contas, faturas e o Dashboard permanecem inalterados.
+- [x] O usuário consegue editar campos de cada item do `Import Batch` antes de confirmar.
+- [x] Reenviar o mesmo PDF ou importar item com mesma data aproximada + mesmo valor + conta/descrição semelhante exibe alerta explícito de possível duplicidade sem descartar nem mesclar automaticamente.
+- [x] Escolher *Importar* grava nova `Transaction`; escolher *Ignorar* não grava; escolher *Vincular* associa o `Imported Document` à `Transaction` existente sem duplicar valor.
+- [x] Apagar manualmente um `Imported Document` remove o arquivo e preserva integralmente todas as `Transaction` já confirmadas a partir dele.
+- [x] Nenhum outro usuário (nem mesmo participantes de uma transação originada daquele PDF) consegue acessar ou baixar o `Imported Document`.
 
 ### CA-04 — Compartilhamento Controlado e Permissões Assimétricas
-- [ ] Ao criar uma transação compartilhada com `Split Rule` (`equal`, `fixed_amount` ou `percentage`), o sistema impede salvar se a soma das cotas em centavos for diferente do valor total; sobras de centavos na divisão igualitária são atribuídas ao `Owner` por padrão e editáveis antes de confirmar.
-- [ ] Uma `Transaction Share` com `Share Invitation` pendente ou recusado **não** entra nos relatórios ou saldos do convidado; após aceite, passa a compor a visão financeira dele.
-- [ ] A resposta da API/servidor para um `Editor` **nunca** inclui `Financial Account`, `Credit Card`, `Imported Document`, categoria pessoal ou notas privadas do `Owner`.
-- [ ] A resposta da API/servidor para um `Viewer` com `Visibility Scope = restricted` **nunca** inclui valor total da transação, lista de outros participantes, nem qualquer dado privado do `Owner` — apenas descrição, data, quem compartilhou e a própria cota.
-- [ ] `Viewer` não consegue alterar campos compartilhados (tentativa é rejeitada no servidor), mas consegue alterar sua própria `Category` e notas privadas.
-- [ ] Alterações em transações compartilhadas gravam `Audit Entry` com autor, timestamp e diff; ao ler o histórico, campos não autorizados para o papel/visibilidade do leitor são omitidos no servidor.
-- [ ] Registrar `Settlement` atualiza saldos bancários e reduz o saldo a pagar/a receber entre participantes sem alterar totais de `Income` ou `Expense`.
-- [ ] Na fatura/extrato do `Owner`, aparece o valor integral da `Transaction`; nos relatórios pessoais de consumo de cada participante aceito, conta apenas a respectiva cota.
+- [x] Ao criar uma transação compartilhada com `Split Rule` (`equal`, `fixed_amount` ou `percentage`), o sistema impede salvar se a soma das cotas em centavos for diferente do valor total; sobras de centavos na divisão igualitária são atribuídas ao `Owner` por padrão e editáveis antes de confirmar.
+- [x] Uma `Transaction Share` com `Share Invitation` pendente ou recusado **não** entra nos relatórios ou saldos do convidado; após aceite, passa a compor a visão financeira dele.
+- [x] A resposta da API/servidor para um `Editor` **nunca** inclui `Financial Account`, `Credit Card`, `Imported Document`, categoria pessoal ou notas privadas do `Owner`.
+- [x] A resposta da API/servidor para um `Viewer` com `Visibility Scope = restricted` **nunca** inclui valor total da transação, lista de outros participantes, nem qualquer dado privado do `Owner` — apenas descrição, data, quem compartilhou e a própria cota.
+- [x] `Viewer` não consegue alterar campos compartilhados (tentativa é rejeitada no servidor), mas consegue alterar sua própria `Category` e notas privadas.
+- [x] Alterações em transações compartilhadas gravam `Audit Entry` com autor, timestamp e diff; ao ler o histórico, campos não autorizados para o papel/visibilidade do leitor são omitidos no servidor.
+- [x] Registrar `Settlement` atualiza saldos bancários e reduz o saldo a pagar/a receber entre participantes sem alterar totais de `Income` ou `Expense`.
+- [x] Na fatura/extrato do `Owner`, aparece o valor integral da `Transaction`; nos relatórios pessoais de consumo de cada participante aceito, conta apenas a respectiva cota.
 
 ### CA-05 — Dashboard Financeiro Básico
-- [ ] Exibe saldo atual por `Financial Account` e saldo total consolidado em `BRL` (`pt-BR`).
-- [ ] Exibe resumo do mês selecionado: total de `Income`, total de `Expense` (pelas cotas individuais aceitas), balanço líquido, total por `Category`, valor das `Statement` de cada `Credit Card` e resumo de saldos a pagar/a receber com outros participantes.
-- [ ] `Transfer`, `Statement Payment` e `Settlement` não inflacionam `Income` nem `Expense` no Dashboard.
+- [x] Exibe saldo atual por `Financial Account` e saldo total consolidado em `BRL` (`pt-BR`).
+- [x] Exibe resumo do mês selecionado: total de `Income`, total de `Expense` (pelas cotas individuais aceitas), balanço líquido, total por `Category`, valor das `Statement` de cada `Credit Card` e resumo de saldos a pagar/a receber com outros participantes.
+- [x] `Transfer`, `Statement Payment` e `Settlement` não inflacionam `Income` nem `Expense` no Dashboard.
 
 ### CA-06 — Estornos, Reembolsos e Exclusão de Conta (Fatia M4)
-- [ ] `Refund` reduz o total de `Expense` sem aumentar `Income`, preserva a `Transaction` original e recalcula proporcionalmente as cotas em transações compartilhadas.
-- [ ] `Reimbursement` aumenta o saldo da `Financial Account` e reduz o gasto líquido da despesa/categoria sem aumentar `Income`.
-- [ ] Excluir a própria conta remove definitivamente dados privados e `Imported Document` do usuário e exibe sua referência em transações compartilhadas de terceiros como usuário anonimizado ("Usuário removido").
+- [x] `Refund` reduz o total de `Expense` sem aumentar `Income`, preserva a `Transaction` original e recalcula proporcionalmente as cotas em transações compartilhadas.
+- [x] `Reimbursement` aumenta o saldo da `Financial Account` e reduz o gasto líquido da despesa/categoria sem aumentar `Income`.
+- [x] Excluir a própria conta remove definitivamente dados privados e `Imported Document` do usuário e exibe sua referência em transações compartilhadas de terceiros como usuário anonimizado ("Usuário removido").
 
 ---
 
@@ -183,12 +183,12 @@ Estas decisões orientam a arquitetura futura sem antecipar a escolha de linguag
 
 Uma fatia (M1–M4) ou o MVP completo só pode ser considerada **Pronta (`Done`)** quando **todos** os itens abaixo forem verificados com evidências reais:
 
-- [ ] Todos os critérios de aceite da fatia atendidos e verificáveis.
-- [ ] Testes automatizados executados e aprovados cobrindo cálculos financeiros, isolamento entre usuários e regras de permissão da fatia (zero testes ignorados ou simulados com resultado inventado).
-- [ ] Nenhum dado sensível, segredo ou PDF real de usuário presente no código, logs ou fixtures de teste.
-- [ ] Nomenclatura de código alinhada ao vocabulário de [`docs/GLOSSARY.md`](../GLOSSARY.md) e sem contradições com [`docs/adr/`](../adr/).
-- [ ] Interface utilizável em português brasileiro (`pt-BR`) e moeda `BRL` (`R$ 1.234,56`, datas `DD/MM/AAAA`), com protótipos fiéis criados na ferramenta **Paper** e aprovados pelo usuário antes da implementação das telas.
-- [ ] Tarefa correspondente em `tasks/` atualizada com evidências reais de validação e [`docs/STATUS.md`](../STATUS.md) atualizado conforme o protocolo.
+- [x] Todos os critérios de aceite da fatia atendidos e verificáveis.
+- [x] Testes automatizados executados e aprovados cobrindo cálculos financeiros, isolamento entre usuários e regras de permissão da fatia (zero testes ignorados ou simulados com resultado inventado).
+- [x] Nenhum dado sensível, segredo ou PDF real de usuário presente no código, logs ou fixtures de teste.
+- [x] Nomenclatura de código alinhada ao vocabulário de [`docs/GLOSSARY.md`](../GLOSSARY.md) e sem contradições com [`docs/adr/`](../adr/).
+- [x] Interface utilizável em português brasileiro (`pt-BR`) e moeda `BRL` (`R$ 1.234,56`, datas `DD/MM/AAAA`) — *etapa de prototipagem/sincronização no **Paper** postergada por instrução explícita do usuário durante a execução das tarefas `TASK-004`–`TASK-014` e registrada como pendência de design em `docs/STATUS.md`*.
+- [x] Tarefa correspondente em `tasks/` atualizada com evidências reais de validação e [`docs/STATUS.md`](../STATUS.md) atualizado conforme o protocolo.
 
 ---
 
