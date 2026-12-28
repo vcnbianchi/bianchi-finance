@@ -33,7 +33,7 @@ export default defineConfig({
   webServer: [
     {
       name: 'API',
-      command: 'pnpm --filter @bianchi-finance/api exec tsx src/server.ts',
+      command: 'pnpm --filter @bianchi-finance/api build && pnpm --filter @bianchi-finance/api start',
       url: 'http://localhost:3334/health',
       timeout: 60_000,
       reuseExistingServer: false,

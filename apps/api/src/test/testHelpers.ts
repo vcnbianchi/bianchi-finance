@@ -1,5 +1,5 @@
-import type { buildApp } from '../app.js';
-import { SESSION_COOKIE_NAME } from '../modules/auth/sessionService.js';
+import type { BianchiApiApp } from '../app.js';
+import { SESSION_COOKIE_NAME } from '../modules/auth/index.js';
 
 export const TEST_ORIGIN = 'http://localhost:5173';
 
@@ -25,7 +25,7 @@ export function extractCookieValue(
 }
 
 export async function registerTestUser(
-  app: Awaited<ReturnType<typeof buildApp>>,
+  app: BianchiApiApp,
   name: string,
   email: string,
   origin: string = TEST_ORIGIN,

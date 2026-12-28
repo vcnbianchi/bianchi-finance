@@ -105,25 +105,18 @@ async function main() {
         throw new Error(`Restored table count parity mismatch: ${mismatches.join(', ')}`);
       }
 
-      const [
-        accountBalancesView,
-        effectiveTxView,
-        participantBalancesView,
-        statementSummariesView,
-      ] = await Promise.all([
+      const [auditTriggerCheck] = await Promise.all([
         verifyPool.query<{ count: string }>(
-          'SELECT count(*)::text AS count FROM v_account_balances',
-        ),
-        verifyPool.query<{ count: string }>(
-          'SELECT count(*)::text AS count FROM v_effective_personal_transactions',
-        ),
-        verifyPool.query<{ count: string }>(
-          'SELECT count(*)::text AS count FROM v_participant_balances',
-        ),
-        verifyPool.query<{ count: string }>(
-          'SELECT count(*)::text AS count FROM v_statement_summaries',
+          `SELECT count(*)::text AS count
+           FROM pg_trigger
+           WHERE tgrelid = 'public.audit_entries'::regclass
+             AND NOT tgisinternal`,
         ),
       ]);
+      const auditTriggerCount = Number(auditTriggerCheck.rows[0]?.count ?? 0);
+      if (auditTriggerCount === 0) {
+        throw new Error('Expected audit_entries immutability triggers after restore.');
+      }
 
       console.log(
         JSON.stringify(
@@ -133,11 +126,8 @@ async function main() {
             isolatedDatabase: tempDbName,
             tableCountParityVerified: true,
             restoredTableCounts,
-            coreViewsVerified: {
-              v_account_balances: Number(accountBalancesView.rows[0]?.count ?? 0),
-              v_effective_personal_transactions: Number(effectiveTxView.rows[0]?.count ?? 0),
-              v_participant_balances: Number(participantBalancesView.rows[0]?.count ?? 0),
-              v_statement_summaries: Number(statementSummariesView.rows[0]?.count ?? 0),
+            integrityTriggersVerified: {
+              audit_entries: auditTriggerCount,
             },
             storageBundleVerified: {
               objectCount: s3Bundle.objects.length,

@@ -141,6 +141,13 @@
       "when": 1798069718636,
       "tag": "0019_tighten_audit_anonymization_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798480800000,
+      "tag": "0020_drop_legacy_calculation_views",
+      "breakpoints": true
     }
   ]
 }

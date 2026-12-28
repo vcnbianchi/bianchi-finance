@@ -87,7 +87,7 @@ function restrictImports(patterns) {
   };
 }
 
-const API_APPS = '{api,api-nest}';
+const API_APPS = 'api';
 
 export default defineConfig(
   {
