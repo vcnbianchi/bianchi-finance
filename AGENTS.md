@@ -6,7 +6,7 @@ Qualquer agente de IA — independentemente do fornecedor, IDE ou ferramenta —
 
 ## 1. Independência de Fornecedor e Precedência
 
-- O repositório é a **fonte única de verdade**. Todo conhecimento necessário para continuar o trabalho deve viver em arquivos versionados neste repositório, nunca apenas no histórico de uma conversa.
+- **Fonte única de verdade**: o **repositório Git** é a fonte única de verdade para código, regras de engenharia, especificações (`docs/specs/`), vocabulário de domínio (`docs/GLOSSARY.md`), documentação técnica e decisões arquiteturais (`docs/adr/`); o **GitHub Issues** é a fonte única de verdade para tarefas, triagem, bloqueios e acompanhamento operacional (ver [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md)). Nenhum conhecimento essencial deve viver apenas no histórico de uma conversa.
 - Não dependa de recursos, comandos ou configurações exclusivas de um fornecedor de IA (Claude, Gemini/Antigravity, Codex, Cursor, etc.).
 - Skills ou extensões locais instaladas na máquina do desenvolvedor são **opcionais**. Se alguma instrução externa entrar em conflito com este `AGENTS.md`, **este arquivo prevalece**.
 
@@ -19,10 +19,10 @@ Qualquer agente de IA — independentemente do fornecedor, IDE ou ferramenta —
 ## 3. Fluxo de Trabalho e Qualidade
 
 - **Planejamento antes de agir**: antes de qualquer implementação significativa, apresente um plano objetivo (escopo, impacto, riscos e critérios de verificação) e aguarde alinhamento quando houver decisões em aberto.
-- **Prototipagem obrigatória no Paper antes de construir telas do Frontend**: toda tarefa que crie ou altere telas do Frontend exige, obrigatoriamente, a criação ou atualização prévia de protótipos fiéis na ferramenta **Paper** (arquivo oficial `Bianchi Finance`, alinhado ao Fluent UI Design System). **Somente após eventuais ajustes e aprovação explícita do usuário** os agentes podem seguir para implementar as telas em código.
-  - **Organização no Paper (1 artboard por tela real):** nunca crie um artboard separado por tarefa (`TASK-NNN`); mantenha **um único artboard canônico para cada tela real do Frontend** (ex.: `Tela de Status da Aplicação`, `Tela de Login`, `Dashboard`).
+- **Prototipagem opcional no Paper (sob demanda)**: para telas novas ou mudanças visuais complexas com layout incerto, recomenda-se criar ou atualizar protótipos na ferramenta **Paper** (arquivo oficial `Bianchi Finance`, alinhado ao Fluent UI Design System) quando solicitado pelo usuário ou quando ajudar a alinhar o desenho antes do código. O uso do Paper não bloqueia alterações de Frontend por padrão; **quando utilizado**, siga estas boas práticas:
+  - **Organização no Paper (1 artboard por tela real):** mantenha **um único artboard canônico para cada tela real do Frontend** (nunca um artboard separado por issue ou tarefa).
   - **Edição in-place com reversão rápida:** ao evoluir uma tela já existente, altere diretamente o artboard da própria tela preservando sempre uma forma rápida de voltar ao estado original caso necessário (ex.: criar uma cópia temporária de segurança/snapshot antes de mudanças significativas e removê-la após a aprovação final, ou utilizar o histórico de versões do Paper).
-  - **Revalidação obrigatória antes de codificar:** mesmo após o aceite explícito do usuário, o agente deve **sempre inspecionar novamente o estado atual do artboard no Paper** (lendo/exportando os valores exatos mais recentes) imediatamente antes de implementar a tela em código, para capturar eventuais ajustes manuais feitos pelo usuário diretamente no Paper.
+  - **Revalidação antes de codificar:** após aprovação do protótipo no Paper, inspecione novamente o estado atual do artboard (lendo/exportando os valores exatos mais recentes) imediatamente antes de implementar a tela em código, para capturar eventuais ajustes manuais feitos pelo usuário diretamente no Paper.
 - **Desenvolvimento incremental**: entregue mudanças pequenas, coesas e fáceis de revisar, em vez de grandes blocos difíceis de validar.
 - **Simplicidade primeiro**: prefira a solução mais simples que resolve o problema completo. Evite abstrações prematuras, dependências desnecessárias e código "para o futuro" sem demanda real.
 - **Reutilização**: inspecione o código existente antes de criar algo novo e reutilize padrões, utilitários e componentes já presentes no projeto.
@@ -61,45 +61,33 @@ O Context7 não é obrigatório para tarefas que não envolvam documentação t�
 - **Aprovação humana obrigatória**: solicite aprovação explícita do usuário antes de:
   - escolher ou alterar a pilha tecnológica (linguagem, framework, banco de dados, infraestrutura);
   - realizar mudanças arquiteturais relevantes;
-  - implementar telas de Frontend (somente após aprovação do protótipo fiel no **Paper**);
   - executar comandos destrutivos ou irreversíveis (como apagar dados, resetar histórico Git, alterar permissões críticas ou publicar em produção).
 
-## 5. Verificação, Evidências e Status
+## 5. Verificação e Evidências
 
 - **Proibição de inventar resultados**: nunca invente, suponha ou extrapole resultados de testes, builds, comandos ou verificações. Se algo não foi executado, diga explicitamente que não foi verificado.
 - **Proibição de concluir sem evidências**: nunca declare uma tarefa como concluída sem apresentar evidências concretas do que foi feito e verificado (arquivos alterados, comandos executados e seus resultados reais).
-- **Atualização de status**: ao concluir ou bloquear qualquer tarefa, atualize [`docs/STATUS.md`](./docs/STATUS.md) seguindo o protocolo definido naquele arquivo, além de registrar claramente no resumo final o que mudou, o que foi verificado, pendências/riscos e o próximo passo lógico.
+- **Registro em issues e PRs**: ao concluir ou bloquear qualquer tarefa, registre as evidências reais de validação, pendências/riscos e próximo passo lógico na respectiva GitHub Issue (e/ou no Pull Request que a fecha), sem manter arquivos manuais paralelos de status no repositório.
 
 ## 6. Portabilidade e Continuidade entre Agentes
 
-Para continuar o desenvolvimento a partir de **qualquer outro agente**, usando apenas este repositório:
+Para continuar o desenvolvimento a partir de **qualquer outro agente**:
 
 1. Leia `AGENTS.md` (este arquivo) e `README.md` na raiz do projeto.
-2. Leia [`docs/STATUS.md`](./docs/STATUS.md) para entender o objetivo atual, a tarefa em andamento, bloqueios, decisões pendentes e estado dos testes.
-3. Consulte a tarefa ativa ou a próxima tarefa `Ready` em `tasks/` (seguindo [`tasks/TEMPLATE.md`](./tasks/TEMPLATE.md)) e verifique o estado atual do repositório (`git status` e `git log`).
-4. Consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md`, `docs/specs/MVP.md`, `docs/ARCHITECTURE.md` e `docs/adr/` para respeitar o produto, o vocabulário, o escopo aprovado e a arquitetura vigente.
-5. Confirme com o usuário o objetivo da próxima etapa antes de iniciar implementações significativas.
-
-## 7. Estado Atual do Projeto
-
-- **Fase**: descoberta de produto, especificação do MVP (`docs/specs/MVP.md`) e definição arquitetural (`docs/ARCHITECTURE.md` + `docs/adr/0001–0004`) concluídas e aprovadas (ver `docs/STATUS.md`).
-- **Stack tecnológica**: **aprovada** — Monólito Modular em monorepo único com Turborepo (Node.js LTS + TypeScript + Fastify + Drizzle ORM + React + Vite + Fluent UI React da Microsoft + PostgreSQL como camada core + MinIO/S3 privado + Docker Compose + `mise-en-place`). Ver detalhes em [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
-- **Funcionalidades**: nenhuma implementada até o momento (próximo passo: criação das tarefas da Fatia M1 em `tasks/`).
+2. Consulte as issues abertas no **GitHub Issues** (`gh issue list --state open`, seguindo [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md)) e verifique o estado atual do repositório (`git status` e `git log`).
+3. Consulte `docs/PRODUCT.md`, `docs/GLOSSARY.md`, `docs/specs/MVP.md`, `docs/ARCHITECTURE.md` e `docs/adr/` para respeitar o produto, o vocabulário, o escopo e a arquitetura vigente.
+4. Confirme com o usuário o objetivo da próxima etapa antes de iniciar implementações significativas.
 
 ## Agent skills
 
 ### Issue tracker
 
-Local markdown tasks versioned in Git under `tasks/` (template in `tasks/TEMPLATE.md`; status summary in `docs/STATUS.md`). See `docs/agents/issue-tracker.md`.
+GitHub Issues for this repository (operated via `gh` CLI with native sub-issues and blocking dependencies). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default five canonical triage roles recorded in each task's optional `Triage:` field. See `docs/agents/triage-labels.md`.
+Default five canonical triage roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) plus category labels (`bug`, `enhancement`) on GitHub Issues. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
 Single-context layout (`docs/GLOSSARY.md` and `docs/adr/`, created lazily). See `docs/agents/domain.md`.
-
-### Project skills
-
-- `/btask`: skill agnóstica de execução incremental da próxima tarefa `Ready`. See `.agents/skills/btask/SKILL.md`.

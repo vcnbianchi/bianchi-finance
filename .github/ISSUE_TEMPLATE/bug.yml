@@ -1,0 +1,38 @@
+name: Reportar bug
+description: Relatar um comportamento incorreto ou erro na aplicação.
+labels:
+  - bug
+  - needs-triage
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Resumo do problema
+      description: Descreva de forma clara e objetiva o que está acontecendo.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      description: Liste os passos mínimos necessários para reproduzir o erro.
+      placeholder: |
+        1. Acesse ...
+        2. Execute ...
+        3. Observe o erro ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+      description: O que deveria acontecer nesse cenário?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Ambiente, navegador ou trechos de erro relevantes (nunca inclua senhas, tokens, PDFs ou dados financeiros reais).
+    validations:
+      required: false
