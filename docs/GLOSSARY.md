@@ -52,6 +52,10 @@ _Avoid_: Partial Payment
 Uma classificação pessoal de nível único (uma por **Transaction** ou **Transaction Share**) privada por usuário, podendo ser padrão ou personalizada (criada, renomeada, arquivada ou excluída sem apagar transações).
 _Avoid_: Folder, Shared Category, Tag
 
+**Expense Adjustment** (Ajuste de Despesa):
+Um registro de **Refund** ou **Reimbursement** vinculado a uma **Expense** original que reduz o gasto líquido sem alterar ou apagar o lançamento histórico.
+_Avoid_: Credit Adjustment, Negative Expense
+
 **Refund** (Estorno):
 Um crédito emitido pelo estabelecimento ou emissor do **Credit Card** vinculado a uma **Expense** original, que abate do total de despesas sem gerar **Income** e preserva o histórico do **Statement**.
 _Avoid_: Income, Reversal Delete
@@ -59,6 +63,10 @@ _Avoid_: Income, Reversal Delete
 **Reimbursement** (Reembolso):
 Um crédito recebido de terceiro externo (como empresa ou plano de saúde) vinculado a uma **Expense** original, que entra na **Financial Account** e reduz o gasto líquido nos relatórios sem contar como **Income** nem se confundir com **Settlement**.
 _Avoid_: Income, Settlement, Refund
+
+**Effective Amount** (Valor Efetivo):
+O valor líquido pessoal de uma **Transaction** considerado nos relatórios de consumo de um usuário, após abater **Expense Adjustment** vinculados e considerar apenas a cota confirmada do seu **Transaction Share** quando compartilhada.
+_Avoid_: Net Total, Final Value, Raw Amount
 
 ### Compartilhamento e Documentos
 

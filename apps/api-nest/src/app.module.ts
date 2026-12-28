@@ -1,0 +1,25 @@
+import { Module, type DynamicModule } from '@nestjs/common';
+import type { Pool } from 'pg';
+import type { DatabaseClient } from './db/client.js';
+import { AuditModule } from './modules/audit/index.js';
+import { DatabaseModule } from './shared/infrastructure/database/database.module.js';
+import { HealthController } from './shared/presentation/controllers/health.controller.js';
+
+export interface AppModuleOptions {
+  pool: Pool;
+  db?: DatabaseClient['db'];
+}
+
+@Module({})
+export class AppModule {
+  public static forRoot(options: AppModuleOptions): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        DatabaseModule.forRoot({ pool: options.pool, db: options.db }),
+        AuditModule,
+      ],
+      controllers: [HealthController],
+    };
+  }
+}

@@ -173,7 +173,7 @@ describe('Import Batch — Extraction, Review, Duplicates, Idempotency & DP-03 (
     expect(detail.batch.status).toBe('ready_for_review');
     expect(detail.items).toHaveLength(4);
 
-    const [item1, item2, item3, item4] = detail.items;
+    const [item1, item2, _item3, item4] = detail.items;
     expect(item1!.possibleDuplicate).toBe(true);
     expect(item1!.candidateTransactionId).toBe(existingTx.id);
     expect(item2!.possibleDuplicate).toBe(false);

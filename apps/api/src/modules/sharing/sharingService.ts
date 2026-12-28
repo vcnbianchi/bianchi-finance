@@ -1234,7 +1234,7 @@ function computeAutomaticRemainingSplit(
     const rawWeights = remainingShares.map((s) => Math.max(1, s.sharePercentageBps ?? 1));
     const weightSum = rawWeights.reduce((acc, w) => acc + w, 0);
     const scaledBps = rawWeights.map((w) => Math.max(1, Math.floor((w * 10000) / weightSum)));
-    let bpsDiff = 10000 - scaledBps.reduce((acc, b) => acc + b, 0);
+    const bpsDiff = 10000 - scaledBps.reduce((acc, b) => acc + b, 0);
     // Apply positive remainder to Owner; if negative due to clamping, subtract from largest shares keeping >= 1.
     if (bpsDiff > 0) {
       scaledBps[ownerIndex] = scaledBps[ownerIndex]! + bpsDiff;

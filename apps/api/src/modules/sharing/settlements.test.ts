@@ -515,7 +515,7 @@ describe('Inter-Participant Balances, Settlements & Shared Dashboard Reconciliat
     const alice = await registerTestUser(app, 'Alice Owner', 'alice@example.com');
     const bob = await registerTestUser(app, 'Bob Editor', 'bob@example.com');
     const carol = await registerTestUser(app, 'Carol Restricted', 'carol@example.com');
-    const dave = await registerTestUser(app, 'Dave Pending', 'dave@example.com');
+    const _dave = await registerTestUser(app, 'Dave Pending', 'dave@example.com');
 
     const aliceAcc = (
       await app.inject({

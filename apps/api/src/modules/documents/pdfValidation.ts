@@ -32,6 +32,7 @@ export function validateAndSanitizeFilename(rawFilename: string): string {
 
   // Reject control chars, null bytes, path traversal sequences, and directory separators.
   if (
+    // eslint-disable-next-line no-control-regex
     /[\x00-\x1f\x7f]/.test(rawFilename) ||
     rawFilename.includes('..') ||
     rawFilename.includes('/') ||

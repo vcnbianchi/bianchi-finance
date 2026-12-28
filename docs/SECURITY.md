@@ -45,7 +45,7 @@ Este documento analisa os riscos de segurança e privacidade da arquitetura apro
 - Política **deny-by-default**: toda rota da API exige autenticação explícita, exceto endpoints públicos declarados (`/health`, login, cadastro).
 - Toda tabela de dados privados exige `owner_user_id NOT NULL` com `FOREIGN KEY` no PostgreSQL e todo método de repositório recebe `actorUserId` como parâmetro obrigatório.
 - Consultas a recursos privados pertencentes a outro usuário retornam **`404 Not Found`** (nunca `403` quando isso revelar a existência do ID).
-- **Defesa em profundidade no PostgreSQL (`ADR-0003`):** constraints de integridade e avaliação opcional de *Row-Level Security* (RLS) para reforçar o isolamento caso uma consulta esqueça o filtro de usuário (ver **Decisões Pendentes**).
+- **Defesa em profundidade no PostgreSQL (`ADR-0006`):** constraints de integridade e avaliação opcional de *Row-Level Security* (RLS) para reforçar o isolamento caso uma consulta esqueça o filtro de usuário (ver **Decisões Pendentes**).
 
 ### 2.3 Compartilhamento de Transações
 - **Consentimento explícito:** nenhuma `Transaction Share` impacta saldos ou relatórios do convidado enquanto `invitation_status = pending` ou `declined`.

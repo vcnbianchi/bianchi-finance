@@ -17,6 +17,7 @@ export function sanitizeExtractedText(raw: string, maxLength: number = MAX_DESCR
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\b(?:javascript|vbscript|data):/gi, '')
+    // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x1f\x7f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

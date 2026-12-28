@@ -63,7 +63,6 @@ export function RecordSettlementDialog({
     setNotes('');
     setError(null);
     // Reset only when opening for a new counterparty so background refreshes never discard user input.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target?.counterpartyUserId]);
 
   const selectedAccountName = financialAccountId
