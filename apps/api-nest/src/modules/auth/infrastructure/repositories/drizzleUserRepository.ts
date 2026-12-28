@@ -1,0 +1,67 @@
+import { eq } from 'drizzle-orm';
+import { getPgErrorCode } from '../../../../db/pgErrors.js';
+import { ConflictError } from '../../../../shared/domain/errors/domainError.js';
+import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import type { User } from '../../domain/entities/user.js';
+import type { UserRepository } from '../../domain/repositories/userRepository.js';
+import { UserMapper } from '../mappers/userMapper.js';
+import { users } from '../schema.js';
+
+export class DrizzleUserRepository implements UserRepository {
+  constructor(private readonly unitOfWork: DrizzleUnitOfWork) {}
+
+  public async create(user: User): Promise<User> {
+    const db = this.unitOfWork.getExecutor();
+    try {
+      const [inserted] = await db
+        .insert(users)
+        .values(UserMapper.toPersistence(user))
+        .returning();
+
+      if (!inserted) {
+        throw new Error('Failed to persist user');
+      }
+
+      return UserMapper.toDomain(inserted);
+    } catch (error) {
+      if (getPgErrorCode(error) === '23505') {
+        throw new ConflictError('E-mail já cadastrado.', 'EMAIL_ALREADY_EXISTS');
+      }
+      throw error;
+    }
+  }
+
+  public async findByEmail(emailNormalized: string): Promise<User | null> {
+    const db = this.unitOfWork.getExecutor();
+    const [row] = await db
+      .select()
+      .from(users)
+      .where(eq(users.emailNormalized, emailNormalized))
+      .limit(1);
+
+    return row ? UserMapper.toDomain(row) : null;
+  }
+
+  public async findById(userId: string): Promise<User | null> {
+    const db = this.unitOfWork.getExecutor();
+    const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    return row ? UserMapper.toDomain(row) : null;
+  }
+
+  public async findByIdForUpdate(userId: string): Promise<User | null> {
+    const db = this.unitOfWork.getExecutor();
+    const [row] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+      .limit(1);
+
+    return row ? UserMapper.toDomain(row) : null;
+  }
+
+  public async deleteById(userId: string): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db.delete(users).where(eq(users.id, userId));
+  }
+}

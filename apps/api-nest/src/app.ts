@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import fastifyCookie from '@fastify/cookie';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -31,11 +32,21 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
   });
 
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.forRoot({ pool: options.pool, db }),
+    AppModule.forRoot({
+      pool: options.pool,
+      db,
+      auth: {
+        isProduction: options.isProduction ?? false,
+        allowedOrigin: options.allowedOrigin ?? 'http://localhost:5173',
+        authRateLimitMax: options.authRateLimitMax ?? 10,
+        authRateLimitWindowMs: options.authRateLimitWindowMs ?? 60_000,
+      },
+    }),
     fastifyAdapter,
     { logger: false },
   );
 
+  await app.register(fastifyCookie);
   app.useGlobalFilters(new GlobalExceptionFilter());
 
   await app.init();
