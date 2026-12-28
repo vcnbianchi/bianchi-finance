@@ -1,7 +1,6 @@
 # Especificação de Produto — MVP do Bianchi Finance
 
-- **Status:** Approved (aprovada em 2026-12-21)
-- **Triage:** ready-for-agent
+- **Status:** Approved (aprovada em 2026-12-21; MVP concluído em 2026-12-23 — registro histórico)
 - **Documentos de referência:** [`docs/PRODUCT.md`](../PRODUCT.md), [`docs/GLOSSARY.md`](../GLOSSARY.md), [`docs/adr/0001-shared-transaction-model.md`](../adr/0001-shared-transaction-model.md)
 - **Nota de escopo técnico:** esta especificação é agnóstica de tecnologia. Nenhuma stack foi escolhida neste documento.
 
@@ -187,8 +186,8 @@ Uma fatia (M1–M4) ou o MVP completo só pode ser considerada **Pronta (`Done`)
 - [x] Testes automatizados executados e aprovados cobrindo cálculos financeiros, isolamento entre usuários e regras de permissão da fatia (zero testes ignorados ou simulados com resultado inventado).
 - [x] Nenhum dado sensível, segredo ou PDF real de usuário presente no código, logs ou fixtures de teste.
 - [x] Nomenclatura de código alinhada ao vocabulário de [`docs/GLOSSARY.md`](../GLOSSARY.md) e sem contradições com [`docs/adr/`](../adr/).
-- [x] Interface utilizável em português brasileiro (`pt-BR`) e moeda `BRL` (`R$ 1.234,56`, datas `DD/MM/AAAA`) — *etapa de prototipagem/sincronização no **Paper** postergada por instrução explícita do usuário durante a execução das tarefas `TASK-004`–`TASK-014` e registrada como pendência de design em `docs/STATUS.md`*.
-- [x] Tarefa correspondente em `tasks/` atualizada com evidências reais de validação e [`docs/STATUS.md`](../STATUS.md) atualizado conforme o protocolo.
+- [x] Interface utilizável em português brasileiro (`pt-BR`) e moeda `BRL` (`R$ 1.234,56`, datas `DD/MM/AAAA`) — *etapa de prototipagem/sincronização no **Paper** postergada por instrução explícita do usuário durante a execução das tarefas `TASK-004`–`TASK-014`*.
+- [x] Tarefa correspondente concluída com evidências reais de validação (no histórico `tasks/` / `docs/STATUS.md` à época do MVP; rastreador posteriormente migrado para o GitHub Issues).
 
 ---
 

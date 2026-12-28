@@ -14,14 +14,12 @@ Se algum desses arquivos ou diretórios ainda não existir, **prossiga silencios
 ```text
 /
 ├── AGENTS.md
-├── docs/
-│   ├── GLOSSARY.md
-│   ├── PRODUCT.md
-│   ├── STATUS.md
-│   ├── adr/             (criado sob demanda)
-│   │   └── 0001-<decision-slug>.md
-│   └── agents/
-└── tasks/
+└── docs/
+    ├── GLOSSARY.md
+    ├── PRODUCT.md
+    ├── adr/             (criado sob demanda)
+    │   └── 0001-<decision-slug>.md
+    └── agents/
 ```
 
 ## Use o vocabulário do glossário

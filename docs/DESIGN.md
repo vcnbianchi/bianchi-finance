@@ -158,7 +158,7 @@ Ao desenvolver um novo aplicativo da suíte Bianchi, execute os passos abaixo na
    - Validar que `assets/brand/tokens.json` é JSON válido;
    - Abrir [`assets/brand/preview.html`](../assets/brand/preview.html) e inspecionar visualmente contraste, alinhamento tipográfico e nitidez em `16px` e `32px`.
 6. **Integração no Frontend (quando aplicável):**
-   - Seguir a regra do [`AGENTS.md`](../AGENTS.md): qualquer alteração visual em telas reais do frontend exige prototipagem/atualização prévia no **Paper** e aprovação explícita do usuário antes da implementação em código.
+   - Seguir as orientações de [`AGENTS.md`](../AGENTS.md): prototipagem prévia no **Paper** é opcional e recomendada sob demanda para telas novas ou mudanças visuais complexas.
 
 ---
 

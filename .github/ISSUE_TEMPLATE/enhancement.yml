@@ -1,0 +1,30 @@
+name: Propor melhoria ou funcionalidade
+description: Sugerir uma nova funcionalidade, melhoria técnica ou refatoração.
+labels:
+  - enhancement
+  - needs-triage
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema ou oportunidade
+      description: Qual problema queremos resolver ou qual valor essa melhoria entrega?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Descreva a solução esperada ou ideias de abordagem.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite (opcional)
+      description: Como saberemos que a entrega está concluída e verificada?
+      placeholder: |
+        - [ ] Critério 1
+        - [ ] Critério 2
+    validations:
+      required: false
