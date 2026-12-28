@@ -21,6 +21,7 @@ import {
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import type { Transaction } from '../../domain/entities/transaction.js';
 import type {
+  SharedTransactionPatchFields,
   TransactionListFilter,
   TransactionListPageResult,
   TransactionRepository,
@@ -178,6 +179,48 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     return row ? TransactionMapper.toDomain(row.tx, row.creditCardId ?? null) : null;
   }
 
+  public async findByIdForUpdate(id: string): Promise<Transaction | null> {
+    const db = this.unitOfWork.getExecutor();
+    const locked = await db
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(eq(transactions.id, id))
+      .for('update')
+      .limit(1);
+
+    if (locked.length === 0) {
+      return null;
+    }
+
+    const [row] = await db
+      .select({
+        tx: transactions,
+        creditCardId: statements.creditCardId,
+      })
+      .from(transactions)
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(eq(transactions.id, id))
+      .limit(1);
+
+    return row ? TransactionMapper.toDomain(row.tx, row.creditCardId ?? null) : null;
+  }
+
+  public async findByIds(ids: readonly string[]): Promise<Transaction[]> {
+    const unique = Array.from(new Set(ids));
+    if (unique.length === 0) return [];
+    const db = this.unitOfWork.getExecutor();
+    const rows = await db
+      .select({
+        tx: transactions,
+        creditCardId: statements.creditCardId,
+      })
+      .from(transactions)
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(inArray(transactions.id, unique));
+
+    return rows.map((row) => TransactionMapper.toDomain(row.tx, row.creditCardId ?? null));
+  }
+
   public async findByInstallmentPurchase(
     installmentPurchaseId: string,
     ownerUserId: string,
@@ -288,6 +331,78 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .returning();
 
     return TransactionMapper.toDomain(saved!, resolvedCreditCardId);
+  }
+
+  public async updateSharedFields(
+    id: string,
+    fields: SharedTransactionPatchFields,
+    updatedAt: Date,
+  ): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .update(transactions)
+      .set({
+        ...fields,
+        updatedAt,
+      })
+      .where(eq(transactions.id, id));
+  }
+
+  public async cancelTransaction(
+    id: string,
+    cancelledByUserId: string,
+    reason: string | null,
+    cancelledAt: Date,
+  ): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .update(transactions)
+      .set({
+        cancelledAt,
+        cancelledByUserId,
+        cancellationReason: reason,
+        updatedAt: cancelledAt,
+      })
+      .where(eq(transactions.id, id));
+  }
+
+  public async detachPreservedSharedTransactionsForDeletedOwner(
+    ownerUserId: string,
+    transactionIds: readonly string[],
+    updatedAt: Date,
+  ): Promise<void> {
+    if (transactionIds.length === 0) return;
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .update(transactions)
+      .set({
+        ownerUserId: null,
+        financialAccountId: null,
+        destinationFinancialAccountId: null,
+        statementId: null,
+        categoryId: null,
+        installmentPurchaseId: null,
+        installmentNumber: null,
+        totalInstallments: null,
+        importedDocumentId: null,
+        privateNotes: null,
+        cancelledByUserId: sql`CASE WHEN ${transactions.cancelledByUserId} = ${ownerUserId} THEN NULL ELSE ${transactions.cancelledByUserId} END`,
+        updatedAt,
+      })
+      .where(
+        and(
+          eq(transactions.ownerUserId, ownerUserId),
+          inArray(transactions.id, [...transactionIds]),
+        ),
+      );
+  }
+
+  public async deleteOwnerlessByIds(transactionIds: readonly string[]): Promise<void> {
+    if (transactionIds.length === 0) return;
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .delete(transactions)
+      .where(and(isNull(transactions.ownerUserId), inArray(transactions.id, [...transactionIds])));
   }
 
   public async deleteByIdAndOwner(id: string, ownerUserId: string): Promise<void> {

@@ -11,11 +11,11 @@ import {
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from '../../audit/index.js';
 import {
-  NoopAccountExternalFlowPort,
+  AccountExternalFlowRegistry,
   type AccountExternalFlowPort,
 } from '../application/ports/accountExternalFlowPort.js';
 import {
-  NoopSharedTransactionGuardPort,
+  SharedTransactionGuardRegistry,
   type SharedTransactionGuardPort,
 } from '../application/ports/sharedTransactionGuardPort.js';
 import {
@@ -24,6 +24,7 @@ import {
   TransactionLinkResolver,
 } from '../application/services/ledgerBalanceService.js';
 import { LedgerImportService } from '../application/services/ledgerImportService.js';
+import { LedgerSharingService } from '../application/services/ledgerSharingService.js';
 import {
   ArchiveCategoryUseCase,
   CreateCategoryUseCase,
@@ -80,13 +81,16 @@ import { TransactionsController } from '../presentation/controllers/transactions
 import { LedgerEventSubscriber } from './ledgerEventSubscriber.js';
 import {
   ACCOUNT_EXTERNAL_FLOW_PORT,
+  ACCOUNT_EXTERNAL_FLOW_REGISTRY,
   CATEGORY_REPOSITORY,
   CREDIT_CARD_REPOSITORY,
   EXPENSE_ADJUSTMENT_REPOSITORY,
   FINANCIAL_ACCOUNT_REPOSITORY,
   INSTALLMENT_PURCHASE_REPOSITORY,
   LEDGER_IMPORT_PORT,
+  LEDGER_SHARING_PORT,
   SHARED_TRANSACTION_GUARD_PORT,
+  SHARED_TRANSACTION_GUARD_REGISTRY,
   STATEMENT_REPOSITORY,
   TRANSACTION_REPOSITORY,
 } from './ledgerTokens.js';
@@ -107,9 +111,11 @@ import { DrizzleTransactionRepository } from './repositories/drizzleTransactionR
     InstallmentPurchasesController,
   ],
   providers: [
-    // Outgoing optional ports (overridable by Sharing in Fatia 4 without coupling Ledger -> Sharing)
-    { provide: ACCOUNT_EXTERNAL_FLOW_PORT, useClass: NoopAccountExternalFlowPort },
-    { provide: SHARED_TRANSACTION_GUARD_PORT, useClass: NoopSharedTransactionGuardPort },
+    // Outgoing optional ports backed by registries so Sharing registers adapters on init without coupling Ledger -> Sharing
+    { provide: ACCOUNT_EXTERNAL_FLOW_REGISTRY, useClass: AccountExternalFlowRegistry },
+    { provide: ACCOUNT_EXTERNAL_FLOW_PORT, useExisting: ACCOUNT_EXTERNAL_FLOW_REGISTRY },
+    { provide: SHARED_TRANSACTION_GUARD_REGISTRY, useClass: SharedTransactionGuardRegistry },
+    { provide: SHARED_TRANSACTION_GUARD_PORT, useExisting: SHARED_TRANSACTION_GUARD_REGISTRY },
 
     // Drizzle repositories (1 per entity)
     {
@@ -580,10 +586,32 @@ import { DrizzleTransactionRepository } from './repositories/drizzleTransactionR
       provide: LEDGER_IMPORT_PORT,
       useExisting: LedgerImportService,
     },
+    {
+      provide: LedgerSharingService,
+      inject: [
+        TRANSACTION_REPOSITORY,
+        EXPENSE_ADJUSTMENT_REPOSITORY,
+        TransactionLinkResolver,
+        LedgerStatementReconciler,
+      ],
+      useFactory: (
+        txRepo: TransactionRepository,
+        adjRepo: ExpenseAdjustmentRepository,
+        linkResolver: TransactionLinkResolver,
+        reconciler: LedgerStatementReconciler,
+      ) => new LedgerSharingService(txRepo, adjRepo, linkResolver, reconciler),
+    },
+    {
+      provide: LEDGER_SHARING_PORT,
+      useExisting: LedgerSharingService,
+    },
     LedgerEventSubscriber,
   ],
   exports: [
+    ACCOUNT_EXTERNAL_FLOW_REGISTRY,
+    SHARED_TRANSACTION_GUARD_REGISTRY,
     LEDGER_IMPORT_PORT,
+    LEDGER_SHARING_PORT,
     LedgerAccountBalanceService,
     LedgerStatementReconciler,
     TransactionLinkResolver,

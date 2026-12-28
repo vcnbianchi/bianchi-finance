@@ -14,3 +14,27 @@ export class NoopAccountExternalFlowPort implements AccountExternalFlowPort {
     return new Map();
   }
 }
+
+export class AccountExternalFlowRegistry implements AccountExternalFlowPort {
+  private readonly providers: AccountExternalFlowPort[] = [];
+
+  public register(provider: AccountExternalFlowPort): void {
+    if (!this.providers.includes(provider)) {
+      this.providers.push(provider);
+    }
+  }
+
+  public async getExternalAccountFlowDeltas(
+    ownerUserId: string,
+    accountId?: string,
+  ): Promise<Map<string, number>> {
+    const merged = new Map<string, number>();
+    for (const provider of this.providers) {
+      const partial = await provider.getExternalAccountFlowDeltas(ownerUserId, accountId);
+      for (const [id, delta] of partial.entries()) {
+        merged.set(id, (merged.get(id) ?? 0) + delta);
+      }
+    }
+    return merged;
+  }
+}

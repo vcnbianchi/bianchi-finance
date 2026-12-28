@@ -66,6 +66,24 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
     return map;
   }
 
+  public async getTotalsByTransactionId(
+    transactionId: string,
+  ): Promise<TransactionAdjustmentTotals> {
+    const db = this.unitOfWork.getExecutor();
+    const [row] = await db
+      .select({
+        refunded: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'refund'), 0)`,
+        reimbursed: sql<string>`COALESCE(SUM(${expenseAdjustments.amountCents}) FILTER (WHERE ${expenseAdjustments.kind} = 'reimbursement'), 0)`,
+      })
+      .from(expenseAdjustments)
+      .where(eq(expenseAdjustments.originalTransactionId, transactionId));
+
+    return {
+      refundedCents: Number(row?.refunded ?? 0),
+      reimbursedCents: Number(row?.reimbursed ?? 0),
+    };
+  }
+
   public async findStatementIdsByTransactionIds(
     ownerUserId: string,
     transactionIds: readonly string[],
@@ -80,6 +98,23 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
         and(
           eq(expenseAdjustments.ownerUserId, ownerUserId),
           inArray(expenseAdjustments.originalTransactionId, [...transactionIds]),
+          isNotNull(expenseAdjustments.statementId),
+        ),
+      );
+
+    return rows
+      .map((r) => r.statementId)
+      .filter((id): id is string => id !== null);
+  }
+
+  public async findStatementIdsByTransactionId(transactionId: string): Promise<string[]> {
+    const db = this.unitOfWork.getExecutor();
+    const rows = await db
+      .select({ statementId: expenseAdjustments.statementId })
+      .from(expenseAdjustments)
+      .where(
+        and(
+          eq(expenseAdjustments.originalTransactionId, transactionId),
           isNotNull(expenseAdjustments.statementId),
         ),
       );
@@ -108,6 +143,22 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       .returning();
 
     return ExpenseAdjustmentMapper.toDomain(inserted!, adjustment.creditCardId);
+  }
+
+  public async deleteByOwnerAndTransactionIds(
+    ownerUserId: string,
+    transactionIds: readonly string[],
+  ): Promise<void> {
+    if (transactionIds.length === 0) return;
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .delete(expenseAdjustments)
+      .where(
+        and(
+          eq(expenseAdjustments.ownerUserId, ownerUserId),
+          inArray(expenseAdjustments.originalTransactionId, [...transactionIds]),
+        ),
+      );
   }
 
   public async deleteAllByOwner(ownerUserId: string): Promise<void> {

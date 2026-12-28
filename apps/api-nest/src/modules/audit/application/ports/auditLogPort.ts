@@ -1,5 +1,10 @@
 import type { AuditAction } from '@bianchi-finance/shared';
-import type { AuditEntityType, StoredAuditChanges } from '../../domain/entities/auditEntry.js';
+import type {
+  AuditEntityType,
+  AuditEntry,
+  StoredAuditChanges,
+} from '../../domain/entities/auditEntry.js';
+import type { ScrubAuditUserPiiInput } from '../../domain/repositories/auditEntryRepository.js';
 
 export interface RecordAuditEntryInput {
   entityType: AuditEntityType;
@@ -12,4 +17,6 @@ export interface RecordAuditEntryInput {
 
 export interface AuditLogPort {
   record(input: RecordAuditEntryInput): Promise<void>;
+  findByTransactionId(transactionId: string): Promise<AuditEntry[]>;
+  scrubUserPii(input: ScrubAuditUserPiiInput): Promise<void>;
 }

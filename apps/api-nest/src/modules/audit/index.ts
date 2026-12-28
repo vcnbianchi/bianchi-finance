@@ -5,7 +5,10 @@ export {
   type StoredAuditChanges,
   type StoredAuditShareDiff,
 } from './domain/entities/auditEntry.js';
-export type { AuditEntryRepository } from './domain/repositories/auditEntryRepository.js';
+export type {
+  AuditEntryRepository,
+  ScrubAuditUserPiiInput,
+} from './domain/repositories/auditEntryRepository.js';
 export type { AuditLogPort, RecordAuditEntryInput } from './application/ports/auditLogPort.js';
 export { RecordAuditEntryUseCase } from './application/use-cases/recordAuditEntryUseCase.js';
 export {

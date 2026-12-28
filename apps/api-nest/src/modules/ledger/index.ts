@@ -17,9 +17,20 @@ export {
   type StatementCycleInfo,
   type StatementTotals,
 } from './domain/services/statementCycle.js';
-export type { AccountExternalFlowPort } from './application/ports/accountExternalFlowPort.js';
+export {
+  AccountExternalFlowRegistry,
+  type AccountExternalFlowPort,
+} from './application/ports/accountExternalFlowPort.js';
 export type { LedgerImportPort } from './application/ports/ledgerImportPort.js';
-export type { SharedTransactionGuardPort } from './application/ports/sharedTransactionGuardPort.js';
+export type {
+  LedgerSharedTransactionPatch,
+  LedgerSharedTransactionSnapshot,
+  LedgerSharingPort,
+} from './application/ports/ledgerSharingPort.js';
+export {
+  SharedTransactionGuardRegistry,
+  type SharedTransactionGuardPort,
+} from './application/ports/sharedTransactionGuardPort.js';
 export {
   LedgerAccountBalanceService,
   LedgerStatementReconciler,
@@ -28,13 +39,16 @@ export {
 export { LedgerModule } from './infrastructure/ledger.module.js';
 export {
   ACCOUNT_EXTERNAL_FLOW_PORT,
+  ACCOUNT_EXTERNAL_FLOW_REGISTRY,
   CATEGORY_REPOSITORY,
   CREDIT_CARD_REPOSITORY,
   EXPENSE_ADJUSTMENT_REPOSITORY,
   FINANCIAL_ACCOUNT_REPOSITORY,
   INSTALLMENT_PURCHASE_REPOSITORY,
   LEDGER_IMPORT_PORT,
+  LEDGER_SHARING_PORT,
   SHARED_TRANSACTION_GUARD_PORT,
+  SHARED_TRANSACTION_GUARD_REGISTRY,
   STATEMENT_REPOSITORY,
   TRANSACTION_REPOSITORY,
 } from './infrastructure/ledgerTokens.js';

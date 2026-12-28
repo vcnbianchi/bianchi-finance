@@ -2,27 +2,46 @@ import type {
   DomainEvent,
   DomainEventBus,
   DomainEventHandler,
+  DomainEventSubscriptionOptions,
 } from '../../domain/events/domainEvent.js';
 
+interface RegisteredHandler {
+  handler: DomainEventHandler;
+  priority: number;
+  order: number;
+}
+
 export class InProcessDomainEventBus implements DomainEventBus {
-  private readonly handlers = new Map<string, Set<DomainEventHandler>>();
+  private readonly handlers = new Map<string, RegisteredHandler[]>();
+  private nextOrder = 0;
 
   public subscribe<TEvent extends DomainEvent>(
     eventName: TEvent['name'],
     handler: DomainEventHandler<TEvent>,
+    options?: DomainEventSubscriptionOptions,
   ): () => void {
     let eventHandlers = this.handlers.get(eventName);
     if (!eventHandlers) {
-      eventHandlers = new Set();
+      eventHandlers = [];
       this.handlers.set(eventName, eventHandlers);
     }
 
-    const typedHandler = handler as DomainEventHandler;
-    eventHandlers.add(typedHandler);
+    const entry: RegisteredHandler = {
+      handler: handler as DomainEventHandler,
+      priority: options?.priority ?? 50,
+      order: this.nextOrder++,
+    };
+    eventHandlers.push(entry);
+    eventHandlers.sort((a, b) => a.priority - b.priority || a.order - b.order);
 
     return () => {
-      eventHandlers.delete(typedHandler);
-      if (eventHandlers.size === 0) {
+      const list = this.handlers.get(eventName);
+      if (!list) return;
+      const idx = list.indexOf(entry);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+      }
+      if (list.length === 0) {
         this.handlers.delete(eventName);
       }
     };
@@ -30,12 +49,12 @@ export class InProcessDomainEventBus implements DomainEventBus {
 
   public async publish<TEvent extends DomainEvent>(event: TEvent): Promise<void> {
     const eventHandlers = this.handlers.get(event.name);
-    if (!eventHandlers || eventHandlers.size === 0) {
+    if (!eventHandlers || eventHandlers.length === 0) {
       return;
     }
 
-    for (const handler of [...eventHandlers]) {
-      await handler(event);
+    for (const entry of [...eventHandlers]) {
+      await entry.handler(event);
     }
   }
 }

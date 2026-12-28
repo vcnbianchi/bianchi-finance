@@ -30,6 +30,7 @@ export class LedgerEventSubscriber implements OnModuleInit {
       async (event) => {
         await this.cleanupUserLedger.execute(event.payload.userId);
       },
+      { priority: 50 },
     );
   }
 }

@@ -8,6 +8,7 @@ import {
   type DocumentsModuleOptions,
 } from './modules/documents/index.js';
 import { LedgerModule } from './modules/ledger/index.js';
+import { SharingModule } from './modules/sharing/index.js';
 import { DatabaseModule } from './shared/infrastructure/database/database.module.js';
 import { HealthController } from './shared/presentation/controllers/health.controller.js';
 
@@ -29,6 +30,7 @@ export class AppModule {
         AuthModule.forRoot(options.auth),
         LedgerModule,
         DocumentsModule.forRoot(options.documents),
+        SharingModule,
       ],
       controllers: [HealthController],
     };

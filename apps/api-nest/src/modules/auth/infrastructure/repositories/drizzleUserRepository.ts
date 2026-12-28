@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { getPgErrorCode } from '../../../../db/pgErrors.js';
 import { ConflictError } from '../../../../shared/domain/errors/domainError.js';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
@@ -42,10 +42,29 @@ export class DrizzleUserRepository implements UserRepository {
     return row ? UserMapper.toDomain(row) : null;
   }
 
+  public async findByEmails(emailsNormalized: readonly string[]): Promise<User[]> {
+    const unique = Array.from(new Set(emailsNormalized));
+    if (unique.length === 0) return [];
+    const db = this.unitOfWork.getExecutor();
+    const rows = await db
+      .select()
+      .from(users)
+      .where(inArray(users.emailNormalized, unique));
+    return rows.map((row) => UserMapper.toDomain(row));
+  }
+
   public async findById(userId: string): Promise<User | null> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     return row ? UserMapper.toDomain(row) : null;
+  }
+
+  public async findByIds(userIds: readonly string[]): Promise<User[]> {
+    const unique = Array.from(new Set(userIds));
+    if (unique.length === 0) return [];
+    const db = this.unitOfWork.getExecutor();
+    const rows = await db.select().from(users).where(inArray(users.id, unique));
+    return rows.map((row) => UserMapper.toDomain(row));
   }
 
   public async findByIdForUpdate(userId: string): Promise<User | null> {

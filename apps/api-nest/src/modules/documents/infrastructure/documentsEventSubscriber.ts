@@ -21,6 +21,7 @@ export class DocumentsEventSubscriber implements OnModuleInit {
       async (event) => {
         await this.cleanupUserDocuments.execute(event.payload.userId);
       },
+      { priority: 90 },
     );
   }
 }

@@ -1,4 +1,8 @@
-import type { DuplicateCandidateTransactionDto, TransactionType } from '@bianchi-finance/shared';
+import type {
+  DuplicateCandidateTransactionDto,
+  SplitRule,
+  TransactionType,
+} from '@bianchi-finance/shared';
 import type { Transaction } from '../entities/transaction.js';
 
 export interface TransactionListFilter {
@@ -41,10 +45,20 @@ export interface TransactionUpdateFields {
   updatedAt: Date;
 }
 
+export interface SharedTransactionPatchFields {
+  description?: string;
+  amountCents?: number;
+  splitRule?: SplitRule;
+  categoryId?: string | null;
+  privateNotes?: string | null;
+}
+
 export interface TransactionRepository {
   findPage(filter: TransactionListFilter): Promise<TransactionListPageResult>;
   findActiveByIdAndOwner(id: string, ownerUserId: string): Promise<Transaction | null>;
   findByIdAndOwnerForUpdate(id: string, ownerUserId: string): Promise<Transaction | null>;
+  findByIdForUpdate(id: string): Promise<Transaction | null>;
+  findByIds(ids: readonly string[]): Promise<Transaction[]>;
   findByInstallmentPurchase(
     installmentPurchaseId: string,
     ownerUserId: string,
@@ -58,6 +72,23 @@ export interface TransactionRepository {
     fields: TransactionUpdateFields,
     resolvedCreditCardId: string | null,
   ): Promise<Transaction>;
+  updateSharedFields(
+    id: string,
+    fields: SharedTransactionPatchFields,
+    updatedAt: Date,
+  ): Promise<void>;
+  cancelTransaction(
+    id: string,
+    cancelledByUserId: string,
+    reason: string | null,
+    cancelledAt: Date,
+  ): Promise<void>;
+  detachPreservedSharedTransactionsForDeletedOwner(
+    ownerUserId: string,
+    transactionIds: readonly string[],
+    updatedAt: Date,
+  ): Promise<void>;
+  deleteOwnerlessByIds(transactionIds: readonly string[]): Promise<void>;
   deleteByIdAndOwner(id: string, ownerUserId: string): Promise<void>;
   deleteByIdsAndOwner(ids: readonly string[], ownerUserId: string): Promise<void>;
   countActiveByCategory(ownerUserId: string, categoryId?: string): Promise<Map<string, number>>;

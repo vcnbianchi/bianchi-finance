@@ -34,8 +34,28 @@ export class InMemoryUserRepository implements UserRepository {
     return null;
   }
 
+  public async findByEmails(emailsNormalized: readonly string[]): Promise<User[]> {
+    const wanted = new Set(emailsNormalized);
+    const matches: User[] = [];
+    for (const user of this.users.values()) {
+      if (wanted.has(user.email.toString())) {
+        matches.push(user);
+      }
+    }
+    return matches;
+  }
+
   public async findById(userId: string): Promise<User | null> {
     return this.users.get(userId) ?? null;
+  }
+
+  public async findByIds(userIds: readonly string[]): Promise<User[]> {
+    const matches: User[] = [];
+    for (const id of new Set(userIds)) {
+      const user = this.users.get(id);
+      if (user) matches.push(user);
+    }
+    return matches;
   }
 
   public async findByIdForUpdate(userId: string): Promise<User | null> {

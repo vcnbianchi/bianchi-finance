@@ -11,6 +11,7 @@ import {
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import type { PasswordHasherPort } from '../application/ports/passwordHasherPort.js';
 import type { TokenServicePort } from '../application/ports/tokenServicePort.js';
+import { UserDirectoryService } from '../application/services/userDirectoryService.js';
 import { AuthenticateSessionUseCase } from '../application/use-cases/authenticateSessionUseCase.js';
 import { DeleteAccountUseCase } from '../application/use-cases/deleteAccountUseCase.js';
 import { LoginUserUseCase } from '../application/use-cases/loginUserUseCase.js';
@@ -30,6 +31,7 @@ import {
   PASSWORD_HASHER_PORT,
   SESSION_REPOSITORY,
   TOKEN_SERVICE_PORT,
+  USER_DIRECTORY_PORT,
   USER_REPOSITORY,
 } from './authTokens.js';
 import { DrizzleSessionRepository } from './repositories/drizzleSessionRepository.js';
@@ -137,6 +139,15 @@ export class AuthModule {
             clock: Clock,
           ) => new DeleteAccountUseCase(userRepo, sessionRepo, hasher, uow, eventBus, clock),
         },
+        {
+          provide: UserDirectoryService,
+          inject: [USER_REPOSITORY],
+          useFactory: (userRepo: UserRepository) => new UserDirectoryService(userRepo),
+        },
+        {
+          provide: USER_DIRECTORY_PORT,
+          useExisting: UserDirectoryService,
+        },
         AuthGuard,
         CsrfGuard,
         AuthRateLimitGuard,
@@ -144,6 +155,7 @@ export class AuthModule {
       exports: [
         AUTH_CONFIG,
         TOKEN_SERVICE_PORT,
+        USER_DIRECTORY_PORT,
         AuthenticateSessionUseCase,
         AuthGuard,
         CsrfGuard,

@@ -14,10 +14,16 @@ export interface ExpenseAdjustmentRepository {
     ownerUserId: string,
     transactionIds: readonly string[],
   ): Promise<Map<string, TransactionAdjustmentTotals>>;
+  getTotalsByTransactionId(transactionId: string): Promise<TransactionAdjustmentTotals>;
   findStatementIdsByTransactionIds(
     ownerUserId: string,
     transactionIds: readonly string[],
   ): Promise<string[]>;
+  findStatementIdsByTransactionId(transactionId: string): Promise<string[]>;
   create(adjustment: ExpenseAdjustment): Promise<ExpenseAdjustment>;
+  deleteByOwnerAndTransactionIds(
+    ownerUserId: string,
+    transactionIds: readonly string[],
+  ): Promise<void>;
   deleteAllByOwner(ownerUserId: string): Promise<void>;
 }
