@@ -6,6 +6,7 @@ export interface ApiErrorBody {
   code: ErrorCode;
   requestId: string;
   details?: unknown;
+  transactionCount?: number;
 }
 
 export interface FormattedApiError {
@@ -68,6 +69,12 @@ function extractRecord(value: unknown): Record<string, unknown> | null {
 
 export function formatApiError(exception: unknown, requestId: string): FormattedApiError {
   if (exception instanceof DomainError) {
+    const detailsRecord = extractRecord(exception.details);
+    const transactionCount =
+      typeof detailsRecord?.transactionCount === 'number'
+        ? detailsRecord.transactionCount
+        : undefined;
+
     return {
       statusCode: exception.statusCode,
       body: {
@@ -75,6 +82,7 @@ export function formatApiError(exception: unknown, requestId: string): Formatted
         code: exception.code,
         requestId,
         ...(exception.details !== undefined ? { details: exception.details } : {}),
+        ...(transactionCount !== undefined ? { transactionCount } : {}),
       },
       shouldLogAsServerError: exception.statusCode >= 500,
     };

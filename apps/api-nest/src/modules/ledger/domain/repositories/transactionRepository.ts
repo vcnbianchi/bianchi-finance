@@ -1,0 +1,76 @@
+import type { TransactionType } from '@bianchi-finance/shared';
+import type { Transaction } from '../entities/transaction.js';
+
+export interface TransactionListFilter {
+  ownerUserId: string;
+  startDate?: string;
+  endDate?: string;
+  type?: TransactionType;
+  financialAccountId?: string;
+  creditCardId?: string;
+  statementId?: string;
+  categoryId?: string;
+  search?: string;
+  page: number;
+  pageSize: number;
+}
+
+export interface TransactionListAggregates {
+  totalItems: number;
+  totalIncomeCents: number;
+  grossExpenseCents: number;
+  totalAdjustmentsCents: number;
+  totalTransfersCents: number;
+  totalStatementPaymentsCents: number;
+}
+
+export interface TransactionListPageResult {
+  transactions: Transaction[];
+  aggregates: TransactionListAggregates;
+}
+
+export interface TransactionUpdateFields {
+  type: TransactionType;
+  description: string;
+  amountCents: number;
+  occurredOn: string;
+  financialAccountId: string | null;
+  destinationFinancialAccountId: string | null;
+  statementId: string | null;
+  categoryId: string | null;
+  updatedAt: Date;
+}
+
+export interface TransactionRepository {
+  findPage(filter: TransactionListFilter): Promise<TransactionListPageResult>;
+  findActiveByIdAndOwner(id: string, ownerUserId: string): Promise<Transaction | null>;
+  findByIdAndOwnerForUpdate(id: string, ownerUserId: string): Promise<Transaction | null>;
+  findByInstallmentPurchase(
+    installmentPurchaseId: string,
+    ownerUserId: string,
+    forUpdate?: boolean,
+  ): Promise<Transaction[]>;
+  create(transaction: Transaction): Promise<Transaction>;
+  createMany(transactions: readonly Transaction[]): Promise<Transaction[]>;
+  updateFields(
+    id: string,
+    ownerUserId: string,
+    fields: TransactionUpdateFields,
+    resolvedCreditCardId: string | null,
+  ): Promise<Transaction>;
+  deleteByIdAndOwner(id: string, ownerUserId: string): Promise<void>;
+  deleteByIdsAndOwner(ids: readonly string[], ownerUserId: string): Promise<void>;
+  countActiveByCategory(ownerUserId: string, categoryId?: string): Promise<Map<string, number>>;
+  countAllByOwnerAndCategory(ownerUserId: string, categoryId: string): Promise<number>;
+  reassignCategory(
+    ownerUserId: string,
+    fromCategoryId: string,
+    toCategoryId: string | null,
+    updatedAt: Date,
+  ): Promise<void>;
+  getLedgerAccountFlowDeltas(
+    ownerUserId: string,
+    accountId?: string,
+  ): Promise<Map<string, number>>;
+  deleteAllByOwner(ownerUserId: string): Promise<void>;
+}

@@ -1,0 +1,153 @@
+import {
+  DEFAULT_CURRENCY_CODE,
+  type SplitRule,
+  type TransactionType,
+} from '@bianchi-finance/shared';
+import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
+import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
+import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
+
+export interface TransactionProps {
+  id: string;
+  ownerUserId: string | null;
+  type: TransactionType;
+  description: string;
+  amountCents: number;
+  currencyCode: string;
+  occurredOn: string;
+  financialAccountId: string | null;
+  destinationFinancialAccountId: string | null;
+  creditCardId: string | null;
+  statementId: string | null;
+  categoryId: string | null;
+  installmentPurchaseId: string | null;
+  installmentNumber: number | null;
+  totalInstallments: number | null;
+  importedDocumentId: string | null;
+  splitRule: SplitRule | null;
+  privateNotes: string | null;
+  cancelledAt: Date | null;
+  cancelledByUserId: string | null;
+  cancellationReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export class Transaction {
+  public readonly id: string;
+  public readonly ownerUserId: string | null;
+  public readonly type: TransactionType;
+  public readonly description: string;
+  public readonly amountCents: number;
+  public readonly currencyCode: string;
+  public readonly occurredOn: string;
+  public readonly financialAccountId: string | null;
+  public readonly destinationFinancialAccountId: string | null;
+  public readonly creditCardId: string | null;
+  public readonly statementId: string | null;
+  public readonly categoryId: string | null;
+  public readonly installmentPurchaseId: string | null;
+  public readonly installmentNumber: number | null;
+  public readonly totalInstallments: number | null;
+  public readonly importedDocumentId: string | null;
+  public readonly splitRule: SplitRule | null;
+  public readonly privateNotes: string | null;
+  public readonly cancelledAt: Date | null;
+  public readonly cancelledByUserId: string | null;
+  public readonly cancellationReason: string | null;
+  public readonly createdAt: Date;
+  public readonly updatedAt: Date;
+
+  private constructor(props: TransactionProps) {
+    this.id = props.id;
+    this.ownerUserId = props.ownerUserId;
+    this.type = props.type;
+    this.description = props.description;
+    this.amountCents = props.amountCents;
+    this.currencyCode = props.currencyCode;
+    this.occurredOn = props.occurredOn;
+    this.financialAccountId = props.financialAccountId;
+    this.destinationFinancialAccountId = props.destinationFinancialAccountId;
+    this.creditCardId = props.creditCardId;
+    this.statementId = props.statementId;
+    this.categoryId = props.categoryId;
+    this.installmentPurchaseId = props.installmentPurchaseId;
+    this.installmentNumber = props.installmentNumber;
+    this.totalInstallments = props.totalInstallments;
+    this.importedDocumentId = props.importedDocumentId;
+    this.splitRule = props.splitRule;
+    this.privateNotes = props.privateNotes;
+    this.cancelledAt = props.cancelledAt;
+    this.cancelledByUserId = props.cancelledByUserId;
+    this.cancellationReason = props.cancellationReason;
+    this.createdAt = props.createdAt;
+    this.updatedAt = props.updatedAt;
+  }
+
+  public static create(input: {
+    ownerUserId: string;
+    type: TransactionType;
+    description: string;
+    amountCents: number;
+    occurredOn: string;
+    financialAccountId: string | null;
+    destinationFinancialAccountId: string | null;
+    creditCardId: string | null;
+    statementId: string | null;
+    categoryId: string | null;
+    installmentPurchaseId?: string | null;
+    installmentNumber?: number | null;
+    totalInstallments?: number | null;
+    importedDocumentId?: string | null;
+    now: Date;
+  }): Transaction {
+    const trimmedDesc = input.description.trim();
+    if (!trimmedDesc || trimmedDesc.length > 200) {
+      throw new ValidationError('Informe a descrição da transação.', 'INVALID_TRANSACTION_DESCRIPTION');
+    }
+    const amount = MoneyCents.positive(input.amountCents, 'O valor da transação');
+    const occurredOn = IsoDate.parse(input.occurredOn);
+
+    return new Transaction({
+      id: '',
+      ownerUserId: input.ownerUserId,
+      type: input.type,
+      description: trimmedDesc,
+      amountCents: amount.toNumber(),
+      currencyCode: DEFAULT_CURRENCY_CODE,
+      occurredOn: occurredOn.toString(),
+      financialAccountId: input.financialAccountId,
+      destinationFinancialAccountId: input.destinationFinancialAccountId,
+      creditCardId: input.creditCardId,
+      statementId: input.statementId,
+      categoryId: input.categoryId,
+      installmentPurchaseId: input.installmentPurchaseId ?? null,
+      installmentNumber: input.installmentNumber ?? null,
+      totalInstallments: input.totalInstallments ?? null,
+      importedDocumentId: input.importedDocumentId ?? null,
+      splitRule: null,
+      privateNotes: null,
+      cancelledAt: null,
+      cancelledByUserId: null,
+      cancellationReason: null,
+      createdAt: input.now,
+      updatedAt: input.now,
+    });
+  }
+
+  public static reconstitute(props: TransactionProps): Transaction {
+    return new Transaction(props);
+  }
+
+  public isShared(): boolean {
+    return this.splitRule !== null;
+  }
+
+  public isCancelled(): boolean {
+    return this.cancelledAt !== null;
+  }
+
+  public isInstallment(): boolean {
+    return this.installmentPurchaseId !== null;
+  }
+}
