@@ -3,6 +3,10 @@ import type { Pool } from 'pg';
 import type { DatabaseClient } from './db/client.js';
 import { AuditModule } from './modules/audit/index.js';
 import { AuthModule, type AuthModuleConfig } from './modules/auth/index.js';
+import {
+  DocumentsModule,
+  type DocumentsModuleOptions,
+} from './modules/documents/index.js';
 import { LedgerModule } from './modules/ledger/index.js';
 import { DatabaseModule } from './shared/infrastructure/database/database.module.js';
 import { HealthController } from './shared/presentation/controllers/health.controller.js';
@@ -11,6 +15,7 @@ export interface AppModuleOptions {
   pool: Pool;
   db?: DatabaseClient['db'];
   auth: AuthModuleConfig;
+  documents?: DocumentsModuleOptions;
 }
 
 @Module({})
@@ -23,6 +28,7 @@ export class AppModule {
         AuditModule,
         AuthModule.forRoot(options.auth),
         LedgerModule,
+        DocumentsModule.forRoot(options.documents),
       ],
       controllers: [HealthController],
     };

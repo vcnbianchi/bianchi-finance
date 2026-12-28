@@ -1,4 +1,8 @@
-import { UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
+import {
+  UNCATEGORIZED_CATEGORY_FILTER,
+  type DuplicateCandidateTransactionDto,
+  type ImportBatchItemType,
+} from '@bianchi-finance/shared';
 import {
   and,
   asc,
@@ -438,6 +442,104 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     for (const r of adjRows) add(r.accountId, Number(r.delta));
 
     return deltas;
+  }
+
+  public async findDuplicateCandidates(
+    ownerUserId: string,
+    params: { minOccurredOn: string; maxOccurredOn: string; amountCentsList: number[] },
+  ): Promise<DuplicateCandidateTransactionDto[]> {
+    if (params.amountCentsList.length === 0) return [];
+    const db = this.unitOfWork.getExecutor();
+    const uniqueAmounts = Array.from(new Set(params.amountCentsList));
+
+    const rows = await db
+      .select({
+        id: transactions.id,
+        type: transactions.type,
+        description: transactions.description,
+        amountCents: transactions.amountCents,
+        occurredOn: transactions.occurredOn,
+        financialAccountId: transactions.financialAccountId,
+        creditCardId: statements.creditCardId,
+      })
+      .from(transactions)
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(
+        and(
+          eq(transactions.ownerUserId, ownerUserId),
+          isNull(transactions.cancelledAt),
+          inArray(transactions.type, ['income', 'expense']),
+          inArray(transactions.amountCents, uniqueAmounts),
+          gte(transactions.occurredOn, params.minOccurredOn),
+          lte(transactions.occurredOn, params.maxOccurredOn),
+        ),
+      );
+
+    return rows.map((row) => ({
+      id: row.id,
+      type: row.type as ImportBatchItemType,
+      description: row.description,
+      amountCents: Number(row.amountCents),
+      occurredOn: row.occurredOn,
+      financialAccountId: row.financialAccountId,
+      creditCardId: row.creditCardId ?? null,
+    }));
+  }
+
+  public async getSummariesByIds(
+    ownerUserId: string,
+    transactionIds: readonly string[],
+  ): Promise<Map<string, DuplicateCandidateTransactionDto>> {
+    const uniqueIds = Array.from(new Set(transactionIds));
+    if (uniqueIds.length === 0) return new Map();
+    const db = this.unitOfWork.getExecutor();
+
+    const rows = await db
+      .select({
+        id: transactions.id,
+        type: transactions.type,
+        description: transactions.description,
+        amountCents: transactions.amountCents,
+        occurredOn: transactions.occurredOn,
+        financialAccountId: transactions.financialAccountId,
+        creditCardId: statements.creditCardId,
+      })
+      .from(transactions)
+      .leftJoin(statements, eq(transactions.statementId, statements.id))
+      .where(
+        and(
+          eq(transactions.ownerUserId, ownerUserId),
+          inArray(transactions.id, uniqueIds),
+          inArray(transactions.type, ['income', 'expense']),
+        ),
+      );
+
+    const map = new Map<string, DuplicateCandidateTransactionDto>();
+    for (const row of rows) {
+      map.set(row.id, {
+        id: row.id,
+        type: row.type as ImportBatchItemType,
+        description: row.description,
+        amountCents: Number(row.amountCents),
+        occurredOn: row.occurredOn,
+        financialAccountId: row.financialAccountId,
+        creditCardId: row.creditCardId ?? null,
+      });
+    }
+    return map;
+  }
+
+  public async setImportedDocumentId(
+    id: string,
+    ownerUserId: string,
+    importedDocumentId: string,
+    updatedAt: Date,
+  ): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .update(transactions)
+      .set({ importedDocumentId, updatedAt })
+      .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)));
   }
 
   public async deleteAllByOwner(ownerUserId: string): Promise<void> {

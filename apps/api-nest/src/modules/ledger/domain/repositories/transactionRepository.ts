@@ -1,4 +1,4 @@
-import type { TransactionType } from '@bianchi-finance/shared';
+import type { DuplicateCandidateTransactionDto, TransactionType } from '@bianchi-finance/shared';
 import type { Transaction } from '../entities/transaction.js';
 
 export interface TransactionListFilter {
@@ -72,5 +72,19 @@ export interface TransactionRepository {
     ownerUserId: string,
     accountId?: string,
   ): Promise<Map<string, number>>;
+  findDuplicateCandidates(
+    ownerUserId: string,
+    params: { minOccurredOn: string; maxOccurredOn: string; amountCentsList: number[] },
+  ): Promise<DuplicateCandidateTransactionDto[]>;
+  getSummariesByIds(
+    ownerUserId: string,
+    transactionIds: readonly string[],
+  ): Promise<Map<string, DuplicateCandidateTransactionDto>>;
+  setImportedDocumentId(
+    id: string,
+    ownerUserId: string,
+    importedDocumentId: string,
+    updatedAt: Date,
+  ): Promise<void>;
   deleteAllByOwner(ownerUserId: string): Promise<void>;
 }

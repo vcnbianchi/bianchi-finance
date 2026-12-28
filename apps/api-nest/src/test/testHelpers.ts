@@ -51,3 +51,67 @@ export async function registerTestUser(
     },
   };
 }
+
+export function createMinimalValidPdf(bodyText: string = 'Bianchi Finance Synthetic PDF'): Buffer {
+  const content = [
+    '%PDF-1.4',
+    '1 0 obj',
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    'endobj',
+    '2 0 obj',
+    `<< /Type /Pages /Kids [] /Count 0 /Producer (${bodyText}) >>`,
+    'endobj',
+    'xref',
+    '0 3',
+    '0000000000 65535 f ',
+    'trailer',
+    '<< /Size 3 /Root 1 0 R >>',
+    'startxref',
+    '0',
+    '%%EOF',
+  ].join('\n');
+  return Buffer.from(content, 'latin1');
+}
+
+export { createSyntheticTextPdf } from './syntheticPdf.js';
+
+export function buildMultipartPayload(params: {
+  boundary?: string;
+  fields?: Record<string, string>;
+  file?: {
+    fieldName?: string;
+    filename: string;
+    contentType: string;
+    content: Buffer;
+  };
+}): { body: Buffer; contentType: string } {
+  const boundary = params.boundary ?? '----BianchiFinanceTestBoundary987654';
+  const chunks: Buffer[] = [];
+
+  for (const [key, value] of Object.entries(params.fields ?? {})) {
+    chunks.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`,
+        'utf8',
+      ),
+    );
+  }
+
+  if (params.file) {
+    const fieldName = params.file.fieldName ?? 'file';
+    chunks.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${params.file.filename}"\r\nContent-Type: ${params.file.contentType}\r\n\r\n`,
+        'utf8',
+      ),
+    );
+    chunks.push(params.file.content);
+    chunks.push(Buffer.from('\r\n', 'utf8'));
+  }
+
+  chunks.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'));
+  return {
+    body: Buffer.concat(chunks),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
+}

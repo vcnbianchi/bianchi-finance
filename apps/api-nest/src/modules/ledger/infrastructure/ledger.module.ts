@@ -23,6 +23,7 @@ import {
   LedgerStatementReconciler,
   TransactionLinkResolver,
 } from '../application/services/ledgerBalanceService.js';
+import { LedgerImportService } from '../application/services/ledgerImportService.js';
 import {
   ArchiveCategoryUseCase,
   CreateCategoryUseCase,
@@ -84,6 +85,7 @@ import {
   EXPENSE_ADJUSTMENT_REPOSITORY,
   FINANCIAL_ACCOUNT_REPOSITORY,
   INSTALLMENT_PURCHASE_REPOSITORY,
+  LEDGER_IMPORT_PORT,
   SHARED_TRANSACTION_GUARD_PORT,
   STATEMENT_REPOSITORY,
   TRANSACTION_REPOSITORY,
@@ -564,9 +566,24 @@ import { DrizzleTransactionRepository } from './repositories/drizzleTransactionR
           catRepo,
         ),
     },
+    {
+      provide: LedgerImportService,
+      inject: [TRANSACTION_REPOSITORY, TransactionLinkResolver, LedgerStatementReconciler, CLOCK],
+      useFactory: (
+        txRepo: TransactionRepository,
+        linkResolver: TransactionLinkResolver,
+        reconciler: LedgerStatementReconciler,
+        clock: Clock,
+      ) => new LedgerImportService(txRepo, linkResolver, reconciler, clock),
+    },
+    {
+      provide: LEDGER_IMPORT_PORT,
+      useExisting: LedgerImportService,
+    },
     LedgerEventSubscriber,
   ],
   exports: [
+    LEDGER_IMPORT_PORT,
     LedgerAccountBalanceService,
     LedgerStatementReconciler,
     TransactionLinkResolver,

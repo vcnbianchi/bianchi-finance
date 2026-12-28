@@ -18,6 +18,7 @@ export {
   type StatementTotals,
 } from './domain/services/statementCycle.js';
 export type { AccountExternalFlowPort } from './application/ports/accountExternalFlowPort.js';
+export type { LedgerImportPort } from './application/ports/ledgerImportPort.js';
 export type { SharedTransactionGuardPort } from './application/ports/sharedTransactionGuardPort.js';
 export {
   LedgerAccountBalanceService,
@@ -32,6 +33,7 @@ export {
   EXPENSE_ADJUSTMENT_REPOSITORY,
   FINANCIAL_ACCOUNT_REPOSITORY,
   INSTALLMENT_PURCHASE_REPOSITORY,
+  LEDGER_IMPORT_PORT,
   SHARED_TRANSACTION_GUARD_PORT,
   STATEMENT_REPOSITORY,
   TRANSACTION_REPOSITORY,
