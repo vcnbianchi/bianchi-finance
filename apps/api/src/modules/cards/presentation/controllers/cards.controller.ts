@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   ArchiveCardUseCase,
@@ -54,7 +54,7 @@ export class CardsController {
     @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateCardSchema)) body: UpdateCardBodyDto,
   ) {
-    const cardId = parseUuidOrNotFound(rawId, 'Cartão de crédito não encontrado.', 'CREDIT_CARD_NOT_FOUND');
+    const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
     const creditCard = await this.updateUseCase.execute({
       ownerUserId: request.authUser!.id,
       cardId,
@@ -67,7 +67,7 @@ export class CardsController {
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
   public async archive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const cardId = parseUuidOrNotFound(rawId, 'Cartão de crédito não encontrado.', 'CREDIT_CARD_NOT_FOUND');
+    const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
     const creditCard = await this.archiveUseCase.execute(request.authUser!.id, cardId);
     return { creditCard };
   }
@@ -76,7 +76,7 @@ export class CardsController {
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
   public async unarchive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const cardId = parseUuidOrNotFound(rawId, 'Cartão de crédito não encontrado.', 'CREDIT_CARD_NOT_FOUND');
+    const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
     const creditCard = await this.unarchiveUseCase.execute(request.authUser!.id, cardId);
     return { creditCard };
   }

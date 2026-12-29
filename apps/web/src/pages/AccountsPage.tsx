@@ -46,6 +46,7 @@ import {
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BankLogo } from '../components/BrandLogos.js';
+import { resolveApiErrorMessage } from '../services/httpClient.js';
 import {
   archiveFinancialAccount,
   createFinancialAccount,
@@ -134,7 +135,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
       const data = await listFinancialAccounts();
       setAccounts(data);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar contas.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar contas.'));
     } finally {
       setIsLoading(false);
     }
@@ -208,7 +209,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
       setIsDialogOpen(false);
       await loadAccounts();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Erro ao salvar conta.');
+      setFormError(resolveApiErrorMessage(error, 'Erro ao salvar conta.'));
     } finally {
       setIsSaving(false);
     }
@@ -220,7 +221,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
       await archiveFinancialAccount(account.id, csrfToken);
       await loadAccounts();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao arquivar conta.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao arquivar conta.'));
     }
   }
 

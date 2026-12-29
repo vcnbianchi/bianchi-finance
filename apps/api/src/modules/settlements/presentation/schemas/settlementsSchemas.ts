@@ -1,10 +1,6 @@
 import { SETTLEMENT_DIRECTIONS, isValidIsoCalendarDate } from '@bianchi-finance/shared';
 import { z } from 'zod';
 
-export const settlementIdParamSchema = z.object({
-  id: z.string().uuid('Identificador de acerto inválido.'),
-});
-
 export const createSettlementBodySchema = z.object({
   direction: z.enum(SETTLEMENT_DIRECTIONS, {
     error: 'Informe se você está pagando ou recebendo o acerto.',

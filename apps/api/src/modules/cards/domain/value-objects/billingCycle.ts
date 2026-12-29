@@ -70,7 +70,7 @@ export class BillingCycle {
 
   public resolveCycleForDate(purchaseIsoDate: string): StatementCycleInfo {
     if (!isValidIsoCalendarDate(purchaseIsoDate)) {
-      throw new ValidationError(`Data inválida: ${purchaseIsoDate}`, 'INVALID_DATE');
+      throw new ValidationError(`Data inválida: ${purchaseIsoDate}`, 'INVALID_ISO_DATE');
     }
 
     const [purchaseYear, purchaseMonth] = purchaseIsoDate.split('-').map(Number) as [number, number];

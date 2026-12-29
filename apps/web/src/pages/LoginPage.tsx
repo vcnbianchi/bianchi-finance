@@ -1,7 +1,8 @@
-import { Button, Input, Link, makeStyles } from '@fluentui/react-components';
+import { Button, Input, Link, MessageBar, MessageBarBody, makeStyles } from '@fluentui/react-components';
 import type { AuthSessionResponse } from '@bianchi-finance/shared';
 import { type FormEvent, useState } from 'react';
-import { AuthApiError, loginWithPassword } from '../services/authClient';
+import { loginWithPassword } from '../services/authClient';
+import { resolveApiErrorMessage } from '../services/httpClient';
 
 const useStyles = makeStyles({
   page: {
@@ -114,11 +115,12 @@ const useStyles = makeStyles({
 });
 
 export interface LoginPageProps {
+  sessionNotice?: string | null;
   onSuccess: (session: AuthSessionResponse) => void;
   onNavigateRegister: () => void;
 }
 
-export function LoginPage({ onSuccess, onNavigateRegister }: LoginPageProps) {
+export function LoginPage({ sessionNotice, onSuccess, onNavigateRegister }: LoginPageProps) {
   const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -134,9 +136,7 @@ export function LoginPage({ onSuccess, onNavigateRegister }: LoginPageProps) {
       const session = await loginWithPassword(email, password);
       onSuccess(session);
     } catch (error) {
-      setErrorMessage(
-        error instanceof AuthApiError ? error.message : 'Não foi possível entrar agora. Tente novamente.',
-      );
+      setErrorMessage(resolveApiErrorMessage(error, 'Não foi possível entrar agora. Tente novamente.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -150,6 +150,12 @@ export function LoginPage({ onSuccess, onNavigateRegister }: LoginPageProps) {
             <h1 className={styles.title}>Entrar</h1>
             <span className={styles.subtitle}>Acesse sua conta</span>
           </div>
+
+          {sessionNotice && (
+            <MessageBar intent="warning">
+              <MessageBarBody>{sessionNotice}</MessageBarBody>
+            </MessageBar>
+          )}
 
           <form className={styles.form} onSubmit={(e) => void handleSubmit(e)}>
             <div className={styles.fields}>

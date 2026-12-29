@@ -1,47 +1,13 @@
-import type { AuthSessionResponse, AuthUser } from '@bianchi-finance/shared';
+import { isSessionExpiredErrorCode, type AuthSessionResponse, type AuthUser } from '@bianchi-finance/shared';
+import {
+  ApiError,
+  buildCsrfHeaders,
+  getCsrfTokenFromDocument,
+  parseApiErrorResponse,
+  readCookieFromString,
+} from './httpClient.js';
 
-const CSRF_COOKIE_NAME = 'bf_csrf';
-
-export function readCookieFromString(cookieHeader: string, name: string): string | null {
-  const parts = cookieHeader.split(';');
-  for (const part of parts) {
-    const [rawKey, ...rawValParts] = part.trim().split('=');
-    if (rawKey === name && rawValParts.length > 0) {
-      return decodeURIComponent(rawValParts.join('='));
-    }
-  }
-  return null;
-}
-
-export function getCsrfTokenFromDocument(): string | null {
-  if (typeof document === 'undefined') {
-    return null;
-  }
-  return readCookieFromString(document.cookie, CSRF_COOKIE_NAME);
-}
-
-export class AuthApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-    public readonly data?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.name = 'AuthApiError';
-  }
-}
-
-async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
-  try {
-    const data = (await response.json()) as { error?: unknown };
-    if (typeof data.error === 'string' && data.error.length > 0) {
-      return data.error;
-    }
-  } catch {
-    // Ignore invalid JSON body and use fallback.
-  }
-  return fallback;
-}
+export { ApiError, getCsrfTokenFromDocument, readCookieFromString };
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   const response = await fetch('/auth/me', {
@@ -50,15 +16,15 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
     headers: { Accept: 'application/json' },
   });
 
-  if (response.status === 401) {
-    return null;
-  }
-
   if (!response.ok) {
-    throw new AuthApiError(
-      await parseErrorMessage(response, 'Não foi possível verificar sua sessão.'),
-      response.status,
-    );
+    const error = await parseApiErrorResponse(response, {
+      fallbackMessage: 'Não foi possível verificar sua sessão.',
+      notifyOnSessionExpired: false,
+    });
+    if (error.isSessionExpired() || error.status === 401) {
+      return null;
+    }
+    throw error;
   }
 
   const payload = (await response.json()) as { user: AuthUser };
@@ -77,7 +43,10 @@ export async function loginWithPassword(email: string, password: string): Promis
   });
 
   if (!response.ok) {
-    throw new AuthApiError(await parseErrorMessage(response, 'E-mail ou senha inválidos.'), response.status);
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: 'E-mail ou senha inválidos.',
+      notifyOnSessionExpired: false,
+    });
   }
 
   return (await response.json()) as AuthSessionResponse;
@@ -95,45 +64,53 @@ export async function registerAccount(name: string, email: string, password: str
   });
 
   if (!response.ok) {
-    throw new AuthApiError(
-      await parseErrorMessage(response, 'Não foi possível concluir o cadastro com os dados informados.'),
-      response.status,
-    );
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: 'Não foi possível concluir o cadastro com os dados informados.',
+      notifyOnSessionExpired: false,
+    });
   }
 
   return (await response.json()) as AuthSessionResponse;
 }
 
 export async function logoutSession(csrfTokenOverride?: string | null): Promise<void> {
-  const csrfToken = csrfTokenOverride ?? getCsrfTokenFromDocument();
   const response = await fetch('/auth/logout', {
     method: 'POST',
     credentials: 'include',
     headers: {
       Accept: 'application/json',
-      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+      ...buildCsrfHeaders(csrfTokenOverride),
     },
   });
 
-  if (!response.ok && response.status !== 401) {
-    throw new AuthApiError(await parseErrorMessage(response, 'Não foi possível encerrar a sessão.'), response.status);
+  if (!response.ok) {
+    const error = await parseApiErrorResponse(response, {
+      fallbackMessage: 'Não foi possível encerrar a sessão.',
+      notifyOnSessionExpired: false,
+    });
+    if (isSessionExpiredErrorCode(error.code) || error.status === 401) {
+      return;
+    }
+    throw error;
   }
 }
 
 export async function deleteAccountPermanently(password: string, csrfTokenOverride?: string | null): Promise<void> {
-  const csrfToken = csrfTokenOverride ?? getCsrfTokenFromDocument();
   const response = await fetch('/auth/account/delete', {
     method: 'POST',
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+      ...buildCsrfHeaders(csrfTokenOverride),
     },
     body: JSON.stringify({ password }),
   });
 
   if (!response.ok) {
-    throw new AuthApiError(await parseErrorMessage(response, 'Não foi possível excluir sua conta.'), response.status);
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: 'Não foi possível excluir sua conta.',
+      notifyOnSessionExpired: true,
+    });
   }
 }

@@ -24,7 +24,7 @@ import {
   Option,
 } from '@fluentui/react-components';
 import { useEffect, useRef, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { createSettlement } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -101,7 +101,7 @@ export function RecordSettlementDialog({
       onRecorded();
       onClose();
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : 'Não foi possível registrar o acerto de contas.');
+      setError(resolveApiErrorMessage(err, 'Não foi possível registrar o acerto de contas.'));
     } finally {
       setIsSaving(false);
     }

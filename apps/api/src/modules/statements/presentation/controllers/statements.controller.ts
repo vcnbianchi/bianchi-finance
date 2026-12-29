@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Param, Req, UseGuards } from '@nestjs/common';
-import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import { ListCardStatementsUseCase } from '../../application/use-cases/statementUseCases.js';
 
@@ -13,7 +13,7 @@ export class StatementsController {
   @Get(':id/statements')
   @UseGuards(AuthGuard)
   public async listByCard(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const cardId = parseUuidOrNotFound(rawId, 'Cartão de crédito não encontrado.', 'CREDIT_CARD_NOT_FOUND');
+    const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
     const statements = await this.listCardStatementsUseCase.execute(request.authUser!.id, cardId);
     return { statements };
   }

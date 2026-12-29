@@ -37,7 +37,7 @@ import {
 } from '@fluentui/react-components';
 import { AddRegular, DeleteRegular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { shareTransaction } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -241,7 +241,7 @@ export function ShareTransactionDialog({ transaction, csrfToken, onClose, onShar
       onShared();
       onClose();
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : 'Não foi possível compartilhar a transação.');
+      setError(resolveApiErrorMessage(err, 'Não foi possível compartilhar a transação.'));
     } finally {
       setIsSaving(false);
     }

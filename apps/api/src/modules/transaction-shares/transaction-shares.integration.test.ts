@@ -165,14 +165,16 @@ describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (I
     expect(bobMeta.statusCode).toBe(200);
     expect(bobMeta.json().transaction.myShare.categoryId).toBe(bobCat.id);
 
-    // Deleting Bob's category without reassignment returns 409 with transactionCount = 1
+    // Deleting Bob's category without reassignment returns 409 CATEGORY_IN_USE with details.transactionCount = 1
     const delCatInUse = await app.inject({
       method: 'DELETE',
       url: `/categories/${bobCat.id}`,
       headers: bob.mutationHeaders,
     });
     expect(delCatInUse.statusCode).toBe(409);
-    expect(delCatInUse.json().transactionCount).toBe(1);
+    expect(delCatInUse.json().code).toBe('CATEGORY_IN_USE');
+    expect(delCatInUse.json().details).toEqual({ transactionCount: 1 });
+    expect(delCatInUse.json().requestId).toBeTruthy();
 
     // Deleting with uncategorize=true clears Bob's share category via CategoryDeletedEvent
     const delCatUncat = await app.inject({

@@ -1,20 +1,22 @@
-export const ERROR_CODES = {
-  VALIDATION_ERROR: 'VALIDATION_ERROR',
-  BAD_REQUEST: 'BAD_REQUEST',
-  INVALID_JSON_BODY: 'INVALID_JSON_BODY',
-  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
-  UNAUTHORIZED: 'UNAUTHORIZED',
-  FORBIDDEN: 'FORBIDDEN',
-  NOT_FOUND: 'NOT_FOUND',
-  CONFLICT: 'CONFLICT',
-  UNPROCESSABLE_ENTITY: 'UNPROCESSABLE_ENTITY',
-  RATE_LIMIT_EXCEEDED: 'RATE_LIMIT_EXCEEDED',
-  EXTERNAL_SERVICE_ERROR: 'EXTERNAL_SERVICE_ERROR',
-  INTERNAL_ERROR: 'INTERNAL_ERROR',
-} as const;
+import {
+  API_ERROR_CODES,
+  ERROR_CODES,
+  PUBLIC_DOMAIN_ERROR_CODES,
+  type ErrorCode,
+  type PublicDomainErrorCode,
+  type PublicErrorCode,
+  type StandardErrorCode,
+} from '@bianchi-finance/shared';
 
-export type StandardErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
-export type ErrorCode = StandardErrorCode | (string & {});
+export {
+  API_ERROR_CODES,
+  ERROR_CODES,
+  PUBLIC_DOMAIN_ERROR_CODES,
+  type ErrorCode,
+  type PublicDomainErrorCode,
+  type PublicErrorCode,
+  type StandardErrorCode,
+};
 
 export interface DomainErrorOptions {
   code: ErrorCode;
@@ -92,7 +94,8 @@ export class ExternalServiceError extends DomainError {
     code: ErrorCode = ERROR_CODES.EXTERNAL_SERVICE_ERROR,
     statusCode: 502 | 503 = 502,
     details?: unknown,
+    cause?: unknown,
   ) {
-    super({ statusCode, code, message, details });
+    super({ statusCode, code, message, details, cause });
   }
 }

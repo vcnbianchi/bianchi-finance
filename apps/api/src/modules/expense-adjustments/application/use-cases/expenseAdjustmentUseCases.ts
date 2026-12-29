@@ -171,7 +171,7 @@ export class CreateExpenseAdjustmentUseCase {
         if (!targetFinancialAccountId && !targetStatementId) {
           throw new ValidationError(
             'Selecione a conta financeira ou fatura de cartão para creditar o estorno.',
-            'MISSING_REFUND_DESTINATION',
+            'INVALID_REFUND_DESTINATION',
           );
         }
       }

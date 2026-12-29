@@ -1,17 +1,14 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CreateSettlementUseCase,
   ListSharedBalancesAndSettlementsUseCase,
   UpdateMySettlementAccountUseCase,
 } from '../../application/use-cases/settlementUseCases.js';
-import {
-  createSettlementBodySchema,
-  settlementIdParamSchema,
-  updateSettlementAccountBodySchema,
-} from '../schemas/settlementsSchemas.js';
+import { createSettlementBodySchema, updateSettlementAccountBodySchema } from '../schemas/settlementsSchemas.js';
 
 @Controller()
 export class SettlementsController {
@@ -48,14 +45,14 @@ export class SettlementsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async updateMyAccount(
     @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(settlementIdParamSchema))
-    params: z.infer<typeof settlementIdParamSchema>,
+    @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateSettlementAccountBodySchema))
     body: z.infer<typeof updateSettlementAccountBodySchema>,
   ) {
+    const settlementId = parseUuidOrBadRequest(rawId, 'Identificador de acerto inválido.');
     const settlement = await this.updateMySettlementAccountUseCase.execute(
       request.authUser!.id,
-      params.id,
+      settlementId,
       body.financialAccountId,
     );
     return { settlement };

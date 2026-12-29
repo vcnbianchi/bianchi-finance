@@ -1,7 +1,8 @@
 import { Button, Input, Link, makeStyles } from '@fluentui/react-components';
 import { PASSWORD_MIN_LENGTH, type AuthSessionResponse } from '@bianchi-finance/shared';
 import { type FormEvent, useState } from 'react';
-import { AuthApiError, registerAccount } from '../services/authClient';
+import { registerAccount } from '../services/authClient';
+import { resolveApiErrorMessage } from '../services/httpClient';
 
 const useStyles = makeStyles({
   page: {
@@ -140,9 +141,7 @@ export function RegisterPage({ onSuccess, onNavigateLogin }: RegisterPageProps) 
       const session = await registerAccount(name, email, password);
       onSuccess(session);
     } catch (error) {
-      setErrorMessage(
-        error instanceof AuthApiError ? error.message : 'Não foi possível concluir o cadastro com os dados informados.',
-      );
+      setErrorMessage(resolveApiErrorMessage(error, 'Não foi possível concluir o cadastro com os dados informados.'));
     } finally {
       setIsSubmitting(false);
     }

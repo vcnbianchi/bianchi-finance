@@ -1,4 +1,4 @@
-import type { CategoryDto } from '@bianchi-finance/shared';
+import { API_ERROR_CODES, extractCategoryInUseTransactionCount, type CategoryDto } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
@@ -36,7 +36,7 @@ import {
   TagRegular,
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AuthApiError } from '../services/authClient.js';
+import { ApiError, resolveApiErrorMessage } from '../services/httpClient.js';
 import {
   archiveCategory,
   createCategory,
@@ -106,7 +106,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
       const data = await listCategories();
       setCategories(data);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar categorias.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar categorias.'));
     } finally {
       setIsLoading(false);
     }
@@ -161,7 +161,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
       setIsEditOpen(false);
       await loadCategories();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Erro ao salvar categoria.');
+      setFormError(resolveApiErrorMessage(error, 'Erro ao salvar categoria.'));
     } finally {
       setIsSaving(false);
     }
@@ -173,7 +173,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
       await archiveCategory(category.id, csrfToken);
       await loadCategories();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao arquivar categoria.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao arquivar categoria.'));
     }
   }
 
@@ -210,15 +210,16 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
       setDeletingCategory(null);
       await loadCategories();
     } catch (error) {
-      if (error instanceof AuthApiError && error.status === 409) {
+      if (error instanceof ApiError && error.isCode(API_ERROR_CODES.CATEGORY_IN_USE)) {
+        const countFromDetails = extractCategoryInUseTransactionCount(error.details);
         const serverCount =
-          typeof error.data?.transactionCount === 'number' && error.data.transactionCount > 0
-            ? error.data.transactionCount
+          countFromDetails !== null && countFromDetails > 0
+            ? countFromDetails
             : Math.max(1, deletingCategory.transactionCount);
         setDeletingCategory({ ...deletingCategory, transactionCount: serverCount });
         void loadCategories();
       }
-      setDeleteError(error instanceof Error ? error.message : 'Erro ao excluir categoria.');
+      setDeleteError(resolveApiErrorMessage(error, 'Erro ao excluir categoria.'));
     } finally {
       setIsDeleting(false);
     }

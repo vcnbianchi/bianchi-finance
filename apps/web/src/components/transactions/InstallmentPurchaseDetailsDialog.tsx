@@ -17,6 +17,7 @@ import {
 import { DeleteRegular, DismissRegular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import { deleteInstallmentPurchase, getInstallmentPurchase } from '../../services/ledgerClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 import { STATEMENT_STATUS_LABELS } from './transactionMetadata.js';
 
@@ -148,7 +149,7 @@ export function InstallmentPurchaseDetailsDialog({
       .catch((error: unknown) => {
         if (!active) return;
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar detalhes do parcelamento.');
+        setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar detalhes do parcelamento.'));
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -172,7 +173,7 @@ export function InstallmentPurchaseDetailsDialog({
         await onDeleted(cardId);
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao excluir compra parcelada.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao excluir compra parcelada.'));
     } finally {
       setIsDeleting(false);
     }

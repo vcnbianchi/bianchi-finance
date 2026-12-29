@@ -253,7 +253,17 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
       headers: alice.mutationHeaders,
     });
     expect(delInUse.statusCode).toBe(409);
-    expect(delInUse.json().transactionCount).toBe(2);
+    expect(delInUse.json().code).toBe('CATEGORY_IN_USE');
+    expect(delInUse.json().details).toEqual({ transactionCount: 2 });
+
+    const invalidUuidRes = await app.inject({
+      method: 'GET',
+      url: '/transactions/not-a-valid-uuid',
+      headers: { cookie: alice.cookie },
+    });
+    expect(invalidUuidRes.statusCode).toBe(400);
+    expect(invalidUuidRes.json().code).toBe('INVALID_UUID');
+    expect(invalidUuidRes.json().requestId).toBeTruthy();
 
     const delReassigned = await app.inject({
       method: 'DELETE',

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CreateExpenseAdjustmentUseCase,
@@ -20,7 +20,7 @@ export class ExpenseAdjustmentsController {
   @Get(':id/adjustments')
   @UseGuards(AuthGuard)
   public async listAdjustments(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const transactionId = parseUuidOrNotFound(rawId, 'Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const adjustments = await this.listAdjustmentsUseCase.execute(request.authUser!.id, transactionId);
     return { adjustments };
   }
@@ -33,7 +33,7 @@ export class ExpenseAdjustmentsController {
     @Param('id') rawId: string,
     @Body(new ZodValidationPipe(createAdjustmentBodySchema)) body: CreateAdjustmentBodyDto,
   ) {
-    const transactionId = parseUuidOrNotFound(rawId, 'Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const adjustment = await this.createAdjustmentUseCase.execute({
       ownerUserId: request.authUser!.id,
       transactionId,

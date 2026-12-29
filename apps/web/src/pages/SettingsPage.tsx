@@ -28,7 +28,8 @@ import {
 import { ArchiveFilled, ArrowUndoRegular, DeleteRegular, PersonFilled } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BankLogo, CardBrandLogo } from '../components/BrandLogos.js';
-import { AuthApiError, deleteAccountPermanently } from '../services/authClient.js';
+import { deleteAccountPermanently } from '../services/authClient.js';
+import { resolveApiErrorMessage } from '../services/httpClient.js';
 import {
   listCategories,
   listCreditCards,
@@ -331,7 +332,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
       setCards(cardsData);
       setCategories(categoriesData);
     } catch (error) {
-      setArchivedError(error instanceof Error ? error.message : 'Erro ao carregar itens arquivados.');
+      setArchivedError(resolveApiErrorMessage(error, 'Erro ao carregar itens arquivados.'));
     } finally {
       setIsLoadingArchived(false);
     }
@@ -354,7 +355,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
       await unarchiveFinancialAccount(account.id, csrfToken);
       await loadArchivedData();
     } catch (error) {
-      setArchivedError(error instanceof Error ? error.message : 'Erro ao desarquivar conta.');
+      setArchivedError(resolveApiErrorMessage(error, 'Erro ao desarquivar conta.'));
     } finally {
       setRestoringId(null);
     }
@@ -367,7 +368,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
       await unarchiveCreditCard(card.id, csrfToken);
       await loadArchivedData();
     } catch (error) {
-      setArchivedError(error instanceof Error ? error.message : 'Erro ao desarquivar cartão.');
+      setArchivedError(resolveApiErrorMessage(error, 'Erro ao desarquivar cartão.'));
     } finally {
       setRestoringId(null);
     }
@@ -380,7 +381,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
       await unarchiveCategory(category.id, csrfToken);
       await loadArchivedData();
     } catch (error) {
-      setArchivedError(error instanceof Error ? error.message : 'Erro ao desarquivar categoria.');
+      setArchivedError(resolveApiErrorMessage(error, 'Erro ao desarquivar categoria.'));
     } finally {
       setRestoringId(null);
     }
@@ -407,9 +408,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
       });
     } catch (error) {
       setDeleteError(
-        error instanceof AuthApiError
-          ? error.message
-          : 'Não foi possível excluir sua conta. Verifique sua senha e tente novamente.',
+        resolveApiErrorMessage(error, 'Não foi possível excluir sua conta. Verifique sua senha e tente novamente.'),
       );
     } finally {
       setIsDeletingAccount(false);

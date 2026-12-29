@@ -54,6 +54,7 @@ import {
   hasAnyActiveFilter,
   type TransactionFilterState,
 } from '../components/transactions/transactionMetadata.js';
+import { resolveApiErrorMessage } from '../services/httpClient.js';
 import {
   deleteTransaction,
   listCardStatements,
@@ -228,7 +229,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
       );
       setStatementsByCard(Object.fromEntries(statementEntries));
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar contas, cartões e categorias.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar contas, cartões e categorias.'));
     } finally {
       setHasLoadedInitialRefs(true);
     }
@@ -303,7 +304,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
       .catch((error: unknown) => {
         if (!active) return;
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar transações.');
+        setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar transações.'));
       })
       .finally(() => {
         if (active) {
@@ -371,7 +372,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
       setDeletingTx(null);
       await refreshAfterMutation(affectedCardIds);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao excluir transação.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao excluir transação.'));
     } finally {
       setIsDeleting(false);
     }

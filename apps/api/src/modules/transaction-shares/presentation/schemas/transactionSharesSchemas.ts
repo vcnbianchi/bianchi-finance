@@ -1,19 +1,6 @@
 import { INVITABLE_PARTICIPANT_ROLES, SPLIT_RULES, VISIBILITY_SCOPES } from '@bianchi-finance/shared';
 import { z } from 'zod';
 
-export const uuidParamSchema = z.object({
-  id: z.string().uuid('Identificador inválido.'),
-});
-
-export const shareIdParamSchema = z.object({
-  shareId: z.string().uuid('Identificador de convite inválido.'),
-});
-
-export const removeParticipantParamsSchema = z.object({
-  id: z.string().uuid('Identificador de transação inválido.'),
-  shareId: z.string().uuid('Identificador de participante inválido.'),
-});
-
 const positiveCentsSchema = z
   .number({ error: 'Informe um valor inteiro positivo em centavos.' })
   .int('O valor da cota deve ser um número inteiro em centavos.')

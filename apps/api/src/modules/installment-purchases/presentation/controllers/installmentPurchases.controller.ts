@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CreateInstallmentPurchaseUseCase,
@@ -26,7 +26,7 @@ export class InstallmentPurchasesController {
   @Get(':id')
   @UseGuards(AuthGuard)
   public async getOne(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const purchaseId = parseUuidOrNotFound(rawId, 'Compra parcelada não encontrada.', 'INSTALLMENT_PURCHASE_NOT_FOUND');
+    const purchaseId = parseUuidOrBadRequest(rawId, 'Identificador de compra parcelada inválido.');
     return this.getUseCase.execute(request.authUser!.id, purchaseId);
   }
 
@@ -53,7 +53,7 @@ export class InstallmentPurchasesController {
   @HttpCode(204)
   @UseGuards(AuthGuard, CsrfGuard)
   public async remove(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string): Promise<void> {
-    const purchaseId = parseUuidOrNotFound(rawId, 'Compra parcelada não encontrada.', 'INSTALLMENT_PURCHASE_NOT_FOUND');
+    const purchaseId = parseUuidOrBadRequest(rawId, 'Identificador de compra parcelada inválido.');
     await this.deleteUseCase.execute(request.authUser!.id, purchaseId);
   }
 }

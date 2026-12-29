@@ -16,7 +16,7 @@ import {
   Textarea,
 } from '@fluentui/react-components';
 import { useEffect, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { updateMyShareMetadata } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -67,7 +67,7 @@ export function MyShareMetadataDialog({
       onSaved(updated);
       onClose();
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : 'Não foi possível salvar sua categoria/notas privadas.');
+      setError(resolveApiErrorMessage(err, 'Não foi possível salvar sua categoria/notas privadas.'));
     } finally {
       setIsSaving(false);
     }

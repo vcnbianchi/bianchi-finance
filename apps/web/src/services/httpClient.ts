@@ -1,19 +1,80 @@
-import { AuthApiError, getCsrfTokenFromDocument } from './authClient.js';
+import type { ErrorCode } from '@bianchi-finance/shared';
+import {
+  ApiError,
+  defaultErrorCodeForStatus,
+  notifySessionExpired,
+  onSessionExpired,
+  resolveApiErrorMessage,
+} from './apiError.js';
+
+export { ApiError, onSessionExpired, resolveApiErrorMessage };
+
+const CSRF_COOKIE_NAME = 'bf_csrf';
+
+export function readCookieFromString(cookieHeader: string, name: string): string | null {
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const [rawKey, ...rawValParts] = part.trim().split('=');
+    if (rawKey === name && rawValParts.length > 0) {
+      return decodeURIComponent(rawValParts.join('='));
+    }
+  }
+  return null;
+}
+
+export function getCsrfTokenFromDocument(): string | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  return readCookieFromString(document.cookie, CSRF_COOKIE_NAME);
+}
 
 export function buildCsrfHeaders(csrfTokenOverride?: string | null): Record<string, string> {
   const token = csrfTokenOverride ?? getCsrfTokenFromDocument();
   return token ? { 'x-csrf-token': token } : {};
 }
 
-export async function parseApiErrorResponse(response: Response, fallbackMessage?: string): Promise<AuthApiError> {
+export interface ParseApiErrorOptions {
+  fallbackMessage?: string;
+  notifyOnSessionExpired?: boolean;
+}
+
+export async function parseApiErrorResponse(
+  response: Response,
+  optionsOrFallback?: string | ParseApiErrorOptions,
+): Promise<ApiError> {
+  const options: ParseApiErrorOptions =
+    typeof optionsOrFallback === 'string' ? { fallbackMessage: optionsOrFallback } : (optionsOrFallback ?? {});
+
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   const message =
-    typeof data.error === 'string'
+    typeof data.error === 'string' && data.error.trim().length > 0
       ? data.error
-      : typeof data.message === 'string'
+      : typeof data.message === 'string' && data.message.trim().length > 0
         ? data.message
-        : (fallbackMessage ?? `Erro na requisição (${response.status}).`);
-  return new AuthApiError(message, response.status, data);
+        : (options.fallbackMessage ?? `Erro na requisição (${response.status}).`);
+
+  const code: ErrorCode =
+    typeof data.code === 'string' && data.code.trim().length > 0
+      ? (data.code as ErrorCode)
+      : defaultErrorCodeForStatus(response.status);
+
+  const requestId = typeof data.requestId === 'string' && data.requestId.trim().length > 0 ? data.requestId : null;
+
+  const apiError = new ApiError({
+    message,
+    status: response.status,
+    code,
+    requestId,
+    details: data.details,
+    data,
+  });
+
+  if (options.notifyOnSessionExpired !== false && apiError.isSessionExpired()) {
+    notifySessionExpired(apiError);
+  }
+
+  return apiError;
 }
 
 export async function requestJson<T>(
@@ -23,6 +84,7 @@ export async function requestJson<T>(
     body?: unknown;
     csrfTokenOverride?: string | null;
     signal?: AbortSignal;
+    notifyOnSessionExpired?: boolean;
   } = {},
 ): Promise<T> {
   const method = options.method ?? 'GET';
@@ -44,7 +106,9 @@ export async function requestJson<T>(
   }
 
   if (!response.ok) {
-    throw await parseApiErrorResponse(response);
+    throw await parseApiErrorResponse(response, {
+      notifyOnSessionExpired: options.notifyOnSessionExpired,
+    });
   }
 
   return (await response.json()) as T;

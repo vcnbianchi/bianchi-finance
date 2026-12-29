@@ -31,6 +31,7 @@ import {
 import { useEffect, useState } from 'react';
 import { BankLogo, CardBrandLogo } from '../components/BrandLogos.js';
 import { STATEMENT_STATUS_LABELS } from '../components/transactions/transactionMetadata.js';
+import { resolveApiErrorMessage } from '../services/httpClient.js';
 import { fetchDashboard } from '../services/reportingClient.js';
 import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
 
@@ -249,7 +250,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
         // Never keep a previous month's figures visible under the newly selected month on error.
         setDashboard(null);
-        setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar o dashboard.');
+        setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar o dashboard.'));
       })
       .finally(() => {
         if (active) setIsLoading(false);

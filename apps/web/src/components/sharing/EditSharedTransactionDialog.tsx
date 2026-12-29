@@ -33,7 +33,7 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { updateSharedTransactionFields } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -212,7 +212,7 @@ export function EditSharedTransactionDialog({ target, csrfToken, onClose, onSave
       onSaved(updated);
       onClose();
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : 'Não foi possível atualizar os campos compartilhados.');
+      setError(resolveApiErrorMessage(err, 'Não foi possível atualizar os campos compartilhados.'));
     } finally {
       setIsSaving(false);
     }

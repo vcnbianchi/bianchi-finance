@@ -1,4 +1,5 @@
 import {
+  API_ERROR_CODES,
   INVITATION_STATUS_LABELS,
   PARTICIPANT_ROLE_LABELS,
   SPLIT_RULE_LABELS,
@@ -50,7 +51,7 @@ import { LinkSettlementAccountDialog } from '../components/sharing/LinkSettlemen
 import { MyShareMetadataDialog } from '../components/sharing/MyShareMetadataDialog.js';
 import { RecordSettlementDialog } from '../components/sharing/RecordSettlementDialog.js';
 import { SharedAuditHistoryDialog } from '../components/sharing/SharedAuditHistoryDialog.js';
-import { AuthApiError } from '../services/authClient.js';
+import { ApiError, resolveApiErrorMessage } from '../services/httpClient.js';
 import { listCategories, listFinancialAccounts } from '../services/ledgerClient.js';
 import {
   acceptShareInvitation,
@@ -184,9 +185,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       setAccounts(accountList);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setLoadError(
-        err instanceof AuthApiError ? err.message : 'Não foi possível carregar convites e transações compartilhadas.',
-      );
+      setLoadError(resolveApiErrorMessage(err, 'Não foi possível carregar convites e transações compartilhadas.'));
     } finally {
       if (!signal?.aborted) setIsLoading(false);
     }
@@ -229,9 +228,12 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       }
       void loadData();
     } catch (err) {
+      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.SHARE_INVITATION_ALREADY_RESPONDED)) {
+        void loadData();
+      }
       setFeedback({
         intent: 'error',
-        message: err instanceof AuthApiError ? err.message : 'Não foi possível responder ao convite.',
+        message: resolveApiErrorMessage(err, 'Não foi possível responder ao convite.'),
       });
     } finally {
       setRespondingId(null);
@@ -252,7 +254,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message: err instanceof AuthApiError ? err.message : 'Não foi possível reconfirmar a alteração.',
+        message: resolveApiErrorMessage(err, 'Não foi possível reconfirmar a alteração.'),
       });
     } finally {
       setReconfirmingId(null);
@@ -277,7 +279,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       setRemoveTarget(null);
       void loadData();
     } catch (err) {
-      setRemoveError(err instanceof AuthApiError ? err.message : 'Não foi possível remover o participante.');
+      setRemoveError(resolveApiErrorMessage(err, 'Não foi possível remover o participante.'));
     } finally {
       setIsRemoving(false);
     }
@@ -298,9 +300,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       setCancelReason('');
       void loadData();
     } catch (err) {
-      setCancelError(
-        err instanceof AuthApiError ? err.message : 'Não foi possível cancelar a transação compartilhada.',
-      );
+      setCancelError(resolveApiErrorMessage(err, 'Não foi possível cancelar a transação compartilhada.'));
     } finally {
       setIsCancelling(false);
     }

@@ -46,6 +46,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CardBrandLogo } from '../components/BrandLogos.js';
 import { CardStatementsDialog } from '../components/transactions/CardStatementsDialog.js';
 import { STATEMENT_STATUS_LABELS, selectCurrentOpenStatement } from '../components/transactions/transactionMetadata.js';
+import { resolveApiErrorMessage } from '../services/httpClient.js';
 import {
   archiveCreditCard,
   createCreditCard,
@@ -176,7 +177,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
       );
       setLatestStatementsByCard(Object.fromEntries(entries));
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar cartões.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar cartões.'));
     } finally {
       setIsLoading(false);
     }
@@ -245,7 +246,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
       setIsDialogOpen(false);
       await loadCards();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Erro ao salvar cartão.');
+      setFormError(resolveApiErrorMessage(error, 'Erro ao salvar cartão.'));
     } finally {
       setIsSaving(false);
     }
@@ -257,7 +258,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
       await archiveCreditCard(card.id, csrfToken);
       await loadCards();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao arquivar cartão.');
+      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao arquivar cartão.'));
     }
   }
 

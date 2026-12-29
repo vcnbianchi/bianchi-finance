@@ -1,17 +1,14 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   ListPendingShareInvitationsUseCase,
   RespondToShareInvitationUseCase,
   ShareTransactionUseCase,
 } from '../../application/use-cases/shareInvitationUseCases.js';
-import {
-  shareIdParamSchema,
-  shareTransactionBodySchema,
-  uuidParamSchema,
-} from '../schemas/transactionSharesSchemas.js';
+import { shareTransactionBodySchema } from '../schemas/transactionSharesSchemas.js';
 
 @Controller()
 export class ShareInvitationsController {
@@ -29,13 +26,14 @@ export class ShareInvitationsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async shareTransaction(
     @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
+    @Param('id') rawId: string,
     @Body(new ZodValidationPipe(shareTransactionBodySchema))
     body: z.infer<typeof shareTransactionBodySchema>,
   ) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.shareTransactionUseCase.execute({
       actorUserId: request.authUser!.id,
-      transactionId: params.id,
+      transactionId,
       ...body,
     });
     return { transaction };
@@ -51,20 +49,16 @@ export class ShareInvitationsController {
   @Post('share-invitations/:shareId/accept')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async accept(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(shareIdParamSchema)) params: z.infer<typeof shareIdParamSchema>,
-  ) {
-    return this.respondToShareInvitationUseCase.execute(request.authUser!.id, params.shareId, 'accept');
+  public async accept(@Req() request: AuthenticatedFastifyRequest, @Param('shareId') rawShareId: string) {
+    const shareId = parseUuidOrBadRequest(rawShareId, 'Identificador de convite inválido.');
+    return this.respondToShareInvitationUseCase.execute(request.authUser!.id, shareId, 'accept');
   }
 
   @Post('share-invitations/:shareId/decline')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async decline(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(shareIdParamSchema)) params: z.infer<typeof shareIdParamSchema>,
-  ) {
-    return this.respondToShareInvitationUseCase.execute(request.authUser!.id, params.shareId, 'decline');
+  public async decline(@Req() request: AuthenticatedFastifyRequest, @Param('shareId') rawShareId: string) {
+    const shareId = parseUuidOrBadRequest(rawShareId, 'Identificador de convite inválido.');
+    return this.respondToShareInvitationUseCase.execute(request.authUser!.id, shareId, 'decline');
   }
 }

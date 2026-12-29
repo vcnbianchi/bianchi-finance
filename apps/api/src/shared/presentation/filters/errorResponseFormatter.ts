@@ -1,13 +1,8 @@
+import type { ApiErrorBody } from '@bianchi-finance/shared';
 import { HttpException } from '@nestjs/common';
 import { DomainError, ERROR_CODES, type ErrorCode } from '../../domain/errors/domainError.js';
 
-export interface ApiErrorBody {
-  error: string;
-  code: ErrorCode;
-  requestId: string;
-  details?: unknown;
-  transactionCount?: number;
-}
+export type { ApiErrorBody };
 
 export interface FormattedApiError {
   statusCode: number;
@@ -67,10 +62,6 @@ function extractRecord(value: unknown): Record<string, unknown> | null {
 
 export function formatApiError(exception: unknown, requestId: string): FormattedApiError {
   if (exception instanceof DomainError) {
-    const detailsRecord = extractRecord(exception.details);
-    const transactionCount =
-      typeof detailsRecord?.transactionCount === 'number' ? detailsRecord.transactionCount : undefined;
-
     return {
       statusCode: exception.statusCode,
       body: {
@@ -78,7 +69,6 @@ export function formatApiError(exception: unknown, requestId: string): Formatted
         code: exception.code,
         requestId,
         ...(exception.details !== undefined ? { details: exception.details } : {}),
-        ...(transactionCount !== undefined ? { transactionCount } : {}),
       },
       shouldLogAsServerError: exception.statusCode >= 500,
     };

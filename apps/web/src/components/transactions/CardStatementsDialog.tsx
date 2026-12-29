@@ -23,6 +23,7 @@ import {
 } from '@fluentui/react-components';
 import { DismissRegular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { listCardStatements, listCategories, listTransactions } from '../../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 import { InstallmentBadgeButton } from './InstallmentBadgeButton.js';
@@ -170,7 +171,7 @@ export function CardStatementsDialog({
       setStatements(stmtsData);
       setCategories(catsData);
     } catch (error) {
-      setStatementsError(error instanceof Error ? error.message : 'Erro ao carregar faturas.');
+      setStatementsError(resolveApiErrorMessage(error, 'Erro ao carregar faturas.'));
     } finally {
       setIsLoadingStatements(false);
     }
@@ -221,7 +222,7 @@ export function CardStatementsDialog({
         if (error instanceof DOMException && error.name === 'AbortError') return;
         setStatementTxs([]);
         setStatementTxTotalItems(0);
-        setStatementTxsError(error instanceof Error ? error.message : 'Erro ao carregar lançamentos da fatura.');
+        setStatementTxsError(resolveApiErrorMessage(error, 'Erro ao carregar lançamentos da fatura.'));
       })
       .finally(() => {
         if (active) setIsLoadingStatementTxs(false);

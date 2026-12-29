@@ -8,6 +8,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import type { AppEnv } from '../../../../config/env.js';
+import { ERROR_CODES, ExternalServiceError } from '../../../../shared/domain/errors/domainError.js';
 import type { FileStoragePort, PutObjectInput, StoredObject } from '../../application/ports/fileStoragePort.js';
 
 export interface S3FileStorageConfig {
@@ -66,6 +67,19 @@ function isBucketAlreadyExistsError(error: unknown): boolean {
   return statusCode === 409 || name === 'BucketAlreadyOwnedByYou' || name === 'BucketAlreadyExists';
 }
 
+function toStorageUnavailableError(error: unknown): ExternalServiceError {
+  if (error instanceof ExternalServiceError) {
+    return error;
+  }
+  return new ExternalServiceError(
+    'Serviço de armazenamento temporariamente indisponível. Tente novamente em instantes.',
+    ERROR_CODES.EXTERNAL_SERVICE_ERROR,
+    503,
+    undefined,
+    error,
+  );
+}
+
 export class S3FileStorage implements FileStoragePort {
   private readonly client: S3Client;
   private readonly bucket: string;
@@ -101,14 +115,14 @@ export class S3FileStorage implements FileStoragePort {
       await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
     } catch (error) {
       if (!isNotFoundError(error)) {
-        throw error;
+        throw toStorageUnavailableError(error);
       }
 
       try {
         await this.client.send(new CreateBucketCommand({ Bucket: this.bucket }));
       } catch (createError) {
         if (!isBucketAlreadyExistsError(createError)) {
-          throw createError;
+          throw toStorageUnavailableError(createError);
         }
       }
     }
@@ -116,15 +130,19 @@ export class S3FileStorage implements FileStoragePort {
 
   public async putObject(input: PutObjectInput): Promise<void> {
     await this.ensureBucket();
-    await this.client.send(
-      new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: input.key,
-        Body: input.body,
-        ContentType: input.contentType,
-        ...(this.serverSideEncryption ? { ServerSideEncryption: this.serverSideEncryption } : {}),
-      }),
-    );
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: input.key,
+          Body: input.body,
+          ContentType: input.contentType,
+          ...(this.serverSideEncryption ? { ServerSideEncryption: this.serverSideEncryption } : {}),
+        }),
+      );
+    } catch (error) {
+      throw toStorageUnavailableError(error);
+    }
   }
 
   public async getObject(key: string): Promise<StoredObject | null> {
@@ -150,18 +168,22 @@ export class S3FileStorage implements FileStoragePort {
       if (isNotFoundError(error)) {
         return null;
       }
-      throw error;
+      throw toStorageUnavailableError(error);
     }
   }
 
   public async deleteObject(key: string): Promise<void> {
     await this.ensureBucket();
-    await this.client.send(
-      new DeleteObjectCommand({
-        Bucket: this.bucket,
-        Key: key,
-      }),
-    );
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+        }),
+      );
+    } catch (error) {
+      throw toStorageUnavailableError(error);
+    }
   }
 
   public async objectExists(key: string): Promise<boolean> {
@@ -178,7 +200,7 @@ export class S3FileStorage implements FileStoragePort {
       if (isNotFoundError(error)) {
         return false;
       }
-      throw error;
+      throw toStorageUnavailableError(error);
     }
   }
 

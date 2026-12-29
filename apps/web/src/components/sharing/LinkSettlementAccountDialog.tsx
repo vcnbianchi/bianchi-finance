@@ -15,7 +15,7 @@ import {
   Option,
 } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { updateMySettlementAccount } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -76,7 +76,7 @@ export function LinkSettlementAccountDialog({
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : 'Não foi possível atualizar a conta vinculada ao acerto.');
+      setError(resolveApiErrorMessage(err, 'Não foi possível atualizar a conta vinculada ao acerto.'));
     } finally {
       setIsSaving(false);
     }

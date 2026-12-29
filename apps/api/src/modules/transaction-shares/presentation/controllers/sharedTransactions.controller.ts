@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CancelSharedTransactionUseCase,
@@ -15,10 +16,8 @@ import {
 import {
   cancelSharedBodySchema,
   removeParticipantBodySchema,
-  removeParticipantParamsSchema,
   updateMyShareBodySchema,
   updateSharedFieldsBodySchema,
-  uuidParamSchema,
 } from '../schemas/transactionSharesSchemas.js';
 
 @Controller('shared-transactions')
@@ -51,21 +50,17 @@ export class SharedTransactionsController {
 
   @Get(':id')
   @UseGuards(AuthGuard)
-  public async getById(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
-  ) {
-    const transaction = await this.getSharedTransactionUseCase.execute(request.authUser!.id, params.id);
+  public async getById(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
+    const transaction = await this.getSharedTransactionUseCase.execute(request.authUser!.id, transactionId);
     return { transaction };
   }
 
   @Get(':id/audit')
   @UseGuards(AuthGuard)
-  public async listAudit(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
-  ) {
-    const entries = await this.listSharedTransactionAuditUseCase.execute(request.authUser!.id, params.id);
+  public async listAudit(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
+    const entries = await this.listSharedTransactionAuditUseCase.execute(request.authUser!.id, transactionId);
     return { entries };
   }
 
@@ -73,13 +68,14 @@ export class SharedTransactionsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async updateSharedFields(
     @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
+    @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateSharedFieldsBodySchema))
     body: z.infer<typeof updateSharedFieldsBodySchema>,
   ) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.updateSharedTransactionUseCase.execute({
       actorUserId: request.authUser!.id,
-      transactionId: params.id,
+      transactionId,
       ...body,
     });
     return { transaction };
@@ -88,11 +84,9 @@ export class SharedTransactionsController {
   @Post(':id/reconfirm')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async reconfirm(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
-  ) {
-    const transaction = await this.reconfirmSharedTransactionUseCase.execute(request.authUser!.id, params.id);
+  public async reconfirm(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
+    const transaction = await this.reconfirmSharedTransactionUseCase.execute(request.authUser!.id, transactionId);
     return { transaction };
   }
 
@@ -100,15 +94,17 @@ export class SharedTransactionsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async removeParticipant(
     @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(removeParticipantParamsSchema))
-    params: z.infer<typeof removeParticipantParamsSchema>,
+    @Param('id') rawId: string,
+    @Param('shareId') rawShareId: string,
     @Body(new ZodValidationPipe(removeParticipantBodySchema))
     body: z.infer<typeof removeParticipantBodySchema>,
   ) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
+    const targetShareId = parseUuidOrBadRequest(rawShareId, 'Identificador de participação inválido.');
     const transaction = await this.removeSharedParticipantUseCase.execute({
       actorUserId: request.authUser!.id,
-      transactionId: params.id,
-      targetShareId: params.shareId,
+      transactionId,
+      targetShareId,
       ...(body ?? {}),
     });
     return { transaction };
@@ -119,13 +115,14 @@ export class SharedTransactionsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async cancel(
     @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
+    @Param('id') rawId: string,
     @Body(new ZodValidationPipe(cancelSharedBodySchema))
     body: z.infer<typeof cancelSharedBodySchema>,
   ) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.cancelSharedTransactionUseCase.execute(
       request.authUser!.id,
-      params.id,
+      transactionId,
       body?.reason ?? null,
     );
     return { transaction };
@@ -135,13 +132,14 @@ export class SharedTransactionsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async updateMyShare(
     @Req() request: AuthenticatedFastifyRequest,
-    @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
+    @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateMyShareBodySchema))
     body: z.infer<typeof updateMyShareBodySchema>,
   ) {
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.updateMyShareMetadataUseCase.execute({
       actorUserId: request.authUser!.id,
-      transactionId: params.id,
+      transactionId,
       ...body,
     });
     return { transaction };

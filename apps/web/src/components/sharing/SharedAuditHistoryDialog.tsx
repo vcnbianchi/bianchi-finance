@@ -24,7 +24,7 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import { useEffect, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { listSharedTransactionAuditEntries } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -118,7 +118,7 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setError(err instanceof AuthApiError ? err.message : 'Não foi possível carregar o histórico de alterações.');
+        setError(resolveApiErrorMessage(err, 'Não foi possível carregar o histórico de alterações.'));
       })
       .finally(() => {
         if (!controller.signal.aborted) {

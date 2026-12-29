@@ -23,7 +23,7 @@ import {
 } from '@fluentui/react-components';
 import { ArrowLeftRegular, CheckmarkRegular, DismissRegular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import {
   cancelImportBatch,
   confirmImportBatch,
@@ -124,9 +124,7 @@ export function ImportBatchReviewPanel({
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setPanelError(
-          err instanceof AuthApiError ? err.message : 'Não foi possível carregar categorias e transações para vínculo.',
-        );
+        setPanelError(resolveApiErrorMessage(err, 'Não foi possível carregar categorias e transações para vínculo.'));
       });
     return () => controller.abort();
   }, [isEditable]);
@@ -181,7 +179,7 @@ export function ImportBatchReviewPanel({
           items: nextItems,
         });
       } catch (err) {
-        setPanelError(err instanceof AuthApiError ? err.message : 'Não foi possível salvar a alteração do item.');
+        setPanelError(resolveApiErrorMessage(err, 'Não foi possível salvar a alteração do item.'));
       } finally {
         setSavingItemId((prev) => (prev === itemId ? null : prev));
       }
@@ -207,7 +205,7 @@ export function ImportBatchReviewPanel({
         `Lote confirmado: ${result.importedCount} importado(s), ${result.linkedCount} vinculado(s) e ${result.ignoredCount} ignorado(s).`,
       );
     } catch (err) {
-      setPanelError(err instanceof AuthApiError ? err.message : 'Não foi possível confirmar o lote de importação.');
+      setPanelError(resolveApiErrorMessage(err, 'Não foi possível confirmar o lote de importação.'));
     } finally {
       setIsConfirming(false);
     }
@@ -221,7 +219,7 @@ export function ImportBatchReviewPanel({
       setCancelDialogOpen(false);
       onBatchFinalized(`Lote cancelado e PDF "${batch.documentFilename}" removido fisicamente do armazenamento.`);
     } catch (err) {
-      setPanelError(err instanceof AuthApiError ? err.message : 'Não foi possível cancelar o lote de importação.');
+      setPanelError(resolveApiErrorMessage(err, 'Não foi possível cancelar o lote de importação.'));
     } finally {
       setIsCancelling(false);
     }

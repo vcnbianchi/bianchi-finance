@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   ArchiveCategoryUseCase,
@@ -68,7 +68,7 @@ export class CategoriesController {
     @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateCategorySchema)) body: UpdateCategoryBodyDto,
   ) {
-    const categoryId = parseUuidOrNotFound(rawId, 'Categoria não encontrada.', 'CATEGORY_NOT_FOUND');
+    const categoryId = parseUuidOrBadRequest(rawId, 'Identificador de categoria inválido.');
     const category = await this.renameUseCase.execute(request.authUser!.id, categoryId, body.name);
     return { category };
   }
@@ -77,7 +77,7 @@ export class CategoriesController {
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
   public async archive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const categoryId = parseUuidOrNotFound(rawId, 'Categoria não encontrada.', 'CATEGORY_NOT_FOUND');
+    const categoryId = parseUuidOrBadRequest(rawId, 'Identificador de categoria inválido.');
     const category = await this.archiveUseCase.execute(request.authUser!.id, categoryId);
     return { category };
   }
@@ -86,7 +86,7 @@ export class CategoriesController {
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
   public async unarchive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const categoryId = parseUuidOrNotFound(rawId, 'Categoria não encontrada.', 'CATEGORY_NOT_FOUND');
+    const categoryId = parseUuidOrBadRequest(rawId, 'Identificador de categoria inválido.');
     const category = await this.unarchiveUseCase.execute(request.authUser!.id, categoryId);
     return { category };
   }
@@ -99,7 +99,7 @@ export class CategoriesController {
     @Param('id') rawId: string,
     @Query(new ZodValidationPipe(deleteCategoryQuerySchema)) query: DeleteCategoryQueryDto,
   ): Promise<void> {
-    const categoryId = parseUuidOrNotFound(rawId, 'Categoria não encontrada.', 'CATEGORY_NOT_FOUND');
+    const categoryId = parseUuidOrBadRequest(rawId, 'Identificador de categoria inválido.');
     await this.deleteUseCase.execute({
       ownerUserId: request.authUser!.id,
       categoryId,

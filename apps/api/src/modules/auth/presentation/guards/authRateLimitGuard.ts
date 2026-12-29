@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
-import { TooManyRequestsError } from '../../../../shared/domain/errors/domainError.js';
+import { ERROR_CODES, TooManyRequestsError } from '../../../../shared/domain/errors/domainError.js';
 import { AUTH_CONFIG, type AuthModuleConfig } from '../../infrastructure/authTokens.js';
 
 interface RateLimitBucket {
@@ -33,7 +33,7 @@ export class AuthRateLimitGuard implements CanActivate {
     if (current.count >= this.config.authRateLimitMax) {
       throw new TooManyRequestsError(
         'Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.',
-        'RATE_LIMIT_EXCEEDED',
+        ERROR_CODES.RATE_LIMIT_EXCEEDED,
       );
     }
 

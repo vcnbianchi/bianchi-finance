@@ -1,21 +1,13 @@
 import { isValidIsoCalendarDate } from '@bianchi-finance/shared';
 import { z } from 'zod';
-import { NotFoundError, ValidationError, type ErrorCode } from '../../domain/errors/domainError.js';
+import { ERROR_CODES, ValidationError } from '../../domain/errors/domainError.js';
 
 const uuidSchema = z.string().uuid();
 
-export function parseUuidOrNotFound(rawId: string, message: string, code: ErrorCode): string {
+export function parseUuidOrBadRequest(rawId: string, message: string = 'Identificador inválido.'): string {
   const parsed = uuidSchema.safeParse(rawId);
   if (!parsed.success) {
-    throw new NotFoundError(message, code);
-  }
-  return parsed.data;
-}
-
-export function parseUuidOrBadRequest(rawId: string, message: string): string {
-  const parsed = uuidSchema.safeParse(rawId);
-  if (!parsed.success) {
-    throw new ValidationError(message, 'INVALID_UUID');
+    throw new ValidationError(message, ERROR_CODES.INVALID_UUID);
   }
   return parsed.data;
 }

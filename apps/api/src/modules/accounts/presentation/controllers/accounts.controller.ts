@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   ArchiveAccountUseCase,
@@ -54,7 +54,7 @@ export class AccountsController {
     @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateAccountSchema)) body: UpdateAccountBodyDto,
   ) {
-    const accountId = parseUuidOrNotFound(rawId, 'Conta financeira não encontrada.', 'FINANCIAL_ACCOUNT_NOT_FOUND');
+    const accountId = parseUuidOrBadRequest(rawId, 'Identificador de conta financeira inválido.');
     const account = await this.updateUseCase.execute({
       ownerUserId: request.authUser!.id,
       accountId,
@@ -67,7 +67,7 @@ export class AccountsController {
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
   public async archive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const accountId = parseUuidOrNotFound(rawId, 'Conta financeira não encontrada.', 'FINANCIAL_ACCOUNT_NOT_FOUND');
+    const accountId = parseUuidOrBadRequest(rawId, 'Identificador de conta financeira inválido.');
     const account = await this.archiveUseCase.execute(request.authUser!.id, accountId);
     return { account };
   }
@@ -76,7 +76,7 @@ export class AccountsController {
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
   public async unarchive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const accountId = parseUuidOrNotFound(rawId, 'Conta financeira não encontrada.', 'FINANCIAL_ACCOUNT_NOT_FOUND');
+    const accountId = parseUuidOrBadRequest(rawId, 'Identificador de conta financeira inválido.');
     const account = await this.unarchiveUseCase.execute(request.authUser!.id, accountId);
     return { account };
   }

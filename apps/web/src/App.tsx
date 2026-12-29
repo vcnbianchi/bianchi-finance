@@ -14,6 +14,7 @@ import { SharedTransactionsPage } from './pages/SharedTransactionsPage';
 import { SupportPage } from './pages/SupportPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { fetchCurrentUser, logoutSession } from './services/authClient';
+import { onSessionExpired, resolveApiErrorMessage } from './services/httpClient';
 
 const AUTH_PATHS = new Set<AppRoutePath>([
   '/',
@@ -43,6 +44,7 @@ export function App() {
   const [path, setPath] = useState<string>(() => normalizePath(window.location.pathname));
   const [user, setUser] = useState<AuthUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   const navigate = useCallback((nextPath: string) => {
@@ -80,8 +82,18 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    return onSessionExpired((error) => {
+      setUser(null);
+      setCsrfToken(null);
+      setSessionNotice(resolveApiErrorMessage(error, 'Sua sessão expirou. Entre novamente para continuar.'));
+      navigate('/login');
+    });
+  }, [navigate]);
+
   const handleAuthSuccess = useCallback(
     (session: AuthSessionResponse) => {
+      setSessionNotice(null);
       setUser(session.user);
       setCsrfToken(session.csrfToken);
       navigate('/');
@@ -90,10 +102,16 @@ export function App() {
   );
 
   const handleLogout = useCallback(async () => {
-    await logoutSession(csrfToken);
-    setUser(null);
-    setCsrfToken(null);
-    navigate('/login');
+    try {
+      await logoutSession(csrfToken);
+    } catch {
+      // Clear local session state even if the network request fails.
+    } finally {
+      setSessionNotice(null);
+      setUser(null);
+      setCsrfToken(null);
+      navigate('/login');
+    }
   }, [csrfToken, navigate]);
 
   if (path === '/health') {
@@ -156,8 +174,25 @@ export function App() {
   }
 
   if (path === '/register') {
-    return <RegisterPage onSuccess={handleAuthSuccess} onNavigateLogin={() => navigate('/login')} />;
+    return (
+      <RegisterPage
+        onSuccess={handleAuthSuccess}
+        onNavigateLogin={() => {
+          setSessionNotice(null);
+          navigate('/login');
+        }}
+      />
+    );
   }
 
-  return <LoginPage onSuccess={handleAuthSuccess} onNavigateRegister={() => navigate('/register')} />;
+  return (
+    <LoginPage
+      sessionNotice={sessionNotice}
+      onSuccess={handleAuthSuccess}
+      onNavigateRegister={() => {
+        setSessionNotice(null);
+        navigate('/register');
+      }}
+    />
+  );
 }

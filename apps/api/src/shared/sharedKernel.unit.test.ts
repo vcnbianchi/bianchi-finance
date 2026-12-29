@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  API_ERROR_CODES,
   ConflictError,
   DomainError,
   ERROR_CODES,
+  ExternalServiceError,
   NotFoundError,
   ValidationError,
 } from './domain/errors/domainError.js';
@@ -13,6 +15,7 @@ import { MoneyCents } from './domain/value-objects/moneyCents.js';
 import { InProcessDomainEventBus } from './infrastructure/events/inProcessDomainEventBus.js';
 import { formatApiError } from './presentation/filters/errorResponseFormatter.js';
 import { ZodValidationPipe } from './presentation/pipes/zodValidationPipe.js';
+import { parseUuidOrBadRequest } from './presentation/schemas/commonSchemas.js';
 
 describe('Shared Kernel — Domain Value Objects', () => {
   it('validates and operates on MoneyCents safely', () => {
@@ -143,5 +146,53 @@ describe('Shared Kernel — Error Formatting (#15) and ZodValidationPipe', () =>
     const conflict = new ConflictError('Duplicado.', 'DUPLICATE_ITEM');
     expect(conflict.statusCode).toBe(409);
     expect(conflict.code).toBe('DUPLICATE_ITEM');
+  });
+
+  it('keeps structured details inside body.details and formats ExternalServiceError as 503', () => {
+    const categoryInUse = formatApiError(
+      new ConflictError('Categoria em uso.', API_ERROR_CODES.CATEGORY_IN_USE, { transactionCount: 3 }),
+      'req-cat',
+    );
+    expect(categoryInUse.statusCode).toBe(409);
+    expect(categoryInUse.body).toEqual({
+      error: 'Categoria em uso.',
+      code: API_ERROR_CODES.CATEGORY_IN_USE,
+      requestId: 'req-cat',
+      details: { transactionCount: 3 },
+    });
+    expect('transactionCount' in categoryInUse.body).toBe(false);
+
+    const storageError = formatApiError(
+      new ExternalServiceError(
+        'Serviço de armazenamento temporariamente indisponível.',
+        ERROR_CODES.EXTERNAL_SERVICE_ERROR,
+        503,
+        undefined,
+        new Error('ECONNREFUSED'),
+      ),
+      'req-s3',
+    );
+    expect(storageError.statusCode).toBe(503);
+    expect(storageError.shouldLogAsServerError).toBe(true);
+    expect(storageError.body).toEqual({
+      error: 'Serviço de armazenamento temporariamente indisponível.',
+      code: ERROR_CODES.EXTERNAL_SERVICE_ERROR,
+      requestId: 'req-s3',
+    });
+  });
+
+  it('rejects malformed UUID path parameters with 400 INVALID_UUID', () => {
+    const validUuid = '11111111-1111-4111-8111-111111111111';
+    expect(parseUuidOrBadRequest(validUuid)).toBe(validUuid);
+
+    try {
+      parseUuidOrBadRequest('not-a-uuid', 'Identificador inválido.');
+      expect.unreachable('Expected ValidationError');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ValidationError);
+      const err = error as ValidationError;
+      expect(err.statusCode).toBe(400);
+      expect(err.code).toBe(ERROR_CODES.INVALID_UUID);
+    }
   });
 });

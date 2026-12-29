@@ -1,3 +1,5 @@
+export * from './errors.js';
+
 export const DEFAULT_CURRENCY_CODE = 'BRL' as const;
 export const DEFAULT_LOCALE = 'pt-BR' as const;
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo' as const;

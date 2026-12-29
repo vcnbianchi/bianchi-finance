@@ -6,7 +6,7 @@ import type {
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
+import { API_ERROR_CODES, NotFoundError } from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
 import { ImportedDocument } from '../../domain/entities/importedDocument.js';
 import {
@@ -121,7 +121,7 @@ export class DownloadImportedDocumentUseCase {
 
     const stored = await this.fileStorage.getObject(record.storageKey);
     if (!stored) {
-      throw new NotFoundError('Documento não encontrado.', 'DOCUMENT_NOT_FOUND');
+      throw new NotFoundError('Documento não encontrado no armazenamento.', API_ERROR_CODES.DOCUMENT_STORAGE_NOT_FOUND);
     }
 
     return {

@@ -1,6 +1,11 @@
 import { MAX_IMPORTED_DOCUMENT_SIZE_BYTES } from '@bianchi-finance/shared';
-import { describe, expect, it } from 'vitest';
-import { PayloadTooLargeError, ValidationError } from '../../shared/domain/errors/domainError.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ERROR_CODES,
+  ExternalServiceError,
+  PayloadTooLargeError,
+  ValidationError,
+} from '../../shared/domain/errors/domainError.js';
 import { createMinimalValidPdf } from '../../test/testHelpers.js';
 import {
   buildContentDispositionHeader,
@@ -8,6 +13,7 @@ import {
   validatePdfBuffer,
   validatePdfMimeType,
 } from './domain/services/pdfValidation.js';
+import { S3FileStorage } from './infrastructure/adapters/s3FileStorage.js';
 
 describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
   it('validates PDF MIME, filenames (anti-path-traversal), magic bytes, encryption, and size cap (SEC-05)', () => {
@@ -29,5 +35,28 @@ describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
     expect(() => validatePdfBuffer(oversized)).toThrow(PayloadTooLargeError);
 
     expect(buildContentDispositionHeader('fatura março.pdf')).toContain('attachment;');
+  });
+
+  it('wraps unexpected S3/MinIO transport failures in ExternalServiceError (503)', async () => {
+    const storage = new S3FileStorage({
+      endpoint: 'http://127.0.0.1:9000',
+      region: 'us-east-1',
+      bucket: 'test-bucket',
+      accessKeyId: 'test',
+      secretAccessKey: 'test',
+    });
+
+    const client = (storage as unknown as { client: { send: (...args: unknown[]) => Promise<unknown> } }).client;
+    vi.spyOn(client, 'send').mockRejectedValueOnce(new Error('ECONNREFUSED'));
+
+    await expect(storage.getObject('missing-key')).rejects.toMatchObject({
+      statusCode: 503,
+      code: ERROR_CODES.EXTERNAL_SERVICE_ERROR,
+    });
+
+    vi.spyOn(client, 'send').mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    await expect(storage.getObject('missing-key')).rejects.toBeInstanceOf(ExternalServiceError);
+
+    storage.destroy();
   });
 });

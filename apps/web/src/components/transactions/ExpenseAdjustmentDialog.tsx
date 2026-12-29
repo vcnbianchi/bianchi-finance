@@ -32,7 +32,7 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
-import { AuthApiError } from '../../services/authClient.js';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { createExpenseAdjustment, listExpenseAdjustments } from '../../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -135,9 +135,7 @@ export function ExpenseAdjustmentDialog({
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         if (!controller.signal.aborted) {
-          setLoadError(
-            err instanceof AuthApiError ? err.message : 'Não foi possível carregar os ajustes já registrados.',
-          );
+          setLoadError(resolveApiErrorMessage(err, 'Não foi possível carregar os ajustes já registrados.'));
         }
       })
       .finally(() => {
@@ -242,7 +240,7 @@ export function ExpenseAdjustmentDialog({
       await onSaved(affectedCards);
       onClose();
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : 'Não foi possível registrar o estorno/reembolso.');
+      setError(resolveApiErrorMessage(err, 'Não foi possível registrar o estorno/reembolso.'));
     } finally {
       setIsSaving(false);
     }

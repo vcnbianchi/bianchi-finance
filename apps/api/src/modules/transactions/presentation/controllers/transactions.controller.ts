@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CreateTransactionUseCase,
@@ -56,7 +56,7 @@ export class TransactionsController {
   @Get(':id')
   @UseGuards(AuthGuard)
   public async getOne(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
-    const transactionId = parseUuidOrNotFound(rawId, 'Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.getUseCase.execute(request.authUser!.id, transactionId);
     return { transaction };
   }
@@ -90,7 +90,7 @@ export class TransactionsController {
     @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateTransactionSchema)) body: UpdateTransactionBodyDto,
   ) {
-    const transactionId = parseUuidOrNotFound(rawId, 'Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.updateUseCase.execute({
       ownerUserId: request.authUser!.id,
       transactionId,
@@ -103,7 +103,7 @@ export class TransactionsController {
   @HttpCode(204)
   @UseGuards(AuthGuard, CsrfGuard)
   public async remove(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string): Promise<void> {
-    const transactionId = parseUuidOrNotFound(rawId, 'Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
+    const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     await this.deleteUseCase.execute(request.authUser!.id, transactionId);
   }
 }

@@ -38,6 +38,7 @@ import {
   NumberSymbolRegular,
 } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
+import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import {
   createInstallmentPurchase,
   createTransaction,
@@ -359,7 +360,7 @@ export function TransactionFormDialog({
       onClose();
       await onSaved(affectedCards);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Erro ao salvar transação.');
+      setFormError(resolveApiErrorMessage(error, 'Erro ao salvar transação.'));
     } finally {
       setIsSaving(false);
     }

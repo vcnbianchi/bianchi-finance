@@ -1,4 +1,5 @@
 import {
+  API_ERROR_CODES,
   DEFAULT_LOCALE,
   DEFAULT_TIMEZONE,
   IMPORT_BATCH_STATUS_LABELS,
@@ -45,7 +46,7 @@ import {
   serializeDestinationChoice,
   type DestinationChoice,
 } from '../components/documents/destinationSelect.js';
-import { AuthApiError } from '../services/authClient.js';
+import { ApiError, resolveApiErrorMessage } from '../services/httpClient.js';
 import {
   createImportBatch,
   deleteImportedDocument,
@@ -207,7 +208,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
       setCreditCards(cardList);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setLoadError(err instanceof AuthApiError ? err.message : 'Não foi possível carregar os documentos enviados.');
+      setLoadError(resolveApiErrorMessage(err, 'Não foi possível carregar os documentos enviados.'));
     } finally {
       if (!signal?.aborted) {
         setIsLoading(false);
@@ -313,7 +314,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message: err instanceof AuthApiError ? err.message : 'Não foi possível enviar o documento PDF.',
+        message: resolveApiErrorMessage(err, 'Não foi possível enviar o documento PDF.'),
       });
     } finally {
       setIsUploading(false);
@@ -336,9 +337,12 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
       setBatches((prev) => [detail.batch, ...prev.filter((b) => b.id !== detail.batch.id)]);
       setActiveBatchDetail(detail);
     } catch (err) {
+      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.IMPORT_BATCH_ALREADY_EXISTS)) {
+        void loadData();
+      }
       setFeedback({
         intent: 'error',
-        message: err instanceof AuthApiError ? err.message : 'Não foi possível extrair os lançamentos do documento.',
+        message: resolveApiErrorMessage(err, 'Não foi possível extrair os lançamentos do documento.'),
       });
     } finally {
       setExtractingDocId(null);
@@ -354,8 +358,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message:
-          err instanceof AuthApiError ? err.message : 'Não foi possível abrir os detalhes do lote de importação.',
+        message: resolveApiErrorMessage(err, 'Não foi possível abrir os detalhes do lote de importação.'),
       });
     } finally {
       setOpeningBatchId(null);
@@ -370,7 +373,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message: err instanceof AuthApiError ? err.message : 'Não foi possível baixar o documento.',
+        message: resolveApiErrorMessage(err, 'Não foi possível baixar o documento.'),
       });
     } finally {
       setDownloadingId(null);
@@ -394,7 +397,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message: err instanceof AuthApiError ? err.message : 'Não foi possível excluir o documento.',
+        message: resolveApiErrorMessage(err, 'Não foi possível excluir o documento.'),
       });
     } finally {
       setIsDeleting(false);
