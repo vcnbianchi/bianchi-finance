@@ -5,7 +5,7 @@ import type { StoredAuditChanges } from '../domain/entities/auditEntry.js';
 export type { StoredAuditChanges, StoredAuditShareDiff } from '../domain/entities/auditEntry.js';
 
 export const auditEntries = pgTable(
-  'audit_entries',
+  'audit',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     entityType: text('entity_type').notNull(),

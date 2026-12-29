@@ -32,7 +32,7 @@ describe('Ledger Module — NestJS + PostgreSQL Integration (Accounts, Cards, Ca
 
   beforeEach(async () => {
     await pool.query(
-      'TRUNCATE TABLE expense_adjustments, audit_entries, transactions, installment_purchases, statements, credit_cards, financial_accounts, categories, sessions, users CASCADE',
+      'TRUNCATE TABLE expense_adjustments, audit, transactions, installment_purchases, statements, cards, accounts, categories, sessions, users CASCADE',
     );
   });
 
@@ -438,7 +438,7 @@ describe('Ledger Module — NestJS + PostgreSQL Integration (Accounts, Cards, Ca
 
     const [txCount, accCount, catCount] = await Promise.all([
       pool.query('SELECT COUNT(*) FROM transactions WHERE owner_user_id = $1', [alice.user.id]),
-      pool.query('SELECT COUNT(*) FROM financial_accounts WHERE owner_user_id = $1', [alice.user.id]),
+      pool.query('SELECT COUNT(*) FROM accounts WHERE owner_user_id = $1', [alice.user.id]),
       pool.query('SELECT COUNT(*) FROM categories WHERE owner_user_id = $1', [alice.user.id]),
     ]);
     expect(Number(txCount.rows[0].count)).toBe(0);

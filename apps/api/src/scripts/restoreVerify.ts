@@ -109,13 +109,13 @@ async function main() {
         verifyPool.query<{ count: string }>(
           `SELECT count(*)::text AS count
            FROM pg_trigger
-           WHERE tgrelid = 'public.audit_entries'::regclass
+           WHERE tgrelid = 'public.audit'::regclass
              AND NOT tgisinternal`,
         ),
       ]);
       const auditTriggerCount = Number(auditTriggerCheck.rows[0]?.count ?? 0);
       if (auditTriggerCount === 0) {
-        throw new Error('Expected audit_entries immutability triggers after restore.');
+        throw new Error('Expected audit immutability triggers after restore.');
       }
 
       console.log(
@@ -127,7 +127,7 @@ async function main() {
             tableCountParityVerified: true,
             restoredTableCounts,
             integrityTriggersVerified: {
-              audit_entries: auditTriggerCount,
+              audit: auditTriggerCount,
             },
             storageBundleVerified: {
               objectCount: s3Bundle.objects.length,

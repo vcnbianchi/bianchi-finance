@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 export const financialAccounts = pgTable(
-  'financial_accounts',
+  'accounts',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     ownerUserId: uuid('owner_user_id').notNull(),
@@ -47,7 +47,7 @@ export const financialAccounts = pgTable(
 );
 
 export const creditCards = pgTable(
-  'credit_cards',
+  'cards',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     ownerUserId: uuid('owner_user_id').notNull(),

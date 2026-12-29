@@ -23,7 +23,7 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
 
   beforeEach(async () => {
     await pool.query(
-      'TRUNCATE TABLE settlements, transaction_shares, expense_adjustments, audit_entries, transactions, installment_purchases, statements, credit_cards, financial_accounts, categories, sessions, users CASCADE',
+      'TRUNCATE TABLE settlements, transaction_shares, expense_adjustments, audit, transactions, installment_purchases, statements, cards, accounts, categories, sessions, users CASCADE',
     );
   });
 

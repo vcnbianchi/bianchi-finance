@@ -13,8 +13,8 @@ export const MANIFEST_FILENAME_PATTERN = /^manifest-.+\.json$/;
 export const BACKUP_TRACKED_TABLES = [
   'users',
   'sessions',
-  'financial_accounts',
-  'credit_cards',
+  'accounts',
+  'cards',
   'statements',
   'categories',
   'installment_purchases',
@@ -23,7 +23,7 @@ export const BACKUP_TRACKED_TABLES = [
   'import_batches',
   'import_batch_items',
   'transaction_shares',
-  'audit_entries',
+  'audit',
   'settlements',
   'expense_adjustments',
 ] as const;

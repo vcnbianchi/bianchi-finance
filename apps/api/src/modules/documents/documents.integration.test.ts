@@ -44,7 +44,7 @@ describe('Documents & Import Batches — NestJS + PostgreSQL + MinIO Integration
 
   beforeEach(async () => {
     await pool.query(
-      'TRUNCATE TABLE expense_adjustments, audit_entries, import_batch_items, import_batches, imported_documents, transactions, installment_purchases, statements, credit_cards, financial_accounts, categories, sessions, users CASCADE',
+      'TRUNCATE TABLE expense_adjustments, audit, import_batch_items, import_batches, imported_documents, transactions, installment_purchases, statements, cards, accounts, categories, sessions, users CASCADE',
     );
   });
 

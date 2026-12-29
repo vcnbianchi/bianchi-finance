@@ -25,7 +25,7 @@ describe('Sharing Module — NestJS + PostgreSQL Integration (Invites, SEC-04, D
 
   beforeEach(async () => {
     await pool.query(
-      'TRUNCATE TABLE settlements, transaction_shares, expense_adjustments, audit_entries, import_batch_items, import_batches, imported_documents, transactions, installment_purchases, statements, credit_cards, financial_accounts, categories, sessions, users CASCADE',
+      'TRUNCATE TABLE settlements, transaction_shares, expense_adjustments, audit, import_batch_items, import_batches, imported_documents, transactions, installment_purchases, statements, cards, accounts, categories, sessions, users CASCADE',
     );
   });
 
