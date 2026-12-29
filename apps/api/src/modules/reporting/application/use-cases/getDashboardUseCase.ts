@@ -2,8 +2,9 @@ import { DEFAULT_CURRENCY_CODE, type DashboardResponse } from '@bianchi-finance/
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { AccountPort } from '../../../accounts/index.js';
 import type { CategoryPort } from '../../../categories/index.js';
-import type { SharingQueryPort } from '../../../sharing/index.js';
+import type { SettlementQueryPort } from '../../../settlements/index.js';
 import type { StatementPort } from '../../../statements/index.js';
+import type { TransactionSharePort } from '../../../transaction-shares/index.js';
 import type { TransactionQueryPort } from '../../../transactions/index.js';
 import {
   aggregateMonthlyDashboardMetrics,
@@ -24,7 +25,8 @@ export class GetDashboardUseCase {
     private readonly categoryPort: CategoryPort,
     private readonly statementPort: StatementPort,
     private readonly transactionQueryPort: TransactionQueryPort,
-    private readonly sharingQueryPort: SharingQueryPort,
+    private readonly transactionSharePort: TransactionSharePort,
+    private readonly settlementQueryPort: SettlementQueryPort,
     private readonly clock: Clock,
   ) {}
 
@@ -57,21 +59,21 @@ export class GetDashboardUseCase {
         referenceYear,
         referenceMonth,
       ),
-      this.sharingQueryPort.findConfirmedGuestSharesForUser(input.actorUserId),
+      this.transactionSharePort.findConfirmedGuestSharesForUser(input.actorUserId),
       this.categoryPort.getCategoryNamesByOwner(input.actorUserId),
       this.statementPort.listDashboardStatementsForMonth(
         input.actorUserId,
         referenceYear,
         referenceMonth,
       ),
-      this.sharingQueryPort.listParticipantBalances(input.actorUserId),
+      this.settlementQueryPort.listParticipantBalances(input.actorUserId),
     ]);
 
     const sharedOwnedTxIds = ownedMonthlyTxs.filter((tx) => tx.isShared).map((tx) => tx.id);
     const guestTxIds = Array.from(new Set(guestConfirmedShares.map((s) => s.transactionId)));
 
     const [nonOwnerSharesOnOwnedTxs, guestTxMetaMap] = await Promise.all([
-      this.sharingQueryPort.findConfirmedNonOwnerSharesByTransactionIds(sharedOwnedTxIds),
+      this.transactionSharePort.findConfirmedNonOwnerSharesByTransactionIds(sharedOwnedTxIds),
       this.transactionQueryPort.findMetadataByIds(guestTxIds),
     ]);
 

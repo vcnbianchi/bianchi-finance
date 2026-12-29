@@ -1,0 +1,78 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { z } from 'zod';
+import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
+import {
+  AuthGuard,
+  CsrfGuard,
+  type AuthenticatedFastifyRequest,
+} from '../../../auth/index.js';
+import {
+  CreateSettlementUseCase,
+  ListSharedBalancesAndSettlementsUseCase,
+  UpdateMySettlementAccountUseCase,
+} from '../../application/use-cases/settlementUseCases.js';
+import {
+  createSettlementBodySchema,
+  settlementIdParamSchema,
+  updateSettlementAccountBodySchema,
+} from '../schemas/settlementsSchemas.js';
+
+@Controller()
+export class SettlementsController {
+  constructor(
+    @Inject(ListSharedBalancesAndSettlementsUseCase)
+    private readonly listBalancesAndSettlementsUseCase: ListSharedBalancesAndSettlementsUseCase,
+    @Inject(CreateSettlementUseCase)
+    private readonly createSettlementUseCase: CreateSettlementUseCase,
+    @Inject(UpdateMySettlementAccountUseCase)
+    private readonly updateMySettlementAccountUseCase: UpdateMySettlementAccountUseCase,
+  ) {}
+
+  @Get('shared-balances')
+  @UseGuards(AuthGuard)
+  public async listBalances(@Req() request: AuthenticatedFastifyRequest) {
+    return this.listBalancesAndSettlementsUseCase.execute(request.authUser!.id);
+  }
+
+  @Post('settlements')
+  @HttpCode(201)
+  @UseGuards(AuthGuard, CsrfGuard)
+  public async create(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Body(new ZodValidationPipe(createSettlementBodySchema))
+    body: z.infer<typeof createSettlementBodySchema>,
+  ) {
+    return this.createSettlementUseCase.execute({
+      actorUserId: request.authUser!.id,
+      ...body,
+    });
+  }
+
+  @Patch('settlements/:id/my-account')
+  @UseGuards(AuthGuard, CsrfGuard)
+  public async updateMyAccount(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param(new ZodValidationPipe(settlementIdParamSchema))
+    params: z.infer<typeof settlementIdParamSchema>,
+    @Body(new ZodValidationPipe(updateSettlementAccountBodySchema))
+    body: z.infer<typeof updateSettlementAccountBodySchema>,
+  ) {
+    const settlement = await this.updateMySettlementAccountUseCase.execute(
+      request.authUser!.id,
+      params.id,
+      body.financialAccountId,
+    );
+    return { settlement };
+  }
+}

@@ -17,8 +17,9 @@ import {
 } from './modules/imported-documents/index.js';
 import { InstallmentPurchasesModule } from './modules/installment-purchases/index.js';
 import { ReportingModule } from './modules/reporting/index.js';
-import { SharingModule } from './modules/sharing/index.js';
+import { SettlementsModule } from './modules/settlements/index.js';
 import { StatementsModule } from './modules/statements/index.js';
+import { TransactionSharesModule } from './modules/transaction-shares/index.js';
 import { TransactionsModule } from './modules/transactions/index.js';
 import { DatabaseModule } from './shared/infrastructure/database/database.module.js';
 import { HealthController } from './shared/presentation/controllers/health.controller.js';
@@ -49,7 +50,8 @@ export class AppModule {
         ExpenseAdjustmentsModule,
         ImportedDocumentsModule.forRoot(options.importedDocuments),
         ImportBatchesModule.forRoot(options.importBatches),
-        SharingModule,
+        TransactionSharesModule,
+        SettlementsModule,
         ReportingModule,
       ],
       controllers: [HealthController],

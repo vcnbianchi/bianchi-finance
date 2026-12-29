@@ -3,8 +3,17 @@ import type { Clock } from '../../../shared/application/ports/clock.js';
 import { CLOCK } from '../../../shared/infrastructure/database/databaseTokens.js';
 import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
 import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../categories/index.js';
-import { SHARING_QUERY_PORT, SharingModule, type SharingQueryPort } from '../../sharing/index.js';
+import {
+  SETTLEMENT_QUERY_PORT,
+  SettlementsModule,
+  type SettlementQueryPort,
+} from '../../settlements/index.js';
 import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
+import {
+  TRANSACTION_SHARE_PORT,
+  TransactionSharesModule,
+  type TransactionSharePort,
+} from '../../transaction-shares/index.js';
 import {
   TRANSACTION_QUERY_PORT,
   TransactionsModule,
@@ -14,7 +23,14 @@ import { GetDashboardUseCase } from '../application/use-cases/getDashboardUseCas
 import { DashboardController } from '../presentation/controllers/dashboard.controller.js';
 
 @Module({
-  imports: [AccountsModule, CategoriesModule, StatementsModule, TransactionsModule, SharingModule],
+  imports: [
+    AccountsModule,
+    CategoriesModule,
+    StatementsModule,
+    TransactionsModule,
+    TransactionSharesModule,
+    SettlementsModule,
+  ],
   controllers: [DashboardController],
   providers: [
     {
@@ -24,7 +40,8 @@ import { DashboardController } from '../presentation/controllers/dashboard.contr
         CATEGORY_PORT,
         STATEMENT_PORT,
         TRANSACTION_QUERY_PORT,
-        SHARING_QUERY_PORT,
+        TRANSACTION_SHARE_PORT,
+        SETTLEMENT_QUERY_PORT,
         CLOCK,
       ],
       useFactory: (
@@ -32,7 +49,8 @@ import { DashboardController } from '../presentation/controllers/dashboard.contr
         categoryPort: CategoryPort,
         statementPort: StatementPort,
         transactionQueryPort: TransactionQueryPort,
-        sharingQueryPort: SharingQueryPort,
+        transactionSharePort: TransactionSharePort,
+        settlementQueryPort: SettlementQueryPort,
         clock: Clock,
       ) =>
         new GetDashboardUseCase(
@@ -40,7 +58,8 @@ import { DashboardController } from '../presentation/controllers/dashboard.contr
           categoryPort,
           statementPort,
           transactionQueryPort,
-          sharingQueryPort,
+          transactionSharePort,
+          settlementQueryPort,
           clock,
         ),
     },

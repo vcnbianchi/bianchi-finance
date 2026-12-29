@@ -10,4 +10,5 @@ export * from '../modules/installment-purchases/infrastructure/schema.js';
 export * from '../modules/expense-adjustments/infrastructure/schema.js';
 export * from '../modules/imported-documents/infrastructure/schema.js';
 export * from '../modules/import-batches/infrastructure/schema.js';
-export * from '../modules/sharing/infrastructure/schema.js';
+export * from '../modules/transaction-shares/infrastructure/schema.js';
+export * from '../modules/settlements/infrastructure/schema.js';
