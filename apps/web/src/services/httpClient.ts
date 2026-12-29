@@ -96,7 +96,7 @@ export function parseApiResponse<T>(
 
   const parsed = schema.safeParse(payload);
   if (!parsed.success) {
-    throw new ApiContractError({
+    const contractError = new ApiContractError({
       url: context.url,
       method: context.method,
       issues: parsed.error.issues.map((issue) => ({
@@ -104,6 +104,8 @@ export function parseApiResponse<T>(
         message: issue.message,
       })),
     });
+    console.error(contractError.message);
+    throw contractError;
   }
 
   return parsed.data;
@@ -116,10 +118,6 @@ export interface RequestBaseOptions {
   signal?: AbortSignal;
   notifyOnSessionExpired?: boolean;
   fallbackErrorMessage?: string;
-}
-
-export interface RequestJsonOptions extends RequestBaseOptions {
-  validateResponse?: boolean;
 }
 
 function buildRequestInit(options: RequestBaseOptions): { method: string; init: RequestInit } {
@@ -145,7 +143,7 @@ function buildRequestInit(options: RequestBaseOptions): { method: string; init: 
 export async function requestJson<T>(
   url: string,
   schema: ContractSchema<T>,
-  options: RequestJsonOptions = {},
+  options: RequestBaseOptions = {},
 ): Promise<T> {
   const { method, init } = buildRequestInit(options);
   const response = await fetch(url, init);
@@ -158,7 +156,7 @@ export async function requestJson<T>(
   }
 
   const rawPayload: unknown = await response.json();
-  return parseApiResponse(schema, rawPayload, { url, method }, { validate: options.validateResponse });
+  return parseApiResponse(schema, rawPayload, { url, method });
 }
 
 export async function requestVoid(url: string, options: RequestBaseOptions = {}): Promise<void> {

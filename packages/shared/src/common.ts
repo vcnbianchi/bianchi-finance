@@ -42,24 +42,36 @@ export function isValidIsoCalendarDate(value: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-export const uuidSchema = z.string().uuid('Identificador inválido.');
-export const optionalUuidOrNullSchema = z.string().uuid('Identificador inválido.').nullable().optional();
+export const uuidSchema = z.uuid('Identificador inválido.');
+export const optionalUuidOrNullSchema = z.uuid('Identificador inválido.').nullable().optional();
 
-export const isoDateSchema = z
-  .string()
-  .refine(isValidIsoCalendarDate, { message: 'Data inválida. Use o formato AAAA-MM-DD.' });
+export function createIsoDateSchema(options?: { requiredError?: string; invalidMessage?: string }) {
+  const base = options?.requiredError ? z.string({ error: options.requiredError }) : z.string();
+  return base.refine(isValidIsoCalendarDate, {
+    message: options?.invalidMessage ?? 'Data inválida. Use o formato AAAA-MM-DD.',
+  });
+}
 
-export const isoDateTimeSchema = z.string().min(1);
+export const isoDateSchema = createIsoDateSchema();
 
-export const currencyCodeSchema = z.string().min(1);
+export const isoDateTimeSchema = z.iso.datetime({ offset: true });
 
-export const safeIntCentsSchema = z.number().int().safe();
+export const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/);
 
-export const positiveCentsSchema = z
-  .number({ error: 'Informe um valor inteiro positivo em centavos.' })
-  .int('O valor deve ser um número inteiro em centavos.')
-  .safe('Valor fora do limite suportado.')
-  .positive('O valor deve ser maior que zero.');
+export const safeIntCentsSchema = z.number().int();
+
+export function createPositiveCentsSchema(options?: {
+  requiredError?: string;
+  intMessage?: string;
+  positiveMessage?: string;
+  max?: { value: number; message: string };
+}) {
+  const base = options?.requiredError ? z.number({ error: options.requiredError }) : z.number();
+  const positive = base
+    .int(options?.intMessage ?? 'O valor deve ser um número inteiro em centavos.')
+    .positive(options?.positiveMessage ?? 'O valor deve ser maior que zero.');
+  return options?.max ? positive.max(options.max.value, options.max.message) : positive;
+}
 
 export const optionalBpsSchema = z
   .number({ error: 'Informe um percentual válido.' })

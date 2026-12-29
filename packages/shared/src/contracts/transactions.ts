@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  createPositiveCentsSchema,
   currencyCodeSchema,
   isoDateSchema,
   isoDateTimeSchema,
@@ -17,11 +18,9 @@ export const transactionTypeSchema = z.enum(TRANSACTION_TYPES, {
 });
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 
-const transactionAmountCentsSchema = z
-  .number()
-  .int('O valor deve ser um número inteiro em centavos.')
-  .safe('Valor fora do limite suportado.')
-  .positive('O valor da transação deve ser maior que zero.');
+const transactionAmountCentsSchema = createPositiveCentsSchema({
+  positiveMessage: 'O valor da transação deve ser maior que zero.',
+});
 
 export const createTransactionBodySchema = z.object({
   type: transactionTypeSchema,
@@ -59,10 +58,10 @@ export const listTransactionsQuerySchema = z.object({
   startDate: isoDateSchema.optional(),
   endDate: isoDateSchema.optional(),
   type: z.enum(TRANSACTION_TYPES).optional(),
-  financialAccountId: z.string().uuid('Conta financeira inválida.').optional(),
-  creditCardId: z.string().uuid('Cartão de crédito inválido.').optional(),
-  statementId: z.string().uuid('Fatura inválida.').optional(),
-  categoryId: z.union([z.literal(UNCATEGORIZED_CATEGORY_FILTER), z.string().uuid('Categoria inválida.')]).optional(),
+  financialAccountId: z.uuid('Conta financeira inválida.').optional(),
+  creditCardId: z.uuid('Cartão de crédito inválido.').optional(),
+  statementId: z.uuid('Fatura inválida.').optional(),
+  categoryId: z.union([z.literal(UNCATEGORIZED_CATEGORY_FILTER), z.uuid('Categoria inválida.')]).optional(),
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

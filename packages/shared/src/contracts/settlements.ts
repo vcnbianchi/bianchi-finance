@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import {
+  createIsoDateSchema,
+  createPositiveCentsSchema,
   currencyCodeSchema,
-  isValidIsoCalendarDate,
   isoDateSchema,
   isoDateTimeSchema,
   safeIntCentsSchema,
@@ -16,17 +17,18 @@ export type SettlementDirection = z.infer<typeof settlementDirectionSchema>;
 
 export const createSettlementBodySchema = z.object({
   direction: settlementDirectionSchema,
-  counterpartyUserId: z.string().uuid('Participante inválido.'),
-  amountCents: z
-    .number({ error: 'Informe um valor inteiro positivo em centavos.' })
-    .int('O valor do acerto deve ser um número inteiro em centavos.')
-    .safe('Valor fora do limite suportado.')
-    .positive('O valor do acerto deve ser maior que zero.'),
-  settledOn: z.string({ error: 'Informe a data do acerto.' }).refine(isValidIsoCalendarDate, {
-    message: 'Data do acerto inválida. Use o formato AAAA-MM-DD.',
+  counterpartyUserId: z.uuid('Participante inválido.'),
+  amountCents: createPositiveCentsSchema({
+    requiredError: 'Informe um valor inteiro positivo em centavos.',
+    intMessage: 'O valor do acerto deve ser um número inteiro em centavos.',
+    positiveMessage: 'O valor do acerto deve ser maior que zero.',
   }),
-  financialAccountId: z.string().uuid('Conta financeira inválida.').nullable().optional(),
-  transactionId: z.string().uuid('Transação inválida.').nullable().optional(),
+  settledOn: createIsoDateSchema({
+    requiredError: 'Informe a data do acerto.',
+    invalidMessage: 'Data do acerto inválida. Use o formato AAAA-MM-DD.',
+  }),
+  financialAccountId: z.uuid('Conta financeira inválida.').nullable().optional(),
+  transactionId: z.uuid('Transação inválida.').nullable().optional(),
   notes: z
     .string({ error: 'Informe observações válidas.' })
     .max(500, 'As observações podem ter no máximo 500 caracteres.')
@@ -37,7 +39,7 @@ export type CreateSettlementBodyInput = z.input<typeof createSettlementBodySchem
 export type CreateSettlementBodyDto = z.output<typeof createSettlementBodySchema>;
 
 export const updateSettlementAccountBodySchema = z.object({
-  financialAccountId: z.string().uuid('Conta financeira inválida.').nullable(),
+  financialAccountId: z.uuid('Conta financeira inválida.').nullable(),
 });
 export type UpdateSettlementAccountBodyInput = z.input<typeof updateSettlementAccountBodySchema>;
 export type UpdateSettlementAccountBodyDto = z.output<typeof updateSettlementAccountBodySchema>;

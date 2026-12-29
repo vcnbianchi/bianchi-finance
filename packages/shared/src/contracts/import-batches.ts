@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
-  isValidIsoCalendarDate,
+  createIsoDateSchema,
+  createPositiveCentsSchema,
   isoDateSchema,
   isoDateTimeSchema,
   optionalUuidOrNullSchema,
@@ -44,18 +45,14 @@ export const updateImportBatchItemBodySchema = z
       .min(1, 'A descrição é obrigatória.')
       .max(200, 'A descrição pode ter no máximo 200 caracteres.')
       .optional(),
-    amountCents: z
-      .number({ error: 'Informe um valor numérico válido em centavos.' })
-      .int('O valor deve ser um número inteiro em centavos.')
-      .positive('O valor deve ser maior que zero.')
-      .max(100_000_000_00, 'O valor excede o limite suportado.')
-      .optional(),
-    occurredOn: z
-      .string({ error: 'Informe uma data válida no formato AAAA-MM-DD.' })
-      .refine(isValidIsoCalendarDate, {
-        message: 'Informe uma data válida no formato AAAA-MM-DD.',
-      })
-      .optional(),
+    amountCents: createPositiveCentsSchema({
+      requiredError: 'Informe um valor numérico válido em centavos.',
+      max: { value: 100_000_000_00, message: 'O valor excede o limite suportado.' },
+    }).optional(),
+    occurredOn: createIsoDateSchema({
+      requiredError: 'Informe uma data válida no formato AAAA-MM-DD.',
+      invalidMessage: 'Informe uma data válida no formato AAAA-MM-DD.',
+    }).optional(),
     financialAccountId: optionalUuidOrNullSchema,
     creditCardId: optionalUuidOrNullSchema,
     categoryId: optionalUuidOrNullSchema,

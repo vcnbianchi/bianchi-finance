@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import {
+  createIsoDateSchema,
+  createPositiveCentsSchema,
   currencyCodeSchema,
-  isValidIsoCalendarDate,
   isoDateSchema,
   isoDateTimeSchema,
   safeIntCentsSchema,
@@ -21,17 +22,16 @@ export const createExpenseAdjustmentBodySchema = z.object({
     .trim()
     .min(1, 'Informe uma descrição para o ajuste.')
     .max(200, 'A descrição pode ter no máximo 200 caracteres.'),
-  amountCents: z
-    .number({ error: 'Informe um valor inteiro positivo em centavos.' })
-    .int('O valor deve ser um número inteiro em centavos.')
-    .safe('Valor fora do limite suportado.')
-    .positive('O valor do ajuste deve ser maior que zero.'),
-  occurredOn: z.string({ error: 'Informe a data do ajuste.' }).refine(isValidIsoCalendarDate, {
-    message: 'Data inválida. Use o formato AAAA-MM-DD.',
+  amountCents: createPositiveCentsSchema({
+    requiredError: 'Informe um valor inteiro positivo em centavos.',
+    positiveMessage: 'O valor do ajuste deve ser maior que zero.',
   }),
-  financialAccountId: z.string().uuid('Conta financeira inválida.').nullable().optional(),
-  creditCardId: z.string().uuid('Cartão de crédito inválido.').nullable().optional(),
-  statementId: z.string().uuid('Fatura inválida.').nullable().optional(),
+  occurredOn: createIsoDateSchema({
+    requiredError: 'Informe a data do ajuste.',
+  }),
+  financialAccountId: z.uuid('Conta financeira inválida.').nullable().optional(),
+  creditCardId: z.uuid('Cartão de crédito inválido.').nullable().optional(),
+  statementId: z.uuid('Fatura inválida.').nullable().optional(),
 });
 export type CreateExpenseAdjustmentBodyInput = z.input<typeof createExpenseAdjustmentBodySchema>;
 export type CreateExpenseAdjustmentBodyDto = z.output<typeof createExpenseAdjustmentBodySchema>;

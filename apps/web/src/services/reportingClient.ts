@@ -1,10 +1,19 @@
-import { dashboardResponseSchema, type DashboardResponse, type YearMonth } from '@bianchi-finance/shared';
+import {
+  dashboardResponseSchema,
+  type DashboardQueryInput,
+  type DashboardResponse,
+  type YearMonth,
+} from '@bianchi-finance/shared';
 import { requestJson } from './httpClient.js';
 
 export async function fetchDashboard(period: YearMonth, signal?: AbortSignal): Promise<DashboardResponse> {
-  const params = new URLSearchParams({
-    year: String(period.year),
-    month: String(period.month),
-  });
+  const queryParams: DashboardQueryInput = {
+    year: period.year,
+    month: period.month,
+  };
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(queryParams)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
   return requestJson(`/dashboard?${params.toString()}`, dashboardResponseSchema, { signal });
 }

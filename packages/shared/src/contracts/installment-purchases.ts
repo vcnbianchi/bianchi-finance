@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   MAX_INSTALLMENTS,
   MIN_INSTALLMENTS,
+  createPositiveCentsSchema,
   currencyCodeSchema,
   isoDateSchema,
   isoDateTimeSchema,
@@ -12,19 +13,18 @@ import { statementStatusSchema } from './statements.js';
 
 export const createInstallmentPurchaseBodySchema = z.object({
   description: z.string().trim().min(1, 'Informe a descrição da compra parcelada.').max(200),
-  totalAmountCents: z
-    .number()
-    .int('O valor total deve ser um número inteiro em centavos.')
-    .safe('Valor fora do limite suportado.')
-    .positive('O valor total deve ser maior que zero.'),
+  totalAmountCents: createPositiveCentsSchema({
+    intMessage: 'O valor total deve ser um número inteiro em centavos.',
+    positiveMessage: 'O valor total deve ser maior que zero.',
+  }),
   totalInstallments: z
     .number()
     .int('O número de parcelas deve ser um número inteiro.')
     .min(MIN_INSTALLMENTS, `O parcelamento exige ao menos ${MIN_INSTALLMENTS} parcelas.`)
     .max(MAX_INSTALLMENTS, `O número máximo de parcelas é ${MAX_INSTALLMENTS}.`),
   purchaseDate: isoDateSchema,
-  creditCardId: z.string().uuid('Cartão de crédito inválido.'),
-  categoryId: z.string().uuid('Categoria inválida.').nullable().optional(),
+  creditCardId: z.uuid('Cartão de crédito inválido.'),
+  categoryId: z.uuid('Categoria inválida.').nullable().optional(),
 });
 export type CreateInstallmentPurchaseBodyInput = z.input<typeof createInstallmentPurchaseBodySchema>;
 export type CreateInstallmentPurchaseBodyDto = z.output<typeof createInstallmentPurchaseBodySchema>;

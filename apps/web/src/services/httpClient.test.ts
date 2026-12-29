@@ -1,10 +1,23 @@
 import { healthResponseSchema } from '@bianchi-finance/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiContractError, ApiError, parseApiResponse, requestJson, requestVoid } from './httpClient.js';
+import {
+  ApiContractError,
+  ApiError,
+  parseApiResponse,
+  requestJson,
+  requestVoid,
+  resolveApiErrorMessage,
+  shouldValidateApiResponses,
+} from './httpClient.js';
 
 describe('httpClient response contract validation', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('enables response contract validation by default in test/dev environment', () => {
+    expect(shouldValidateApiResponses()).toBe(true);
   });
 
   it('validates and returns parsed JSON when payload matches the shared contract schema', async () => {
@@ -49,6 +62,8 @@ describe('httpClient response contract validation', () => {
       ),
     );
 
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
     await expect(requestJson('/health', healthResponseSchema)).rejects.toThrow(ApiContractError);
 
     try {
@@ -60,6 +75,8 @@ describe('httpClient response contract validation', () => {
       expect(contractError.method).toBe('GET');
       expect(contractError.issues.some((issue) => issue.path === 'dependencies.database')).toBe(true);
       expect(contractError.message).not.toContain('SECRET_TOKEN_999');
+      expect(resolveApiErrorMessage(contractError, 'Fallback')).toBe(contractError.message);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(contractError.message);
     }
   });
 

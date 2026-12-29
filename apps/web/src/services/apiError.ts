@@ -171,7 +171,7 @@ function appendRequestId(message: string, requestId: string | null): string {
 
 export function resolveApiErrorMessage(error: unknown, fallbackMessage: string): string {
   if (error instanceof ApiContractError) {
-    return fallbackMessage;
+    return error.message;
   }
 
   if (error instanceof ApiError) {

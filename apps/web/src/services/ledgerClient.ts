@@ -20,13 +20,15 @@ import {
   type CreateInstallmentPurchaseBodyInput,
   type CreateTransactionBodyInput,
   type CreditCardDto,
+  type DeleteCategoryQueryDto,
+  type DeleteCategoryQueryInput,
   type ExpenseAdjustmentDto,
   type FinancialAccountDto,
   type InstallmentPurchaseDetailResponse,
+  type ListTransactionsQueryInput,
   type StatementDto,
   type TransactionDto,
   type TransactionListResponse,
-  type TransactionType,
   type UpdateAccountBodyInput,
   type UpdateCardBodyInput,
   type UpdateCategoryBodyInput,
@@ -187,14 +189,18 @@ export async function unarchiveCategory(id: string, csrfTokenOverride?: string |
 
 export async function deleteCategory(
   id: string,
-  options?: { replacementCategoryId?: string; uncategorize?: boolean },
+  options?: DeleteCategoryQueryDto,
   csrfTokenOverride?: string | null,
 ): Promise<void> {
-  const params = new URLSearchParams();
+  const queryParams: DeleteCategoryQueryInput = {};
   if (options?.replacementCategoryId) {
-    params.set('replacementCategoryId', options.replacementCategoryId);
+    queryParams.replacementCategoryId = options.replacementCategoryId;
   } else if (options?.uncategorize) {
-    params.set('uncategorize', 'true');
+    queryParams.uncategorize = 'true';
+  }
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(queryParams)) {
+    if (value !== undefined) params.set(key, value);
   }
   const query = params.toString() ? `?${params.toString()}` : '';
   await requestVoid(`/categories/${id}${query}`, {
@@ -203,18 +209,11 @@ export async function deleteCategory(
   });
 }
 
-export interface ListTransactionsFilters {
-  startDate?: string;
-  endDate?: string;
-  type?: TransactionType;
-  financialAccountId?: string;
-  creditCardId?: string;
-  statementId?: string;
+export type ListTransactionsFilters = Omit<ListTransactionsQueryInput, 'categoryId' | 'page' | 'pageSize'> & {
   categoryId?: CategoryFilter;
-  search?: string;
   page?: number;
   pageSize?: number;
-}
+};
 
 export type TransactionWritePayload = CreateTransactionBodyInput;
 
@@ -222,17 +221,23 @@ export async function listTransactions(
   filters: ListTransactionsFilters = {},
   signal?: AbortSignal,
 ): Promise<TransactionListResponse> {
+  const queryParams: ListTransactionsQueryInput = {
+    ...(filters.startDate ? { startDate: filters.startDate } : {}),
+    ...(filters.endDate ? { endDate: filters.endDate } : {}),
+    ...(filters.type ? { type: filters.type } : {}),
+    ...(filters.financialAccountId ? { financialAccountId: filters.financialAccountId } : {}),
+    ...(filters.creditCardId ? { creditCardId: filters.creditCardId } : {}),
+    ...(filters.statementId ? { statementId: filters.statementId } : {}),
+    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+    ...(filters.search?.trim() ? { search: filters.search.trim() } : {}),
+    ...(filters.page ? { page: filters.page } : {}),
+    ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
+  };
+
   const params = new URLSearchParams();
-  if (filters.startDate) params.set('startDate', filters.startDate);
-  if (filters.endDate) params.set('endDate', filters.endDate);
-  if (filters.type) params.set('type', filters.type);
-  if (filters.financialAccountId) params.set('financialAccountId', filters.financialAccountId);
-  if (filters.creditCardId) params.set('creditCardId', filters.creditCardId);
-  if (filters.statementId) params.set('statementId', filters.statementId);
-  if (filters.categoryId) params.set('categoryId', filters.categoryId);
-  if (filters.search?.trim()) params.set('search', filters.search.trim());
-  if (filters.page) params.set('page', String(filters.page));
-  if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
+  for (const [key, value] of Object.entries(queryParams)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
 
   const query = params.toString() ? `?${params.toString()}` : '';
   return requestJson(`/transactions${query}`, transactionListResponseSchema, { signal });

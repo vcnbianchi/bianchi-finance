@@ -138,6 +138,20 @@ describe('Transaction shares, settlements, and dashboard contracts', () => {
       }).success,
     ).toBe(false);
 
+    // SEC-04 strictness: leaked totalAmountCents or ownerPrivate on restricted view must fail
+    expect(
+      sharedTransactionViewSchema.safeParse({
+        ...restrictedView,
+        totalAmountCents: 10000,
+      }).success,
+    ).toBe(false);
+    expect(
+      sharedTransactionViewSchema.safeParse({
+        ...restrictedView,
+        myShare: { ...restrictedView.myShare, sharePercentageBps: 5000 },
+      }).success,
+    ).toBe(false);
+
     // Discriminated unions for invitations and responses
     expect(
       shareInvitationSchema.parse({

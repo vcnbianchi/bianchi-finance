@@ -4,20 +4,20 @@ import { isoDateTimeSchema, uuidSchema } from '../common.js';
 export const UNCATEGORIZED_CATEGORY_FILTER = 'uncategorized' as const;
 export type CategoryFilter = typeof UNCATEGORIZED_CATEGORY_FILTER | (string & {});
 
-export const createCategoryBodySchema = z.object({
+const categoryNameBodySchema = z.object({
   name: z.string().trim().min(1, 'Informe o nome da categoria.').max(60),
 });
+
+export const createCategoryBodySchema = categoryNameBodySchema;
 export type CreateCategoryBodyInput = z.input<typeof createCategoryBodySchema>;
 export type CreateCategoryBodyDto = z.output<typeof createCategoryBodySchema>;
 
-export const updateCategoryBodySchema = z.object({
-  name: z.string().trim().min(1, 'Informe o nome da categoria.').max(60),
-});
+export const updateCategoryBodySchema = categoryNameBodySchema;
 export type UpdateCategoryBodyInput = z.input<typeof updateCategoryBodySchema>;
 export type UpdateCategoryBodyDto = z.output<typeof updateCategoryBodySchema>;
 
 export const deleteCategoryQuerySchema = z.object({
-  replacementCategoryId: z.string().uuid().optional(),
+  replacementCategoryId: z.uuid().optional(),
   uncategorize: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')

@@ -1,6 +1,9 @@
 import type {
+  AcceptShareInvitationResponse,
+  DeclineShareInvitationResponse,
   InvitableParticipantRole,
   InvitationStatus,
+  RespondShareInvitationResponse,
   ShareInvitationDto,
   SharedTransactionViewDto,
   SplitRule,
@@ -238,8 +241,7 @@ export class ListPendingShareInvitationsUseCase {
   }
 }
 
-export type RespondToShareInvitationResult =
-  { status: 'accepted'; transaction: SharedTransactionViewDto } | { status: 'declined'; shareId: string };
+export type RespondToShareInvitationResult = RespondShareInvitationResponse;
 
 export class RespondToShareInvitationUseCase {
   constructor(
@@ -252,6 +254,21 @@ export class RespondToShareInvitationUseCase {
     private readonly clock: Clock,
   ) {}
 
+  public async execute(
+    actorUserId: string,
+    shareId: string,
+    decision: 'accept',
+  ): Promise<AcceptShareInvitationResponse>;
+  public async execute(
+    actorUserId: string,
+    shareId: string,
+    decision: 'decline',
+  ): Promise<DeclineShareInvitationResponse>;
+  public async execute(
+    actorUserId: string,
+    shareId: string,
+    decision: 'accept' | 'decline',
+  ): Promise<RespondToShareInvitationResult>;
   public async execute(
     actorUserId: string,
     shareId: string,

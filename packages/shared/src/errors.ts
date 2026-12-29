@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 export const ERROR_CODES = {
   VALIDATION_ERROR: 'VALIDATION_ERROR',
   BAD_REQUEST: 'BAD_REQUEST',
@@ -85,24 +83,21 @@ export type PublicDomainErrorCode = (typeof PUBLIC_DOMAIN_ERROR_CODES)[keyof typ
 export type PublicErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
 export type ErrorCode = PublicErrorCode | (string & {});
 
-export const apiErrorValidationIssueSchema = z.object({
-  path: z.string(),
-  message: z.string(),
-});
-export type ApiErrorValidationIssue = z.infer<typeof apiErrorValidationIssueSchema>;
+export interface ApiErrorValidationIssue {
+  path: string;
+  message: string;
+}
 
-export const categoryInUseErrorDetailsSchema = z.object({
-  transactionCount: z.number().int().min(0),
-});
-export type CategoryInUseErrorDetails = z.infer<typeof categoryInUseErrorDetailsSchema>;
+export interface CategoryInUseErrorDetails {
+  transactionCount: number;
+}
 
-export const apiErrorBodySchema = z.object({
-  error: z.string(),
-  code: z.string().min(1) as z.ZodType<ErrorCode>,
-  requestId: z.string(),
-  details: z.unknown().optional(),
-});
-export type ApiErrorBody = z.infer<typeof apiErrorBodySchema>;
+export interface ApiErrorBody {
+  error: string;
+  code: ErrorCode;
+  requestId: string;
+  details?: unknown;
+}
 
 export function isSessionExpiredErrorCode(code: string | null | undefined): boolean {
   return code === API_ERROR_CODES.AUTH_REQUIRED || code === API_ERROR_CODES.INVALID_SESSION;

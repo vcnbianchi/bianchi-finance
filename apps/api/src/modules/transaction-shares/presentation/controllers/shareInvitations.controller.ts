@@ -1,6 +1,7 @@
 import {
   shareTransactionBodySchema,
-  type RespondShareInvitationResponse,
+  type AcceptShareInvitationResponse,
+  type DeclineShareInvitationResponse,
   type ShareInvitationListResponse,
   type ShareTransactionBodyDto,
   type SharedTransactionResponse,
@@ -57,7 +58,7 @@ export class ShareInvitationsController {
   public async accept(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('shareId') rawShareId: string,
-  ): Promise<RespondShareInvitationResponse> {
+  ): Promise<AcceptShareInvitationResponse> {
     const shareId = parseUuidOrBadRequest(rawShareId, 'Identificador de convite inválido.');
     return this.respondToShareInvitationUseCase.execute(request.authUser!.id, shareId, 'accept');
   }
@@ -68,7 +69,7 @@ export class ShareInvitationsController {
   public async decline(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('shareId') rawShareId: string,
-  ): Promise<RespondShareInvitationResponse> {
+  ): Promise<DeclineShareInvitationResponse> {
     const shareId = parseUuidOrBadRequest(rawShareId, 'Identificador de convite inválido.');
     return this.respondToShareInvitationUseCase.execute(request.authUser!.id, shareId, 'decline');
   }

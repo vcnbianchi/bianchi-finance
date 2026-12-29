@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   SPLIT_RULES,
+  createPositiveCentsSchema,
   currencyCodeSchema,
   isoDateSchema,
   isoDateTimeSchema,
@@ -49,11 +50,17 @@ export const AUDIT_ACTIONS = [
 export const auditActionSchema = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 
-const positiveShareCentsSchema = z
-  .number({ error: 'Informe um valor inteiro positivo em centavos.' })
-  .int('O valor da cota deve ser um número inteiro em centavos.')
-  .safe('Valor fora do limite suportado.')
-  .positive('Cada cota deve ser maior que zero.');
+const positiveShareCentsSchema = createPositiveCentsSchema({
+  requiredError: 'Informe um valor inteiro positivo em centavos.',
+  intMessage: 'O valor da cota deve ser um número inteiro em centavos.',
+  positiveMessage: 'Cada cota deve ser maior que zero.',
+});
+
+const shareAllocationInputSchema = z.object({
+  shareId: z.uuid('Identificador de cota inválido.'),
+  shareAmountCents: positiveShareCentsSchema,
+  sharePercentageBps: optionalBpsSchema,
+});
 
 export const shareTransactionBodySchema = z.object({
   splitRule: z.enum(SPLIT_RULES, {
@@ -64,7 +71,7 @@ export const shareTransactionBodySchema = z.object({
   participants: z
     .array(
       z.object({
-        email: z.string().trim().email('Informe um e-mail válido para o participante.').max(254),
+        email: z.string().trim().max(254).pipe(z.email('Informe um e-mail válido para o participante.')),
         role: invitableParticipantRoleSchema,
         visibilityScope: visibilityScopeSchema.optional(),
         shareAmountCents: positiveShareCentsSchema,
@@ -87,16 +94,7 @@ export const updateSharedFieldsBodySchema = z
       .optional(),
     totalAmountCents: positiveShareCentsSchema.optional(),
     splitRule: splitRuleSchema.optional(),
-    shares: z
-      .array(
-        z.object({
-          shareId: z.string().uuid('Identificador de cota inválido.'),
-          shareAmountCents: positiveShareCentsSchema,
-          sharePercentageBps: optionalBpsSchema,
-        }),
-      )
-      .min(1, 'Informe ao menos uma cota na divisão.')
-      .optional(),
+    shares: z.array(shareAllocationInputSchema).min(1, 'Informe ao menos uma cota na divisão.').optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'Informe ao menos um campo compartilhado para atualizar.',
@@ -107,16 +105,7 @@ export type UpdateSharedFieldsBodyDto = z.output<typeof updateSharedFieldsBodySc
 export const removeParticipantBodySchema = z
   .object({
     splitRule: splitRuleSchema.optional(),
-    shares: z
-      .array(
-        z.object({
-          shareId: z.string().uuid('Identificador de cota inválido.'),
-          shareAmountCents: positiveShareCentsSchema,
-          sharePercentageBps: optionalBpsSchema,
-        }),
-      )
-      .min(1, 'Informe as cotas dos participantes restantes.')
-      .optional(),
+    shares: z.array(shareAllocationInputSchema).min(1, 'Informe as cotas dos participantes restantes.').optional(),
   })
   .optional();
 export type RemoveParticipantBodyInput = z.input<typeof removeParticipantBodySchema>;
@@ -137,7 +126,7 @@ export type CancelSharedBodyDto = z.output<typeof cancelSharedBodySchema>;
 
 export const updateMyShareBodySchema = z
   .object({
-    categoryId: z.string().uuid('Identificador de categoria inválido.').nullable().optional(),
+    categoryId: z.uuid('Identificador de categoria inválido.').nullable().optional(),
     privateNotes: z
       .string({ error: 'Informe notas válidas.' })
       .max(1000, 'As notas privadas podem ter no máximo 1.000 caracteres.')
@@ -238,7 +227,7 @@ export const myShareSchema = z.object({
 });
 export type MyShareDto = z.infer<typeof myShareSchema>;
 
-export const restrictedMyShareSchema = myShareSchema.omit({ sharePercentageBps: true });
+export const restrictedMyShareSchema = myShareSchema.omit({ sharePercentageBps: true }).strict();
 
 export const sharedParticipantSummarySchema = z.object({
   shareId: uuidSchema,
@@ -273,62 +262,51 @@ const sharedBySchema = z.object({
   name: z.string(),
 });
 
-export const sharedTransactionOwnerViewSchema = z.object({
+const sharedTransactionBaseSchema = z.object({
   id: uuidSchema,
   type: shareableTransactionTypeSchema,
   description: z.string(),
   occurredOn: isoDateSchema,
   currencyCode: currencyCodeSchema,
+  sharedBy: sharedBySchema,
+  cancelledAt: isoDateTimeSchema.nullable(),
+  cancellationReason: z.string().nullable(),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema,
+});
+
+export const sharedTransactionOwnerViewSchema = sharedTransactionBaseSchema.extend({
   totalAmountCents: safeIntCentsSchema,
   splitRule: z.enum(SPLIT_RULES),
-  sharedBy: sharedBySchema,
   viewerRole: z.literal('owner'),
   visibilityScope: z.literal('full'),
   myShare: myShareSchema,
   ownerPrivate: sharedTransactionOwnerPrivateSchema,
   participants: z.array(sharedParticipantSummarySchema),
-  cancelledAt: isoDateTimeSchema.nullable(),
-  cancellationReason: z.string().nullable(),
-  createdAt: isoDateTimeSchema,
-  updatedAt: isoDateTimeSchema,
 });
 export type SharedTransactionOwnerViewDto = z.infer<typeof sharedTransactionOwnerViewSchema>;
 
-export const sharedTransactionFullParticipantViewSchema = z.object({
-  id: uuidSchema,
-  type: shareableTransactionTypeSchema,
-  description: z.string(),
-  occurredOn: isoDateSchema,
-  currencyCode: currencyCodeSchema,
-  totalAmountCents: safeIntCentsSchema,
-  splitRule: z.enum(SPLIT_RULES),
-  sharedBy: sharedBySchema,
-  viewerRole: z.enum(INVITABLE_PARTICIPANT_ROLES),
-  visibilityScope: z.literal('full'),
-  myShare: myShareSchema,
-  participants: z.array(sharedParticipantSummarySchema),
-  cancelledAt: isoDateTimeSchema.nullable(),
-  cancellationReason: z.string().nullable(),
-  createdAt: isoDateTimeSchema,
-  updatedAt: isoDateTimeSchema,
-});
+/** Strict object enforces SEC-04 in DEV/test: rejects accidental leaks such as `ownerPrivate`. */
+export const sharedTransactionFullParticipantViewSchema = sharedTransactionBaseSchema
+  .extend({
+    totalAmountCents: safeIntCentsSchema,
+    splitRule: z.enum(SPLIT_RULES),
+    viewerRole: z.enum(INVITABLE_PARTICIPANT_ROLES),
+    visibilityScope: z.literal('full'),
+    myShare: myShareSchema,
+    participants: z.array(sharedParticipantSummarySchema),
+  })
+  .strict();
 export type SharedTransactionFullParticipantViewDto = z.infer<typeof sharedTransactionFullParticipantViewSchema>;
 
-export const sharedTransactionRestrictedViewerSchema = z.object({
-  id: uuidSchema,
-  type: shareableTransactionTypeSchema,
-  description: z.string(),
-  occurredOn: isoDateSchema,
-  currencyCode: currencyCodeSchema,
-  sharedBy: sharedBySchema,
-  viewerRole: z.literal('viewer'),
-  visibilityScope: z.literal('restricted'),
-  myShare: restrictedMyShareSchema,
-  cancelledAt: isoDateTimeSchema.nullable(),
-  cancellationReason: z.string().nullable(),
-  createdAt: isoDateTimeSchema,
-  updatedAt: isoDateTimeSchema,
-});
+/** Strict object enforces SEC-04 in DEV/test: rejects accidental leaks such as `totalAmountCents`, `participants`, or `ownerPrivate`. */
+export const sharedTransactionRestrictedViewerSchema = sharedTransactionBaseSchema
+  .extend({
+    viewerRole: z.literal('viewer'),
+    visibilityScope: z.literal('restricted'),
+    myShare: restrictedMyShareSchema,
+  })
+  .strict();
 export type SharedTransactionRestrictedViewerDto = z.infer<typeof sharedTransactionRestrictedViewerSchema>;
 
 export const sharedTransactionViewSchema = z.union([
@@ -348,7 +326,7 @@ export const sharedTransactionListResponseSchema = z.object({
 });
 export type SharedTransactionListResponse = z.infer<typeof sharedTransactionListResponseSchema>;
 
-export const shareInvitationFullSchema = z.object({
+const shareInvitationBaseSchema = z.object({
   shareId: uuidSchema,
   transactionId: uuidSchema,
   type: shareableTransactionTypeSchema,
@@ -356,31 +334,27 @@ export const shareInvitationFullSchema = z.object({
   occurredOn: isoDateSchema,
   currencyCode: currencyCodeSchema,
   sharedBy: sharedBySchema,
-  role: z.enum(INVITABLE_PARTICIPANT_ROLES),
-  visibilityScope: z.literal('full'),
   invitationStatus: z.literal('pending'),
   myShareAmountCents: safeIntCentsSchema,
+  createdAt: isoDateTimeSchema,
+});
+
+export const shareInvitationFullSchema = shareInvitationBaseSchema.extend({
+  role: z.enum(INVITABLE_PARTICIPANT_ROLES),
+  visibilityScope: z.literal('full'),
   totalAmountCents: safeIntCentsSchema,
   splitRule: z.enum(SPLIT_RULES),
   participants: z.array(sharedParticipantSummarySchema),
-  createdAt: isoDateTimeSchema,
 });
 export type ShareInvitationFullDto = z.infer<typeof shareInvitationFullSchema>;
 
-export const shareInvitationRestrictedSchema = z.object({
-  shareId: uuidSchema,
-  transactionId: uuidSchema,
-  type: shareableTransactionTypeSchema,
-  description: z.string(),
-  occurredOn: isoDateSchema,
-  currencyCode: currencyCodeSchema,
-  sharedBy: sharedBySchema,
-  role: z.literal('viewer'),
-  visibilityScope: z.literal('restricted'),
-  invitationStatus: z.literal('pending'),
-  myShareAmountCents: safeIntCentsSchema,
-  createdAt: isoDateTimeSchema,
-});
+/** Strict object enforces SEC-04 in DEV/test: rejects accidental leaks such as `totalAmountCents` or `participants`. */
+export const shareInvitationRestrictedSchema = shareInvitationBaseSchema
+  .extend({
+    role: z.literal('viewer'),
+    visibilityScope: z.literal('restricted'),
+  })
+  .strict();
 export type ShareInvitationRestrictedDto = z.infer<typeof shareInvitationRestrictedSchema>;
 
 export const shareInvitationSchema = z.discriminatedUnion('visibilityScope', [
