@@ -1,8 +1,4 @@
-import {
-  formatCentsBrl,
-  type FinancialAccountDto,
-  type SettlementDto,
-} from '@bianchi-finance/shared';
+import { formatCentsBrl, type FinancialAccountDto, type SettlementDto } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
@@ -46,11 +42,14 @@ export function LinkSettlementAccountDialog({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  const targetId = target?.id ?? null;
+  const targetAccountId = target?.myFinancialAccountId ?? '';
+
   useEffect(() => {
-    if (!target) return;
-    setSelectedAccountId(target.myFinancialAccountId ?? '');
+    if (!targetId) return;
+    setSelectedAccountId(targetAccountId);
     setError(null);
-  }, [target?.id]);
+  }, [targetId, targetAccountId]);
 
   const selectableAccounts = useMemo(() => {
     if (!target?.myFinancialAccountId) return activeAccounts;
@@ -77,11 +76,7 @@ export function LinkSettlementAccountDialog({
       onSaved();
       onClose();
     } catch (err) {
-      setError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível atualizar a conta vinculada ao acerto.',
-      );
+      setError(err instanceof AuthApiError ? err.message : 'Não foi possível atualizar a conta vinculada ao acerto.');
     } finally {
       setIsSaving(false);
     }
@@ -107,8 +102,8 @@ export function LinkSettlementAccountDialog({
                 )}
                 <Body1>
                   Escolha qual das suas contas financeiras recebeu ou pagou{' '}
-                  <strong>{formatCentsBrl(target.amountCents)}</strong> neste acerto. A outra parte
-                  nunca vê a sua conta.
+                  <strong>{formatCentsBrl(target.amountCents)}</strong> neste acerto. A outra parte nunca vê a sua
+                  conta.
                 </Body1>
                 <Field label="Minha conta financeira">
                   <Dropdown

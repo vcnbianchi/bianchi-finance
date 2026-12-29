@@ -1,19 +1,13 @@
 // @ts-check
 
 import js from '@eslint/js';
+import eslintConfigPrettier from 'eslint-config-prettier/flat';
+import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const FRAMEWORK_AND_ORM_PATTERNS = {
-  group: [
-    '@nestjs/*',
-    'fastify',
-    '@fastify/*',
-    'drizzle-orm',
-    'drizzle-orm/*',
-    'pg',
-    '@aws-sdk/*',
-  ],
+  group: ['@nestjs/*', 'fastify', '@fastify/*', 'drizzle-orm', 'drizzle-orm/*', 'pg', '@aws-sdk/*'],
   message:
     'Domain and application layers must not depend on NestJS, Fastify, Drizzle, pg, or external SDKs (ADR-0005 / ADR-0007).',
 };
@@ -32,14 +26,8 @@ const DOMAIN_FORBIDDEN_LAYERS = {
 };
 
 const APPLICATION_FORBIDDEN_LAYERS = {
-  group: [
-    '**/infrastructure/**',
-    '**/presentation/**',
-    '../infrastructure/**',
-    '../presentation/**',
-  ],
-  message:
-    'Application layer must not import from infrastructure or presentation layers (ADR-0005 / ADR-0007).',
+  group: ['**/infrastructure/**', '**/presentation/**', '../infrastructure/**', '../presentation/**'],
+  message: 'Application layer must not import from infrastructure or presentation layers (ADR-0005 / ADR-0007).',
 };
 
 const ALL_DDD_MODULES = [
@@ -70,8 +58,7 @@ const CROSS_MODULE_INTERNAL_PATTERNS = {
       `../${mod}/${layer}/**`,
     ]),
   ),
-  message:
-    'Cross-module imports must go through the target module public index.ts only (ADR-0005 / ADR-0007).',
+  message: 'Cross-module imports must go through the target module public index.ts only (ADR-0005 / ADR-0007).',
 };
 
 const MODULES_NO_BFF = {
@@ -80,14 +67,7 @@ const MODULES_NO_BFF = {
 };
 
 const BFF_NO_DIRECT_SCHEMA = {
-  group: [
-    'drizzle-orm',
-    'drizzle-orm/*',
-    'pg',
-    '**/schema',
-    '**/schema.js',
-    '**/db/schema*',
-  ],
+  group: ['drizzle-orm', 'drizzle-orm/*', 'pg', '**/schema', '**/schema.js', '**/db/schema*'],
   message:
     'BFF modules must compose data strictly via public Query Ports from domain modules, never direct Drizzle schemas (ADR-0007).',
 };
@@ -118,14 +98,7 @@ const ALLOWED_MODULE_DEPS = {
     'transactions',
     'imported-documents',
   ],
-  'transaction-shares': [
-    'auth',
-    'audit',
-    'categories',
-    'statements',
-    'transactions',
-    'expense-adjustments',
-  ],
+  'transaction-shares': ['auth', 'audit', 'categories', 'statements', 'transactions', 'expense-adjustments'],
   settlements: ['auth', 'accounts', 'transactions', 'transaction-shares'],
 };
 
@@ -200,6 +173,51 @@ const perModuleDagConfigs = ALL_DDD_MODULES.flatMap((moduleName) => {
   ];
 });
 
+const SHARED_PACKAGE_FORBIDDEN_IMPORTS = {
+  group: [
+    '@bianchi-finance/api',
+    '@bianchi-finance/web',
+    '**/apps/**',
+    '../apps/**',
+    '../../apps/**',
+    '../../../apps/**',
+    'react',
+    'react-dom',
+    'react-dom/*',
+    '@fluentui/*',
+    '@nestjs/*',
+    'fastify',
+    '@fastify/*',
+    'drizzle-orm',
+    'drizzle-orm/*',
+    'pg',
+    '@aws-sdk/*',
+    'node:*',
+  ],
+  message:
+    'packages/shared must stay framework-agnostic and never import from apps/*, Node built-ins, DOM/React, or backend SDKs.',
+};
+
+const WEB_FORBIDDEN_IMPORTS = {
+  group: [
+    '@bianchi-finance/api',
+    '**/apps/api/**',
+    '../api/**',
+    '../../api/**',
+    '../../../api/**',
+    '../../../../api/**',
+    '@nestjs/*',
+    'fastify',
+    '@fastify/*',
+    'drizzle-orm',
+    'drizzle-orm/*',
+    'pg',
+    '@aws-sdk/*',
+  ],
+  message:
+    'apps/web must never import from apps/api or backend-only packages; share contracts via @bianchi-finance/shared.',
+};
+
 export default defineConfig(
   {
     ignores: [
@@ -213,14 +231,40 @@ export default defineConfig(
     ],
   },
   {
+    files: ['**/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     rules: {
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
-      ],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
+    },
+  },
+  // Shared package boundary: pure TypeScript contracts & domain helpers only
+  {
+    files: ['packages/shared/src/**/*.ts'],
+    rules: restrictImports([SHARED_PACKAGE_FORBIDDEN_IMPORTS]),
+  },
+  // Frontend package boundary + React Hooks safety rules
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    plugins: {
+      'react-hooks': reactHooks,
+    },
+    rules: {
+      ...restrictImports([WEB_FORBIDDEN_IMPORTS]),
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
   // Shared Kernel layer purity
@@ -230,11 +274,7 @@ export default defineConfig(
   },
   {
     files: [`apps/${API_APPS}/src/shared/application/**/*.ts`],
-    rules: restrictImports([
-      FRAMEWORK_AND_ORM_PATTERNS,
-      APPLICATION_FORBIDDEN_LAYERS,
-      MODULES_NO_BFF,
-    ]),
+    rules: restrictImports([FRAMEWORK_AND_ORM_PATTERNS, APPLICATION_FORBIDDEN_LAYERS, MODULES_NO_BFF]),
   },
   // 13 DDD Aggregate Modules — 4-layer purity + public barrel + full acyclic DAG + no BFF
   ...perModuleDagConfigs,
@@ -261,4 +301,6 @@ export default defineConfig(
     files: [`apps/${API_APPS}/src/bff/*/{infrastructure,presentation}/**/*.ts`],
     rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, BFF_NO_DIRECT_SCHEMA]),
   },
+  // Disable stylistic ESLint rules that conflict with Prettier
+  eslintConfigPrettier,
 );

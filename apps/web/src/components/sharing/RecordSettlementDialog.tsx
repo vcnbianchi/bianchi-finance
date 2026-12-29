@@ -23,7 +23,7 @@ import {
   MessageBarBody,
   Option,
 } from '@fluentui/react-components';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AuthApiError } from '../../services/authClient.js';
 import { createSettlement } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
@@ -52,9 +52,17 @@ export function RecordSettlementDialog({
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initializedCounterpartyIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!target) return;
+    if (!target) {
+      initializedCounterpartyIdRef.current = null;
+      return;
+    }
+    if (initializedCounterpartyIdRef.current === target.counterpartyUserId) {
+      return;
+    }
+    initializedCounterpartyIdRef.current = target.counterpartyUserId;
     // If netBalanceCents > 0, counterparty owes actor -> actor receives; if < 0, actor pays.
     setDirection(target.netBalanceCents > 0 ? 'receive' : 'pay');
     setAmountInput(formatCentsForInput(Math.abs(target.netBalanceCents)));
@@ -62,8 +70,7 @@ export function RecordSettlementDialog({
     setFinancialAccountId(accounts[0]?.id ?? '');
     setNotes('');
     setError(null);
-    // Reset only when opening for a new counterparty so background refreshes never discard user input.
-  }, [target?.counterpartyUserId]);
+  }, [target, accounts]);
 
   const selectedAccountName = financialAccountId
     ? (accounts.find((a) => a.id === financialAccountId)?.name ?? 'Conta selecionada')
@@ -94,9 +101,7 @@ export function RecordSettlementDialog({
       onRecorded();
       onClose();
     } catch (err) {
-      setError(
-        err instanceof AuthApiError ? err.message : 'Não foi possível registrar o acerto de contas.',
-      );
+      setError(err instanceof AuthApiError ? err.message : 'Não foi possível registrar o acerto de contas.');
     } finally {
       setIsSaving(false);
     }
@@ -155,20 +160,13 @@ export function RecordSettlementDialog({
                   </Field>
 
                   <Field label="Valor (BRL)">
-                    <Input
-                      value={amountInput}
-                      onChange={(_e, data) => setAmountInput(data.value)}
-                    />
+                    <Input value={amountInput} onChange={(_e, data) => setAmountInput(data.value)} />
                   </Field>
                 </div>
 
                 <div className={sharedStyles.twoColGrid}>
                   <Field label="Data do acerto">
-                    <Input
-                      type="date"
-                      value={settledOn}
-                      onChange={(_e, data) => setSettledOn(data.value)}
-                    />
+                    <Input type="date" value={settledOn} onChange={(_e, data) => setSettledOn(data.value)} />
                   </Field>
 
                   <Field label="Minha conta financeira (opcional)">

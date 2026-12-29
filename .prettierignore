@@ -1,0 +1,17 @@
+# Build and generated outputs
+dist/
+**/dist/
+node_modules/
+**/node_modules/
+.turbo/
+**/.turbo/
+coverage/
+**/coverage/
+test-results/
+playwright-report/
+apps/api/drizzle/
+
+# Lockfile and static/documentation assets
+pnpm-lock.yaml
+*.md
+assets/
