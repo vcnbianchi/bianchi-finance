@@ -1,15 +1,26 @@
 import { z } from 'zod';
 import { WEBHOOK_ALERT_FORMATS } from '../shared/infrastructure/observability/webhookAlertSender.js';
-import { isPrivateInternalEndpoint, parseTrustProxyConfig, type FastifyTrustProxyValue } from './networkUtils.js';
+import {
+  isAllowedProductionHttpUrl,
+  isHttpOrHttpsUrl,
+  parseTrustProxyConfig,
+  type FastifyTrustProxyValue,
+} from './networkUtils.js';
 
 const optionalTrimmedString = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
   z.string().trim().min(1).optional(),
 );
 
-const optionalUrlSchema = z.preprocess(
+const optionalHttpUrlSchema = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-  z.string().url().optional(),
+  z
+    .string()
+    .url()
+    .refine((value) => isHttpOrHttpsUrl(value), {
+      message: 'URL must use http:// or https:// protocol.',
+    })
+    .optional(),
 );
 
 const optionalSseSchema = z.preprocess(
@@ -66,12 +77,12 @@ const envSchema = z
     S3_ACCESS_KEY_ID: z.string().min(1).default('bianchi_minio'),
     S3_SECRET_ACCESS_KEY: z.string().min(1).default('change_me_local_minio_only'),
     S3_SERVER_SIDE_ENCRYPTION: optionalSseSchema,
-    ALERT_WEBHOOK_URL: optionalUrlSchema,
+    ALERT_WEBHOOK_URL: optionalHttpUrlSchema,
     ALERT_WEBHOOK_FORMAT: optionalWebhookFormatSchema,
     ALERT_WEBHOOK_TOKEN: optionalTrimmedString,
     ALERT_COOLDOWN_MS: optionalNonNegativeIntSchema(300_000, 86_400_000),
     HEALTH_MONITOR_INTERVAL_MS: optionalNonNegativeIntSchema(60_000, 86_400_000),
-    SENTRY_DSN: optionalUrlSchema,
+    SENTRY_DSN: optionalHttpUrlSchema,
     SENTRY_ENVIRONMENT: optionalTrimmedString,
     SENTRY_RELEASE: optionalTrimmedString,
   })
@@ -109,7 +120,7 @@ const envSchema = z
       });
     }
 
-    if (!env.S3_ENDPOINT.startsWith('https://') && !isPrivateInternalEndpoint(env.S3_ENDPOINT)) {
+    if (!isAllowedProductionHttpUrl(env.S3_ENDPOINT)) {
       ctx.addIssue({
         code: 'custom',
         path: ['S3_ENDPOINT'],
@@ -134,11 +145,7 @@ const envSchema = z
       });
     }
 
-    if (
-      env.ALERT_WEBHOOK_URL &&
-      !env.ALERT_WEBHOOK_URL.startsWith('https://') &&
-      !isPrivateInternalEndpoint(env.ALERT_WEBHOOK_URL)
-    ) {
+    if (env.ALERT_WEBHOOK_URL && !isAllowedProductionHttpUrl(env.ALERT_WEBHOOK_URL)) {
       ctx.addIssue({
         code: 'custom',
         path: ['ALERT_WEBHOOK_URL'],
@@ -147,7 +154,7 @@ const envSchema = z
       });
     }
 
-    if (env.SENTRY_DSN && !env.SENTRY_DSN.startsWith('https://') && !isPrivateInternalEndpoint(env.SENTRY_DSN)) {
+    if (env.SENTRY_DSN && !isAllowedProductionHttpUrl(env.SENTRY_DSN)) {
       ctx.addIssue({
         code: 'custom',
         path: ['SENTRY_DSN'],

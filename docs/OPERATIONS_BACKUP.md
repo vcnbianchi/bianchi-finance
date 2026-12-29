@@ -46,7 +46,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | `BACKUP_OFFSITE_ACCESS_KEY_ID`, `BACKUP_OFFSITE_SECRET_ACCESS_KEY` | Se off-site | Credenciais com permissão mínima de escrita no bucket off-site. |
 | `BACKUP_HEARTBEAT_URL` | Recomendada | URL de *dead-man's switch* compatível com **Healthchecks.io** (`https://hc-ping.com/<uuid>`, envia `/start`, sucesso e `/fail`) ou **Uptime Kuma Push Monitor** (`https://<host>/api/push/<token>`, envia `?status=up`/`down`). Em produção exige `https://` ou endpoint interno privado. |
 | `BACKUP_HEARTBEAT_MODE` | Opcional | `auto` (padrão — detecta `/api/push/` como `uptime-kuma` e demais como `healthchecks`), `healthchecks` ou `uptime-kuma`. |
-| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_FORMAT`, `ALERT_WEBHOOK_TOKEN` | Opcional | Quando configuradas, qualquer falha do backup também envia alerta crítico imediato (sanitizado, sem segredos) para Discord, Slack, ntfy ou webhook JSON genérico. |
+| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_FORMAT`, `ALERT_WEBHOOK_TOKEN` | Opcional | Quando configuradas, qualquer falha do backup também envia alerta crítico imediato (sanitizado, sem segredos) para Discord, Slack, ntfy, Gotify ou webhook JSON genérico. |
 | `SENTRY_DSN` | Opcional | Quando configurado, captura exceções do backup no Sentry ou GlitchTip self-hosted antes de encerrar com código `1`. |
 
 ### Comandos

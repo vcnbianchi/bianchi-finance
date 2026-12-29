@@ -63,6 +63,19 @@ describe('healthStatusModel', () => {
     expect(vm.storageHealthy).toBe(false);
   });
 
+  it('treats malformed/error payloads without dependencies as unavailable without throwing', () => {
+    const vm = mapHealthToViewModel(
+      { error: 'Erro interno', code: 'INTERNAL_ERROR' } as unknown as Parameters<typeof mapHealthToViewModel>[0],
+      false,
+      false,
+    );
+
+    expect(vm.apiLabel).toBe('Indisponível');
+    expect(vm.apiHealthy).toBe(false);
+    expect(vm.dbHealthy).toBe(false);
+    expect(vm.storageHealthy).toBe(false);
+  });
+
   it('handles invalid timestamp safely', () => {
     expect(formatCheckedAtPtBr('not-a-date')).toBe('Indisponível');
   });

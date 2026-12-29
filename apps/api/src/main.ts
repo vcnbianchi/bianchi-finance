@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { buildApp } from './app.js';
 import { loadEnv } from './config/env.js';
-import { checkDatabaseConnection, createDatabaseClient } from './db/client.js';
+import { createDatabaseClient } from './db/client.js';
 import {
   CleanupExpiredAuthDataUseCase,
   NoopEmailSender,
@@ -10,7 +10,10 @@ import {
 } from './modules/auth/index.js';
 import { CleanupAbandonedImportBatchesUseCase } from './modules/import-batches/index.js';
 import { FILE_STORAGE_PORT, type FileStoragePort } from './modules/imported-documents/index.js';
-import { DependencyHealthMonitor } from './shared/infrastructure/observability/dependencyHealthMonitor.js';
+import {
+  checkSystemDependencies,
+  DependencyHealthMonitor,
+} from './shared/infrastructure/observability/dependencyHealthMonitor.js';
 import { createObservabilityFromEnv } from './shared/infrastructure/observability/observabilityService.js';
 
 const ABANDONED_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours (DP-03)
@@ -64,19 +67,13 @@ async function bootstrap(): Promise<void> {
   const fileStorage = app.get<FileStoragePort>(FILE_STORAGE_PORT);
 
   const healthMonitor = new DependencyHealthMonitor({
-    checkDependencies: async () => {
-      const [database, storage] = await Promise.all([
-        checkDatabaseConnection(pool),
-        fileStorage.checkHealth ? fileStorage.checkHealth().catch(() => false) : Promise.resolve(true),
-      ]);
-      return { database, storage };
-    },
+    checkDependencies: () => checkSystemDependencies(pool, fileStorage),
     observability,
-    onTransitionLog: (level, dependency, healthy) => {
-      if (level === 'error') {
+    onTransitionLog: (dependency, healthy) => {
+      if (!healthy) {
         app.log.error({ dependency, status: 'down' }, 'Critical dependency became unhealthy');
       } else {
-        app.log.info({ dependency, status: healthy ? 'up' : 'down' }, 'Critical dependency recovered');
+        app.log.info({ dependency, status: 'up' }, 'Critical dependency recovered');
       }
     },
   });
@@ -109,20 +106,36 @@ async function bootstrap(): Promise<void> {
     env.HEALTH_MONITOR_INTERVAL_MS > 0 ? setInterval(runHealthMonitorCheck, env.HEALTH_MONITOR_INTERVAL_MS) : null;
   healthMonitorTimer?.unref();
 
-  const shutdown = async () => {
+  const stopTimers = () => {
     clearInterval(cleanupTimer);
     clearInterval(authCleanupTimer);
     if (healthMonitorTimer) {
       clearInterval(healthMonitorTimer);
     }
-    await app.close();
-    await pool.end();
-    await observability.close(3_000);
-    process.exit(0);
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  const closeResources = async () => {
+    await app.close().catch((error) => app.log.warn({ err: error }, 'Error closing NestJS app'));
+    await pool.end().catch((error) => app.log.warn({ err: error }, 'Error closing PostgreSQL pool'));
+    await observability.close(3_000).catch((error) => app.log.warn({ err: error }, 'Error closing observability'));
+  };
+
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    stopTimers();
+    try {
+      await closeResources();
+    } finally {
+      process.exit(0);
+    }
+  };
+
+  process.on('SIGINT', () => void shutdown());
+  process.on('SIGTERM', () => void shutdown());
 
   try {
     await app.listen(env.API_PORT, env.API_HOST);
@@ -132,21 +145,17 @@ async function bootstrap(): Promise<void> {
       runHealthMonitorCheck();
     }
   } catch (error) {
-    clearInterval(cleanupTimer);
-    clearInterval(authCleanupTimer);
-    if (healthMonitorTimer) {
-      clearInterval(healthMonitorTimer);
-    }
+    stopTimers();
     app.log.fatal({ err: error }, 'Failed to start Bianchi Finance NestJS API');
-    await observability.reportServerError({
-      error,
-      errorCode: 'INTERNAL_ERROR',
-      statusCode: 500,
-      component: 'bootstrap',
-    });
-    await app.close();
-    await pool.end();
-    await observability.close(3_000);
+    await observability
+      .reportServerError({
+        error,
+        errorCode: 'INTERNAL_ERROR',
+        statusCode: 500,
+        component: 'bootstrap',
+      })
+      .catch((obsError) => app.log.warn({ err: obsError }, 'Failed to report bootstrap error'));
+    await closeResources();
     process.exit(1);
   }
 }

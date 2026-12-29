@@ -35,7 +35,7 @@
     "@nestjs/common": "^11.2.15",
     "@nestjs/core": "^11.2.15",
     "@nestjs/platform-fastify": "^11.2.15",
-    "@sentry/node": "^11.30.0",
+    "@sentry/node": "11.29.0",
     "argon2": "^0.44.0",
     "drizzle-orm": "^0.45.2",
     "fastify": "^5.3.3",

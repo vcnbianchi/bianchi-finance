@@ -43,23 +43,37 @@ export function createS3FileStorageFromEnv(
   });
 }
 
-function getS3ErrorInfo(error: unknown): { name?: string; statusCode?: number } {
+function getS3ErrorInfo(error: unknown): {
+  name?: string;
+  statusCode?: number;
+  hasS3RequestId: boolean;
+} {
   if (typeof error !== 'object' || error === null) {
-    return {};
+    return { hasS3RequestId: false };
   }
   const record = error as {
     name?: unknown;
-    $metadata?: { httpStatusCode?: unknown };
+    $metadata?: { httpStatusCode?: unknown; requestId?: unknown; extendedRequestId?: unknown };
   };
   return {
     name: typeof record.name === 'string' ? record.name : undefined,
     statusCode: typeof record.$metadata?.httpStatusCode === 'number' ? record.$metadata.httpStatusCode : undefined,
+    hasS3RequestId:
+      typeof record.$metadata?.requestId === 'string' || typeof record.$metadata?.extendedRequestId === 'string',
   };
 }
 
 function isNotFoundError(error: unknown): boolean {
   const { name, statusCode } = getS3ErrorInfo(error);
   return statusCode === 404 || name === 'NotFound' || name === 'NoSuchKey' || name === 'NoSuchBucket';
+}
+
+function isS3MissingBucketError(error: unknown): boolean {
+  const { name, statusCode, hasS3RequestId } = getS3ErrorInfo(error);
+  if (name === 'NoSuchBucket') {
+    return true;
+  }
+  return (statusCode === 404 || name === 'NotFound') && hasS3RequestId;
 }
 
 function isBucketAlreadyExistsError(error: unknown): boolean {
@@ -213,9 +227,10 @@ export class S3FileStorage implements FileStoragePort {
       });
       return true;
     } catch (error) {
-      // A clean installation before the first PDF upload has no bucket yet; 404/NoSuchBucket proves
-      // S3/MinIO is reachable and accepted our credentials without side-effecting bucket creation.
-      return isNotFoundError(error);
+      // A clean installation before the first PDF upload has no bucket yet; an authentic S3/MinIO
+      // 404/NoSuchBucket response (carrying x-amz-request-id or NoSuchBucket) proves storage is reachable
+      // without side-effecting bucket creation, while a generic non-S3 404 reports down.
+      return isS3MissingBucketError(error);
     }
   }
 

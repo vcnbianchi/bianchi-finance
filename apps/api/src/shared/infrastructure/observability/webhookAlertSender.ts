@@ -1,7 +1,7 @@
 import type { OperationalAlertInput, OperationalAlertSeverity } from '../../application/ports/observabilityPort.js';
 import { sanitizeHeaderAscii, sanitizeOperationalMessage } from './sanitization.js';
 
-export const WEBHOOK_ALERT_FORMATS = ['auto', 'generic', 'discord', 'slack', 'ntfy'] as const;
+export const WEBHOOK_ALERT_FORMATS = ['auto', 'generic', 'discord', 'slack', 'ntfy', 'gotify'] as const;
 export type WebhookAlertFormat = (typeof WEBHOOK_ALERT_FORMATS)[number];
 export type ResolvedWebhookAlertFormat = Exclude<WebhookAlertFormat, 'auto'>;
 
@@ -21,6 +21,38 @@ export interface WebhookAlertSenderConfig {
 const DEFAULT_COOLDOWN_MS = 5 * 60 * 1000;
 const DEFAULT_TIMEOUT_MS = 5_000;
 const MAX_COOLDOWN_CACHE_ENTRIES = 500;
+
+interface SeverityPresentation {
+  label: string;
+  discordColor: number;
+  ntfyPriority: string;
+  ntfyTag: string;
+  gotifyPriority: number;
+}
+
+const SEVERITY_META: Record<OperationalAlertSeverity, SeverityPresentation> = {
+  critical: {
+    label: 'CRITICAL',
+    discordColor: 0xd13438,
+    ntfyPriority: 'urgent',
+    ntfyTag: 'rotating_light',
+    gotifyPriority: 8,
+  },
+  error: {
+    label: 'ERROR',
+    discordColor: 0xe67e22,
+    ntfyPriority: 'high',
+    ntfyTag: 'rotating_light',
+    gotifyPriority: 5,
+  },
+  info: {
+    label: 'INFO',
+    discordColor: 0x107c10,
+    ntfyPriority: 'default',
+    ntfyTag: 'white_check_mark',
+    gotifyPriority: 2,
+  },
+};
 
 export function resolveWebhookFormat(url: string, configured: WebhookAlertFormat = 'auto'): ResolvedWebhookAlertFormat {
   if (configured !== 'auto') {
@@ -46,40 +78,10 @@ export function resolveWebhookFormat(url: string, configured: WebhookAlertFormat
   if (host === 'ntfy.sh' || pathname.startsWith('/ntfy/')) {
     return 'ntfy';
   }
+  if (pathname.endsWith('/message') && parsed.searchParams.has('token')) {
+    return 'gotify';
+  }
   return 'generic';
-}
-
-function severityLabel(severity: OperationalAlertSeverity): string {
-  switch (severity) {
-    case 'critical':
-      return 'CRITICAL';
-    case 'error':
-      return 'ERROR';
-    case 'info':
-      return 'INFO';
-  }
-}
-
-function discordColor(severity: OperationalAlertSeverity): number {
-  switch (severity) {
-    case 'critical':
-      return 0xd13438;
-    case 'error':
-      return 0xe67e22;
-    case 'info':
-      return 0x107c10;
-  }
-}
-
-function ntfyPriority(severity: OperationalAlertSeverity): string {
-  switch (severity) {
-    case 'critical':
-      return 'urgent';
-    case 'error':
-      return 'high';
-    case 'info':
-      return 'default';
-  }
 }
 
 function sanitizeMetadata(metadata: OperationalAlertInput['metadata']): Record<string, string | number | boolean> {
@@ -123,27 +125,29 @@ export class WebhookAlertSender {
     this.onDeliveryError = config.onDeliveryError;
   }
 
-  public async send(input: OperationalAlertInput): Promise<void> {
+  public async send(input: OperationalAlertInput): Promise<boolean> {
     const nowMs = this.now();
     if (input.dedupeKey && !input.bypassCooldown && this.cooldownMs > 0) {
       const lastSent = this.lastSentByKey.get(input.dedupeKey);
       if (lastSent !== undefined && nowMs - lastSent < this.cooldownMs) {
-        return;
+        return true;
       }
-      this.rememberDedupeKey(input.dedupeKey, nowMs);
-    } else if (input.dedupeKey && this.cooldownMs > 0) {
-      this.rememberDedupeKey(input.dedupeKey, nowMs);
     }
 
+    const meta = SEVERITY_META[input.severity];
     const title = sanitizeOperationalMessage(input.title, 160);
     const summary = sanitizeOperationalMessage(input.summary, 500);
     const metadata = sanitizeMetadata(input.metadata);
     const timestamp = new Date(nowMs).toISOString();
-    const prefix = `[${severityLabel(input.severity)}] [${this.service}/${this.environment}]`;
+    const prefix = `[${meta.label}] [${this.service}/${this.environment}]`;
 
     const headers: Record<string, string> = {};
     if (this.token) {
-      headers['Authorization'] = `Bearer ${this.token}`;
+      if (this.format === 'gotify') {
+        headers['X-Gotify-Key'] = this.token;
+      } else {
+        headers['Authorization'] = `Bearer ${this.token}`;
+      }
     }
 
     let body: string;
@@ -155,7 +159,7 @@ export class WebhookAlertSender {
           {
             title,
             description: summary,
-            color: discordColor(input.severity),
+            color: meta.discordColor,
             timestamp,
             fields: Object.entries(metadata).map(([name, value]) => ({
               name,
@@ -176,12 +180,22 @@ export class WebhookAlertSender {
     } else if (this.format === 'ntfy') {
       headers['Content-Type'] = 'text/plain; charset=utf-8';
       headers['Title'] = sanitizeHeaderAscii(`${prefix} ${title}`) || 'Bianchi Finance Alert';
-      headers['Priority'] = ntfyPriority(input.severity);
-      headers['Tags'] = input.severity === 'info' ? 'white_check_mark' : 'rotating_light';
+      headers['Priority'] = meta.ntfyPriority;
+      headers['Tags'] = meta.ntfyTag;
       const metaLine = Object.entries(metadata)
         .map(([k, v]) => `${k}: ${v}`)
         .join('\n');
       body = metaLine ? `${summary}\n\n${metaLine}` : summary;
+    } else if (this.format === 'gotify') {
+      headers['Content-Type'] = 'application/json';
+      const metaLine = Object.entries(metadata)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n');
+      body = JSON.stringify({
+        title: `${prefix} ${title}`,
+        message: metaLine ? `${summary}\n\n${metaLine}` : summary,
+        priority: meta.gotifyPriority,
+      });
     } else {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify({
@@ -206,9 +220,16 @@ export class WebhookAlertSender {
 
       if (!response.ok) {
         this.onDeliveryError?.(new Error(`Alert webhook responded with HTTP ${response.status}`));
+        return false;
       }
+
+      if (input.dedupeKey && this.cooldownMs > 0) {
+        this.rememberDedupeKey(input.dedupeKey, nowMs);
+      }
+      return true;
     } catch (error) {
       this.onDeliveryError?.(error);
+      return false;
     }
   }
 

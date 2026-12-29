@@ -22,8 +22,18 @@ function isPrivateIpv6(hostname: string): boolean {
   return lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80:');
 }
 
+export function isHttpOrHttpsUrl(endpointUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(endpointUrl);
+  } catch {
+    return false;
+  }
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+}
+
 /**
- * Returns true only for loopback, Docker/internal single-label service names,
+ * Returns true only for http(s) loopback, Docker/internal single-label service names,
  * `.internal`/`.local` suffixes, or private RFC1918/ULA IP addresses (ADR-0009).
  */
 export function isPrivateInternalEndpoint(endpointUrl: string): boolean {
@@ -31,6 +41,10 @@ export function isPrivateInternalEndpoint(endpointUrl: string): boolean {
   try {
     parsed = new URL(endpointUrl);
   } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return false;
   }
 
@@ -44,6 +58,26 @@ export function isPrivateInternalEndpoint(endpointUrl: string): boolean {
   }
   if (isPrivateIpv4(hostname) || isPrivateIpv6(hostname)) {
     return true;
+  }
+  return false;
+}
+
+/**
+ * Enforces ADR-0009 production transport rule: HTTPS is required for all external endpoints,
+ * while HTTP is permitted exclusively for private/internal network endpoints (e.g. Docker Compose).
+ */
+export function isAllowedProductionHttpUrl(endpointUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(endpointUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol === 'https:') {
+    return true;
+  }
+  if (parsed.protocol === 'http:') {
+    return isPrivateInternalEndpoint(endpointUrl);
   }
   return false;
 }

@@ -74,12 +74,25 @@ describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
     vi.spyOn(client, 'send').mockResolvedValueOnce({});
     expect(await storage.checkHealth()).toBe(true);
 
-    // Clean install before first PDF upload: S3/MinIO responded validly with 404/NoSuchBucket
+    // Clean install before first PDF upload: authentic S3/MinIO 404 (with requestId or NoSuchBucket) -> reachable
+    vi.spyOn(client, 'send').mockRejectedValueOnce({
+      name: 'NotFound',
+      $metadata: { httpStatusCode: 404, requestId: 'req-s3-123' },
+    });
+    expect(await storage.checkHealth()).toBe(true);
+
+    vi.spyOn(client, 'send').mockRejectedValueOnce({
+      name: 'NoSuchBucket',
+      $metadata: { httpStatusCode: 404 },
+    });
+    expect(await storage.checkHealth()).toBe(true);
+
+    // Generic non-S3 HTTP 404 (no requestId and not NoSuchBucket) must report unhealthy
     vi.spyOn(client, 'send').mockRejectedValueOnce({
       name: 'NotFound',
       $metadata: { httpStatusCode: 404 },
     });
-    expect(await storage.checkHealth()).toBe(true);
+    expect(await storage.checkHealth()).toBe(false);
 
     // Invalid credentials (403) must report unhealthy
     vi.spyOn(client, 'send').mockRejectedValueOnce({

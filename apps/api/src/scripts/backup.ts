@@ -275,6 +275,8 @@ async function main() {
   } catch (error) {
     await monitor.notifyFailure(error);
     throw error;
+  } finally {
+    await monitor.close(3_000);
   }
 }
 

@@ -2,34 +2,20 @@ import type { HealthResponse } from '@bianchi-finance/shared';
 import { Controller, Get, Inject, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
-import { checkDatabaseConnection } from '../../../db/client.js';
 import { FILE_STORAGE_PORT, type FileStoragePort } from '../../../modules/imported-documents/index.js';
 import { PG_POOL } from '../../infrastructure/database/databaseTokens.js';
+import { checkSystemDependencies } from '../../infrastructure/observability/dependencyHealthMonitor.js';
 
-async function checkStorageConnection(fileStorage: FileStoragePort): Promise<boolean> {
-  if (!fileStorage.checkHealth) {
-    return true;
-  }
-  try {
-    return await fileStorage.checkHealth();
-  } catch {
-    return false;
-  }
-}
-
-@Controller('health')
+@Controller()
 export class HealthController {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(FILE_STORAGE_PORT) private readonly fileStorage: FileStoragePort,
   ) {}
 
-  @Get()
+  @Get(['health', 'healthz'])
   public async getHealth(@Res() reply: FastifyReply): Promise<FastifyReply> {
-    const [dbUp, storageUp] = await Promise.all([
-      checkDatabaseConnection(this.pool),
-      checkStorageConnection(this.fileStorage),
-    ]);
+    const { database: dbUp, storage: storageUp } = await checkSystemDependencies(this.pool, this.fileStorage);
     const allHealthy = dbUp && storageUp;
 
     const body: HealthResponse = {

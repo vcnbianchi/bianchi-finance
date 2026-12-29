@@ -44,10 +44,16 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
     });
 
     const response = await app.inject({ method: 'GET', url: '/health' });
+    const healthzResponse = await app.inject({ method: 'GET', url: '/healthz' });
     const auditPort = app.get<AuditLogPort>(AUDIT_LOG_PORT);
     await app.close();
 
     expect(response.statusCode).toBe(200);
+    expect(healthzResponse.statusCode).toBe(200);
+    expect(healthzResponse.json()).toMatchObject({
+      status: 'ok',
+      dependencies: { database: 'up', storage: 'up' },
+    });
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['x-frame-options']).toBe('DENY');
     expect(response.headers['referrer-policy']).toBe('no-referrer');
@@ -244,6 +250,19 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         S3_ENDPOINT: 'http://minio:9000',
         S3_ACCESS_KEY_ID: 'prod_minio_key',
         S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        ALERT_WEBHOOK_URL: 'ftp://ntfy/bianchi-alerts',
+      }),
+    ).toThrow(/http:\/\/ or https:\/\//);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://finance.example.com',
+        TRUST_PROXY: '1',
+        DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
+        S3_ENDPOINT: 'http://minio:9000',
+        S3_ACCESS_KEY_ID: 'prod_minio_key',
+        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
         SENTRY_DSN: 'http://public@sentry.public.example.com/1',
       }),
     ).toThrow(/SENTRY_DSN.*HTTPS/);
@@ -252,7 +271,7 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
   it('reports unhandled 5xx errors to ObservabilityPort while ignoring 4xx client errors (#17)', async () => {
     const reported: ServerErrorReportInput[] = [];
     const observability: ObservabilityPort = {
-      notifyAlert: async () => undefined,
+      notifyAlert: async () => true,
       reportServerError: async (input) => {
         reported.push(input);
       },

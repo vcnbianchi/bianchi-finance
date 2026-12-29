@@ -5,11 +5,3 @@ packages:
 allowBuilds:
   esbuild: true
   argon2: true
-
-minimumReleaseAgeExclude:
-  - '@sentry/bundler-plugins@11.30.0'
-  - '@sentry/core@11.30.0'
-  - '@sentry/node@11.30.0'
-  - '@sentry/opentelemetry@11.30.0'
-  - '@sentry/server-runtime-injection@11.30.0'
-  - '@sentry/server-utils@11.30.0'

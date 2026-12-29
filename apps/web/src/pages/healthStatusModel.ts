@@ -32,6 +32,21 @@ export function formatCheckedAtPtBr(isoTimestamp: string): string {
   return `${datePart} às ${timePart}`;
 }
 
+export function isValidHealthResponse(payload: unknown): payload is HealthResponse {
+  if (typeof payload !== 'object' || payload === null) {
+    return false;
+  }
+  const candidate = payload as Partial<HealthResponse>;
+  return (
+    (candidate.status === 'ok' || candidate.status === 'degraded') &&
+    typeof candidate.timestamp === 'string' &&
+    typeof candidate.dependencies === 'object' &&
+    candidate.dependencies !== null &&
+    (candidate.dependencies.database === 'up' || candidate.dependencies.database === 'down') &&
+    (candidate.dependencies.storage === 'up' || candidate.dependencies.storage === 'down')
+  );
+}
+
 export function mapHealthToViewModel(
   health: HealthResponse | null,
   isLoading: boolean,
@@ -49,7 +64,7 @@ export function mapHealthToViewModel(
     };
   }
 
-  if (hasRequestError || !health) {
+  if (hasRequestError || !isValidHealthResponse(health)) {
     return {
       apiLabel: 'Indisponível',
       apiHealthy: false,

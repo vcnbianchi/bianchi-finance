@@ -21,11 +21,11 @@ export class OperationalObservabilityService implements ObservabilityPort {
     this.errorTracker = options.errorTracker ?? null;
   }
 
-  public async notifyAlert(input: OperationalAlertInput): Promise<void> {
+  public async notifyAlert(input: OperationalAlertInput): Promise<boolean> {
     if (!this.webhookSender) {
-      return;
+      return true;
     }
-    await this.webhookSender.send(input);
+    return this.webhookSender.send(input);
   }
 
   public async reportServerError(input: ServerErrorReportInput): Promise<void> {
@@ -63,10 +63,6 @@ export class OperationalObservabilityService implements ObservabilityPort {
     }
   }
 
-  public async flush(timeoutMs: number = 3_000): Promise<void> {
-    await this.errorTracker?.flush(timeoutMs);
-  }
-
   public async close(timeoutMs: number = 3_000): Promise<void> {
     await this.errorTracker?.close(timeoutMs);
   }
@@ -87,6 +83,9 @@ export function createObservabilityFromEnv(
   env: ObservabilityEnvLike,
   options: {
     service?: string;
+    cooldownMs?: number;
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
     onDeliveryError?: (error: unknown) => void;
   } = {},
 ): OperationalObservabilityService {
@@ -100,7 +99,9 @@ export function createObservabilityFromEnv(
         token: env.ALERT_WEBHOOK_TOKEN,
         service,
         environment,
-        cooldownMs: env.ALERT_COOLDOWN_MS,
+        cooldownMs: options.cooldownMs ?? env.ALERT_COOLDOWN_MS,
+        timeoutMs: options.timeoutMs,
+        fetchImpl: options.fetchImpl,
         onDeliveryError: options.onDeliveryError,
       })
     : null;

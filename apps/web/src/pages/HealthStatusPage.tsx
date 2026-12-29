@@ -1,7 +1,7 @@
 import { Button, makeStyles, mergeClasses } from '@fluentui/react-components';
 import type { HealthResponse } from '@bianchi-finance/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { mapHealthToViewModel } from './healthStatusModel';
+import { isValidHealthResponse, mapHealthToViewModel } from './healthStatusModel';
 
 const useStyles = makeStyles({
   page: {
@@ -219,8 +219,13 @@ export function HealthStatusPage() {
       const response = await fetch('/health', {
         headers: { Accept: 'application/json' },
       });
-      const payload = (await response.json()) as HealthResponse;
-      setHealth(payload);
+      const payload: unknown = await response.json();
+      if (isValidHealthResponse(payload)) {
+        setHealth(payload);
+      } else {
+        setHealth(null);
+        setHasRequestError(true);
+      }
     } catch {
       setHealth(null);
       setHasRequestError(true);

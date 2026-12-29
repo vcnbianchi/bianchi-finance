@@ -1,7 +1,6 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { NoopObservabilityService, type ObservabilityPort } from '../../application/ports/observabilityPort.js';
-import { stripUrlQuery } from '../../infrastructure/observability/sanitization.js';
 import { formatApiError } from './errorResponseFormatter.js';
 
 @Catch()
@@ -22,6 +21,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (formatted.shouldLogAsServerError) {
       request.log.error({ err: exception }, 'Unhandled request error');
+      const routePattern = request.routeOptions?.url || request.url;
       void this.observability
         .reportServerError({
           error: exception,
@@ -29,7 +29,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           errorCode: formatted.body.code,
           statusCode: formatted.statusCode,
           method: request.method,
-          path: stripUrlQuery(request.url),
+          path: routePattern,
           component: 'http',
         })
         .catch((obsError) => {

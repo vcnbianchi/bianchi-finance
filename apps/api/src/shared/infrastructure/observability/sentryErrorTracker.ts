@@ -1,19 +1,13 @@
 import * as Sentry from '@sentry/node';
+import type { ErrorReportContext } from '../../application/ports/observabilityPort.js';
 import { sanitizeOperationalMessage, stripUrlQuery } from './sanitization.js';
 
-export interface ErrorTrackerContext {
-  requestId?: string;
-  errorCode?: string;
-  statusCode?: number;
-  method?: string;
-  path?: string;
-  component?: string;
+export interface ErrorTrackerContext extends ErrorReportContext {
   level?: 'fatal' | 'error' | 'warning' | 'info';
 }
 
 export interface ErrorTracker {
   captureException(error: unknown, context?: ErrorTrackerContext): void;
-  flush(timeoutMs?: number): Promise<void>;
   close(timeoutMs?: number): Promise<void>;
 }
 
@@ -32,15 +26,30 @@ const SENSITIVE_HEADER_KEYS = new Set([
   'proxy-authorization',
 ]);
 
+const ALLOWED_SAFE_CONTEXT_KEYS = new Set(['runtime', 'os']);
+
 /**
- * Strips cookies, request payloads, query strings, sensitive headers, user PII, and
- * embedded credentials from Sentry/GlitchTip events before transmission (SEC-09 / T-09).
+ * Strips cookies, request payloads, query strings, sensitive headers, user PII, extra/unsafe contexts,
+ * SQL dumps, and embedded credentials from Sentry/GlitchTip events before transmission (SEC-09 / T-09).
  */
 export function sanitizeSentryEvent<T extends Partial<Sentry.ErrorEvent>>(event: T): T {
   const sanitized: T = { ...event };
 
   if (typeof sanitized.message === 'string') {
     sanitized.message = sanitizeOperationalMessage(sanitized.message, 1_000);
+  }
+
+  // Drop arbitrary extra payloads (ORM/driver errors can attach SQL queries, params, or PII here).
+  delete sanitized.extra;
+
+  if (sanitized.contexts && typeof sanitized.contexts === 'object') {
+    const safeContexts: Record<string, Record<string, unknown>> = {};
+    for (const [key, value] of Object.entries(sanitized.contexts)) {
+      if (ALLOWED_SAFE_CONTEXT_KEYS.has(key) && value && typeof value === 'object') {
+        safeContexts[key] = value as Record<string, unknown>;
+      }
+    }
+    sanitized.contexts = Object.keys(safeContexts).length > 0 ? safeContexts : undefined;
   }
 
   if (sanitized.user) {
@@ -140,10 +149,6 @@ export class SentryErrorTracker implements ErrorTracker {
       level: context.level ?? 'error',
       tags,
     });
-  }
-
-  public async flush(timeoutMs: number = 3_000): Promise<void> {
-    await Sentry.flush(timeoutMs);
   }
 
   public async close(timeoutMs: number = 3_000): Promise<void> {

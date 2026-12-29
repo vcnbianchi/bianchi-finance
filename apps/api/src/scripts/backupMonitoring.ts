@@ -1,21 +1,26 @@
 import { z } from 'zod';
-import { isPrivateInternalEndpoint } from '../config/networkUtils.js';
+import { isAllowedProductionHttpUrl, isHttpOrHttpsUrl } from '../config/networkUtils.js';
+import type { ObservabilityPort } from '../shared/application/ports/observabilityPort.js';
 import { createObservabilityFromEnv } from '../shared/infrastructure/observability/observabilityService.js';
 import { sanitizeErrorSummary } from '../shared/infrastructure/observability/sanitization.js';
 import {
   WEBHOOK_ALERT_FORMATS,
-  WebhookAlertSender,
   type WebhookAlertFormat,
 } from '../shared/infrastructure/observability/webhookAlertSender.js';
-import type { ObservabilityPort } from '../shared/application/ports/observabilityPort.js';
 
 export const BACKUP_HEARTBEAT_MODES = ['auto', 'healthchecks', 'uptime-kuma'] as const;
 export type BackupHeartbeatMode = (typeof BACKUP_HEARTBEAT_MODES)[number];
 export type ResolvedBackupHeartbeatMode = Exclude<BackupHeartbeatMode, 'auto'>;
 
-const optionalUrlSchema = z.preprocess(
+const optionalHttpUrlSchema = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-  z.string().url().optional(),
+  z
+    .string()
+    .url()
+    .refine((value) => isHttpOrHttpsUrl(value), {
+      message: 'URL must use http:// or https:// protocol.',
+    })
+    .optional(),
 );
 
 const optionalTrimmedString = z.preprocess(
@@ -24,18 +29,18 @@ const optionalTrimmedString = z.preprocess(
 );
 
 const backupMonitoringEnvSchema = z.object({
-  BACKUP_HEARTBEAT_URL: optionalUrlSchema,
+  BACKUP_HEARTBEAT_URL: optionalHttpUrlSchema,
   BACKUP_HEARTBEAT_MODE: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.enum(BACKUP_HEARTBEAT_MODES).default('auto'),
   ),
-  ALERT_WEBHOOK_URL: optionalUrlSchema,
+  ALERT_WEBHOOK_URL: optionalHttpUrlSchema,
   ALERT_WEBHOOK_FORMAT: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.enum(WEBHOOK_ALERT_FORMATS).default('auto'),
   ),
   ALERT_WEBHOOK_TOKEN: optionalTrimmedString,
-  SENTRY_DSN: optionalUrlSchema,
+  SENTRY_DSN: optionalHttpUrlSchema,
   SENTRY_ENVIRONMENT: optionalTrimmedString,
   SENTRY_RELEASE: optionalTrimmedString,
 });
@@ -91,7 +96,7 @@ function assertProductionUrl(name: string, url: string | undefined, nodeEnv: str
   if (nodeEnv !== 'production' || !url) {
     return;
   }
-  if (!url.startsWith('https://') && !isPrivateInternalEndpoint(url)) {
+  if (!isAllowedProductionHttpUrl(url)) {
     throw new Error(
       `Production backup monitoring requires HTTPS (TLS) for ${name} unless pointing to a private/internal network endpoint.`,
     );
@@ -122,8 +127,11 @@ export function parseBackupMonitoringConfig(
   };
 }
 
-function stripTrailingSlash(rawUrl: string): string {
-  return rawUrl.replace(/\/+$/, '');
+function buildHealthchecksUrl(baseUrl: string, suffix?: 'start' | 'fail'): string {
+  const parsed = new URL(baseUrl);
+  const cleanPathname = parsed.pathname.replace(/\/+$/, '');
+  parsed.pathname = suffix ? `${cleanPathname}/${suffix}` : cleanPathname || '/';
+  return parsed.toString();
 }
 
 function buildUptimeKumaUrl(baseUrl: string, params: Record<string, string>): string {
@@ -140,23 +148,10 @@ export class BackupMonitor {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
   private readonly onWarning?: (message: string, error?: unknown) => void;
-  private readonly webhookSender: WebhookAlertSender | null;
   private readonly observability: ObservabilityPort | null;
 
-  constructor(
-    config: {
-      heartbeatUrl?: string | null;
-      heartbeatMode?: ResolvedBackupHeartbeatMode;
-      webhookUrl?: string | null;
-      webhookFormat?: WebhookAlertFormat;
-      webhookToken?: string;
-      sentryDsn?: string | null;
-      sentryRelease?: string;
-      environment: string;
-    },
-    options: BackupMonitorOptions = {},
-  ) {
-    this.heartbeatUrl = config.heartbeatUrl ? stripTrailingSlash(config.heartbeatUrl) : null;
+  constructor(config: Partial<BackupMonitoringConfig> & { environment: string }, options: BackupMonitorOptions = {}) {
+    this.heartbeatUrl = config.heartbeatUrl ?? null;
     this.heartbeatMode = config.heartbeatMode ?? 'healthchecks';
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS;
@@ -164,12 +159,11 @@ export class BackupMonitor {
 
     if (options.observability) {
       this.observability = options.observability;
-      this.webhookSender = null;
-    } else if (config.sentryDsn) {
+    } else if (config.webhookUrl || config.sentryDsn) {
       this.observability = createObservabilityFromEnv(
         {
           NODE_ENV: config.environment,
-          SENTRY_DSN: config.sentryDsn,
+          SENTRY_DSN: config.sentryDsn ?? undefined,
           SENTRY_ENVIRONMENT: config.environment,
           SENTRY_RELEASE: config.sentryRelease,
           ALERT_WEBHOOK_URL: config.webhookUrl ?? undefined,
@@ -178,25 +172,14 @@ export class BackupMonitor {
         },
         {
           service: 'bianchi-finance-backup',
+          cooldownMs: 0,
+          timeoutMs: this.timeoutMs,
+          fetchImpl: this.fetchImpl,
           onDeliveryError: (err) => this.onWarning?.('Backup alert webhook delivery failed', err),
         },
       );
-      this.webhookSender = null;
     } else {
       this.observability = null;
-      this.webhookSender = config.webhookUrl
-        ? new WebhookAlertSender({
-            url: config.webhookUrl,
-            format: config.webhookFormat ?? 'auto',
-            token: config.webhookToken,
-            service: 'bianchi-finance-backup',
-            environment: config.environment,
-            cooldownMs: 0,
-            timeoutMs: this.timeoutMs,
-            fetchImpl: this.fetchImpl,
-            onDeliveryError: (err) => this.onWarning?.('Backup alert webhook delivery failed', err),
-          })
-        : null;
     }
   }
 
@@ -204,7 +187,7 @@ export class BackupMonitor {
     if (!this.heartbeatUrl || this.heartbeatMode !== 'healthchecks') {
       return;
     }
-    await this.sendHeartbeat(`${this.heartbeatUrl}/start`, { method: 'GET' });
+    await this.sendHeartbeat(buildHealthchecksUrl(this.heartbeatUrl, 'start'), { method: 'GET' });
   }
 
   public async notifySuccess(summary: BackupSuccessSummary): Promise<boolean> {
@@ -222,7 +205,7 @@ export class BackupMonitor {
     }
 
     const body = `status=ok objects=${summary.storageObjectCount} offsite=${summary.offsiteUploaded} durationMs=${Math.max(0, Math.round(summary.durationMs))}`;
-    return this.sendHeartbeat(this.heartbeatUrl, {
+    return this.sendHeartbeat(buildHealthchecksUrl(this.heartbeatUrl), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       body,
@@ -241,7 +224,7 @@ export class BackupMonitor {
         });
         await this.sendHeartbeat(targetUrl, { method: 'GET' });
       } else {
-        await this.sendHeartbeat(`${this.heartbeatUrl}/fail`, {
+        await this.sendHeartbeat(buildHealthchecksUrl(this.heartbeatUrl, 'fail'), {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
           body: errorText,
@@ -265,17 +248,11 @@ export class BackupMonitor {
         component: 'backup',
         skipWebhook: true,
       });
-      await this.observability.close?.(3_000);
-    } else if (this.webhookSender) {
-      await this.webhookSender.send({
-        event: 'backup_failed',
-        severity: 'critical',
-        title: 'Falha no backup criptografado',
-        summary: errorText,
-        bypassCooldown: true,
-        metadata: { component: 'backup' },
-      });
     }
+  }
+
+  public async close(timeoutMs: number = 3_000): Promise<void> {
+    await this.observability?.close?.(timeoutMs);
   }
 
   private async sendHeartbeat(url: string, init: RequestInit): Promise<boolean> {

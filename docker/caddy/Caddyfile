@@ -11,9 +11,9 @@
 		-Server
 	}
 
-	# API-only routes (always proxied to NestJS/Fastify API)
+	# API-only routes (always proxied to NestJS/Fastify API, including /healthz for external uptime monitors)
 	@api_only {
-		path /auth /auth/* /installment-purchases /installment-purchases/* /dashboard /dashboard/* /imported-documents /imported-documents/* /import-batches /import-batches/* /share-invitations /share-invitations/* /shared-transactions /shared-transactions/* /shared-balances /shared-balances/* /settlements /settlements/*
+		path /healthz /auth /auth/* /installment-purchases /installment-purchases/* /dashboard /dashboard/* /imported-documents /imported-documents/* /import-batches /import-batches/* /share-invitations /share-invitations/* /shared-transactions /shared-transactions/* /shared-balances /shared-balances/* /settlements /settlements/*
 	}
 
 	# Dual paths shared between browser SPA navigation (Accept: text/html) and JSON API calls (ADR-0009)

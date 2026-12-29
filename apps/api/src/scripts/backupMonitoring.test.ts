@@ -27,6 +27,24 @@ describe('Backup Monitoring — Dead-Man Switch & Failure Alerts (#17)', () => {
       ),
     ).toThrow(/HTTPS/);
 
+    expect(() =>
+      parseBackupMonitoringConfig(
+        {
+          BACKUP_HEARTBEAT_URL: 'ftp://ntfy/bianchi',
+        },
+        'production',
+      ),
+    ).toThrow(/http:\/\/ or https:\/\//);
+
+    expect(() =>
+      parseBackupMonitoringConfig(
+        {
+          ALERT_WEBHOOK_URL: 'file://localhost/etc/passwd',
+        },
+        'development',
+      ),
+    ).toThrow(/http:\/\/ or https:\/\//);
+
     const internalProd = parseBackupMonitoringConfig(
       {
         BACKUP_HEARTBEAT_URL: 'http://uptime-kuma:3001/api/push/abc123',
@@ -59,7 +77,7 @@ describe('Backup Monitoring — Dead-Man Switch & Failure Alerts (#17)', () => {
 
     const monitor = new BackupMonitor(
       {
-        heartbeatUrl: 'https://hc-ping.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/',
+        heartbeatUrl: 'https://hc-ping.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/?create=1',
         heartbeatMode: 'healthchecks',
         environment: 'production',
       },
@@ -72,15 +90,16 @@ describe('Backup Monitoring — Dead-Man Switch & Failure Alerts (#17)', () => {
       storageObjectCount: 5,
       offsiteUploaded: true,
     });
+    await monitor.close();
 
     expect(sent).toBe(true);
     expect(calls).toHaveLength(2);
     expect(calls[0]).toEqual({
-      url: 'https://hc-ping.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/start',
+      url: 'https://hc-ping.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/start?create=1',
       method: 'GET',
       body: undefined,
     });
-    expect(calls[1]?.url).toBe('https://hc-ping.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+    expect(calls[1]?.url).toBe('https://hc-ping.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee?create=1');
     expect(calls[1]?.method).toBe('POST');
     expect(calls[1]?.body).toContain('objects=5');
     expect(calls[1]?.body).toContain('offsite=true');

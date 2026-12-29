@@ -10,27 +10,34 @@ export interface OperationalAlertInput {
   metadata?: Record<string, string | number | boolean | undefined>;
 }
 
-export interface ServerErrorReportInput {
-  error: unknown;
+export interface ErrorReportContext {
   requestId?: string;
   errorCode?: string;
   statusCode?: number;
   method?: string;
   path?: string;
   component?: string;
+}
+
+export interface ServerErrorReportInput extends ErrorReportContext {
+  error: unknown;
   skipWebhook?: boolean;
 }
 
 export interface ObservabilityPort {
-  notifyAlert(input: OperationalAlertInput): Promise<void>;
+  /**
+   * Sends an operational alert notification. Returns `false` only when delivery was attempted and failed
+   * (allowing monitors to retry on the next tick). Returns `true` when delivered or when no channel is configured.
+   */
+  notifyAlert(input: OperationalAlertInput): Promise<boolean>;
   reportServerError(input: ServerErrorReportInput): Promise<void>;
-  flush?(timeoutMs?: number): Promise<void>;
   close?(timeoutMs?: number): Promise<void>;
 }
 
 export class NoopObservabilityService implements ObservabilityPort {
-  public async notifyAlert(): Promise<void> {}
+  public async notifyAlert(): Promise<boolean> {
+    return true;
+  }
   public async reportServerError(): Promise<void> {}
-  public async flush(): Promise<void> {}
   public async close(): Promise<void> {}
 }
