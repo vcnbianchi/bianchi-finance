@@ -15,7 +15,7 @@ const TEST_DATABASE_URL =
   process.env.DATABASE_TEST_URL ??
   'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
-describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero SQL Views)', () => {
+describe('Dashboard BFF — NestJS + Query Ports Composition Integration (Zero SQL Views)', () => {
   const pool = new Pool({
     connectionString: TEST_DATABASE_URL,
     connectionTimeoutMillis: 3000,
@@ -91,7 +91,6 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
     const aliceFood = aliceCats.find((c) => c.name === 'Alimentação')!;
     const bobLeisure = bobCats.find((c) => c.name === 'Lazer')!;
 
-    // 1. Income R$ 5.000,00
     await app.inject({
       method: 'POST',
       url: '/transactions',
@@ -105,7 +104,6 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
       },
     });
 
-    // 2. Shared expense R$ 200,00 (Alice 100 / Bob 100) + proportional refund R$ 20,00 (Alice -10 / Bob -10)
     const sharedTx = (
       await app.inject({
         method: 'POST',
@@ -165,7 +163,6 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
       },
     });
 
-    // 3. Card expense R$ 150,00 + Transfer R$ 1.000,00 + Statement payment R$ 100,00
     const cardTx = (
       await app.inject({
         method: 'POST',
@@ -210,7 +207,6 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
       },
     });
 
-    // Query Alice's April 2026 dashboard
     const aliceDashRes = await app.inject({
       method: 'GET',
       url: '/dashboard?year=2026&month=4',
@@ -219,7 +215,6 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
     expect(aliceDashRes.statusCode).toBe(200);
     const aliceDash = aliceDashRes.json() as DashboardResponse;
 
-    // Alice's effective expense = 9000 (her net shared share) + 15000 (card) = 24000
     expect(aliceDash.monthlySummary).toEqual({
       totalIncomeCents: 500000,
       totalExpenseCents: 24000,
@@ -233,13 +228,11 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
         transactionCount: 2,
       },
     ]);
-    // Alice receivable from Bob = 9000
     expect(aliceDash.totalReceivableCents).toBe(9000);
     expect(aliceDash.totalPayableCents).toBe(0);
     expect(aliceDash.statements).toHaveLength(1);
     expect(aliceDash.statements[0]!.remainingBalanceCents).toBe(5000);
 
-    // Query Bob's April 2026 dashboard -> sees ONLY his R$ 90,00 net share under Bob's private category "Lazer"
     const bobDashRes = await app.inject({
       method: 'GET',
       url: '/dashboard?year=2026&month=4',
@@ -262,7 +255,6 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
     ]);
     expect(bobDash.totalPayableCents).toBe(9000);
 
-    // Validation check: partial query params fail with 400
     const badQuery = await app.inject({
       method: 'GET',
       url: '/dashboard?year=abc&month=4',

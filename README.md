@@ -10,7 +10,7 @@ Aplicação web de gestão financeira pessoal, pertencente à **suíte Bianchi**
 
 ## Status Atual
 
-- **Arquitetura e stack:** Monólito Modular em monorepo único com `Turborepo` (`Node.js LTS`, `TypeScript`, `NestJS` sobre `FastifyAdapter` em Clean/Hexagonal Architecture de 4 camadas, `Drizzle ORM`, `React`, `Vite`, `Fluent UI React` da Microsoft, `PostgreSQL` como camada de integridade estrutural, storage S3 privado com `MinIO` local, `Docker Compose` e `mise-en-place`).
+- **Arquitetura e stack:** Monólito Modular orientado a **DDD (13 módulos por agregado + BFF explícito em `bff/dashboard`)** em monorepo único com `Turborepo` (`Node.js LTS`, `TypeScript`, `NestJS` sobre `FastifyAdapter` em Clean/Hexagonal Architecture de 4 camadas, `Drizzle ORM`, `React`, `Vite`, `Fluent UI React` da Microsoft, `PostgreSQL` como camada de integridade estrutural, storage S3 privado com `MinIO` local, `Docker Compose` e `mise-en-place`).
 - **Acompanhamento de tarefas:** todas as tarefas, melhorias e pendências são gerenciadas exclusivamente no **GitHub Issues** (ver [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md)).
 
 ## Desenvolvimento com Agentes de IA

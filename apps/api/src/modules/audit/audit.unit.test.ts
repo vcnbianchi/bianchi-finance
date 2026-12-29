@@ -1,6 +1,8 @@
+import { ANONYMIZED_USER_LABEL } from '@bianchi-finance/shared';
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '../../shared/domain/errors/domainError.js';
 import { RecordAuditEntryUseCase } from './application/use-cases/recordAuditEntryUseCase.js';
+import { anonymizeAuditChanges } from './domain/services/auditAnonymizer.js';
 import { InMemoryAuditEntryRepository } from './infrastructure/repositories/inMemoryAuditEntryRepository.js';
 
 describe('Audit Module — RecordAuditEntryUseCase (unit, in-memory)', () => {
@@ -40,5 +42,35 @@ describe('Audit Module — RecordAuditEntryUseCase (unit, in-memory)', () => {
     ).rejects.toBeInstanceOf(ValidationError);
 
     expect(repository.listAll()).toHaveLength(0);
+  });
+
+  it('scrubs deleted user PII from audit changes cleanly', () => {
+    const { changed, next } = anonymizeAuditChanges(
+      {
+        ownerPrivate: { financialAccountId: { before: 'acc-1', after: 'acc-2' } },
+        shares: [
+          {
+            shareId: 's1',
+            participantUserId: 'u-del',
+            displayName: 'Alice Secret',
+            invitedEmail: 'alice@example.com',
+            role: 'owner',
+            visibilityScope: 'full',
+            shareAmountCentsBefore: null,
+            shareAmountCentsAfter: 5000,
+          },
+        ],
+      },
+      'u-del',
+      'alice secret',
+      'alice@example.com',
+      true,
+    );
+
+    expect(changed).toBe(true);
+    expect(next.ownerPrivate).toBeUndefined();
+    expect(next.shares![0]!.displayName).toBe(ANONYMIZED_USER_LABEL);
+    expect(next.shares![0]!.participantUserId).toBeNull();
+    expect(next.shares![0]!.invitedEmail).toBeUndefined();
   });
 });

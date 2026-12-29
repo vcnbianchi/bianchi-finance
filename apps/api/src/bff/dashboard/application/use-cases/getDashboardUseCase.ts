@@ -1,11 +1,11 @@
 import { DEFAULT_CURRENCY_CODE, type DashboardResponse } from '@bianchi-finance/shared';
+import type { AccountPort } from '../../../../modules/accounts/index.js';
+import type { CategoryPort } from '../../../../modules/categories/index.js';
+import type { SettlementQueryPort } from '../../../../modules/settlements/index.js';
+import type { StatementPort } from '../../../../modules/statements/index.js';
+import type { TransactionSharePort } from '../../../../modules/transaction-shares/index.js';
+import type { TransactionQueryPort } from '../../../../modules/transactions/index.js';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
-import type { AccountPort } from '../../../accounts/index.js';
-import type { CategoryPort } from '../../../categories/index.js';
-import type { SettlementQueryPort } from '../../../settlements/index.js';
-import type { StatementPort } from '../../../statements/index.js';
-import type { TransactionSharePort } from '../../../transaction-shares/index.js';
-import type { TransactionQueryPort } from '../../../transactions/index.js';
 import {
   aggregateMonthlyDashboardMetrics,
   computeGuestEffectiveAmountCents,

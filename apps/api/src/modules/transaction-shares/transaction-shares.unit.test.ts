@@ -1,7 +1,5 @@
-import { ANONYMIZED_USER_LABEL } from '@bianchi-finance/shared';
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '../../shared/domain/errors/domainError.js';
-import { anonymizeAuditChanges } from '../audit/domain/services/auditAnonymizer.js';
 import {
   authorizeSharedTransactionAccess,
   projectAuditEntries,
@@ -281,7 +279,7 @@ describe('TransactionShares Domain — Authorizer & FieldProjector (SEC-04)', ()
   });
 });
 
-describe('TransactionShares Domain — Split Policy & Audit PII Scrubbing', () => {
+describe('TransactionShares Domain — Split Policy', () => {
   it('validates exact split sums and computes automatic remaining splits accurately', () => {
     expect(() =>
       validateSplitShares(1000, 'equal', [
@@ -308,35 +306,5 @@ describe('TransactionShares Domain — Split Policy & Audit PII Scrubbing', () =
       ],
     );
     expect(remaining.map((r) => r.shareAmountCents)).toEqual([500, 500]);
-  });
-
-  it('scrubs deleted user PII from audit changes cleanly', () => {
-    const { changed, next } = anonymizeAuditChanges(
-      {
-        ownerPrivate: { financialAccountId: { before: 'acc-1', after: 'acc-2' } },
-        shares: [
-          {
-            shareId: 's1',
-            participantUserId: 'u-del',
-            displayName: 'Alice Secret',
-            invitedEmail: 'alice@example.com',
-            role: 'owner',
-            visibilityScope: 'full',
-            shareAmountCentsBefore: null,
-            shareAmountCentsAfter: 5000,
-          },
-        ],
-      },
-      'u-del',
-      'alice secret',
-      'alice@example.com',
-      true,
-    );
-
-    expect(changed).toBe(true);
-    expect(next.ownerPrivate).toBeUndefined();
-    expect(next.shares![0]!.displayName).toBe(ANONYMIZED_USER_LABEL);
-    expect(next.shares![0]!.participantUserId).toBeNull();
-    expect(next.shares![0]!.invitedEmail).toBeUndefined();
   });
 });

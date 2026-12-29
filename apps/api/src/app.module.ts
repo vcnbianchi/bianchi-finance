@@ -1,5 +1,6 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Pool } from 'pg';
+import { DashboardBffModule } from './bff/dashboard/index.js';
 import type { DatabaseClient } from './db/client.js';
 import { AccountsModule } from './modules/accounts/index.js';
 import { AuditModule } from './modules/audit/index.js';
@@ -16,7 +17,6 @@ import {
   type ImportedDocumentsModuleOptions,
 } from './modules/imported-documents/index.js';
 import { InstallmentPurchasesModule } from './modules/installment-purchases/index.js';
-import { ReportingModule } from './modules/reporting/index.js';
 import { SettlementsModule } from './modules/settlements/index.js';
 import { StatementsModule } from './modules/statements/index.js';
 import { TransactionSharesModule } from './modules/transaction-shares/index.js';
@@ -52,7 +52,7 @@ export class AppModule {
         ImportBatchesModule.forRoot(options.importBatches),
         TransactionSharesModule,
         SettlementsModule,
-        ReportingModule,
+        DashboardBffModule,
       ],
       controllers: [HealthController],
     };

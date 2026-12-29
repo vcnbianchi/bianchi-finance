@@ -24,8 +24,8 @@ export interface EffectivePersonalEntry {
 }
 
 /**
- * Single TypeScript source of truth for Effective Amount (docs/GLOSSARY.md & ADR-0006),
- * replacing PostgreSQL VIEW `v_effective_personal_transactions`.
+ * Single TypeScript source of truth for Effective Amount (docs/GLOSSARY.md, ADR-0006 & ADR-0007),
+ * replacing legacy PostgreSQL VIEW `v_effective_personal_transactions`.
  */
 export function computeOwnerEffectiveAmountCents(input: OwnerEffectiveAmountInput): number {
   if (!input.isShared) {
@@ -53,7 +53,7 @@ export function computeGuestEffectiveAmountCents(input: GuestEffectiveAmountInpu
 
 /**
  * Aggregates Monthly Cashflow Summary and Monthly Expenses by Category from Effective Personal Entries,
- * replacing PostgreSQL VIEWs `v_monthly_cashflow_summary` and `v_monthly_expenses_by_category` (ADR-0006).
+ * replacing legacy PostgreSQL VIEWs `v_monthly_cashflow_summary` and `v_monthly_expenses_by_category` (ADR-0006).
  */
 export function aggregateMonthlyDashboardMetrics(
   entries: readonly EffectivePersonalEntry[],

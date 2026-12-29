@@ -1,24 +1,36 @@
 import { Module } from '@nestjs/common';
-import type { Clock } from '../../../shared/application/ports/clock.js';
-import { CLOCK } from '../../../shared/infrastructure/database/databaseTokens.js';
-import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
-import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../categories/index.js';
+import {
+  ACCOUNT_PORT,
+  AccountsModule,
+  type AccountPort,
+} from '../../../modules/accounts/index.js';
+import {
+  CATEGORY_PORT,
+  CategoriesModule,
+  type CategoryPort,
+} from '../../../modules/categories/index.js';
 import {
   SETTLEMENT_QUERY_PORT,
   SettlementsModule,
   type SettlementQueryPort,
-} from '../../settlements/index.js';
-import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
+} from '../../../modules/settlements/index.js';
+import {
+  STATEMENT_PORT,
+  StatementsModule,
+  type StatementPort,
+} from '../../../modules/statements/index.js';
 import {
   TRANSACTION_SHARE_PORT,
   TransactionSharesModule,
   type TransactionSharePort,
-} from '../../transaction-shares/index.js';
+} from '../../../modules/transaction-shares/index.js';
 import {
   TRANSACTION_QUERY_PORT,
   TransactionsModule,
   type TransactionQueryPort,
-} from '../../transactions/index.js';
+} from '../../../modules/transactions/index.js';
+import type { Clock } from '../../../shared/application/ports/clock.js';
+import { CLOCK } from '../../../shared/infrastructure/database/databaseTokens.js';
 import { GetDashboardUseCase } from '../application/use-cases/getDashboardUseCase.js';
 import { DashboardController } from '../presentation/controllers/dashboard.controller.js';
 
@@ -65,4 +77,4 @@ import { DashboardController } from '../presentation/controllers/dashboard.contr
     },
   ],
 })
-export class ReportingModule {}
+export class DashboardBffModule {}

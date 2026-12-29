@@ -5,9 +5,8 @@ import {
   computeOwnerEffectiveAmountCents,
 } from './domain/services/effectiveAmountCalculator.js';
 
-describe('Reporting Domain — Effective Amount Calculator (ADR-0006)', () => {
+describe('Dashboard BFF — Effective Amount Calculator (ADR-0006 / ADR-0007)', () => {
   it('computes private and shared owner/guest effective amounts identically to legacy v_effective_personal_transactions', () => {
-    // Private expense R$ 200 with R$ 50 adjustment -> R$ 150
     expect(
       computeOwnerEffectiveAmountCents({
         type: 'expense',
@@ -18,7 +17,6 @@ describe('Reporting Domain — Effective Amount Calculator (ADR-0006)', () => {
       }),
     ).toBe(15000);
 
-    // Shared expense R$ 300 with R$ 30 proportional refund and R$ 90 non-owner net confirmed share -> R$ 180
     expect(
       computeOwnerEffectiveAmountCents({
         type: 'expense',
@@ -29,7 +27,6 @@ describe('Reporting Domain — Effective Amount Calculator (ADR-0006)', () => {
       }),
     ).toBe(18000);
 
-    // Guest confirmed share R$ 100 with R$ 10 proportional refund -> R$ 90
     expect(
       computeGuestEffectiveAmountCents({
         type: 'expense',
@@ -38,7 +35,6 @@ describe('Reporting Domain — Effective Amount Calculator (ADR-0006)', () => {
       }),
     ).toBe(9000);
 
-    // Shared income R$ 200 with R$ 60 guest confirmed share -> Owner R$ 140, Guest R$ 60
     expect(
       computeOwnerEffectiveAmountCents({
         type: 'income',

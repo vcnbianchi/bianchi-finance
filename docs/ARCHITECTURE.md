@@ -1,14 +1,15 @@
 # Arquitetura do Sistema — Bianchi Finance
 
-Este documento registra a **arquitetura e pilha tecnológica aprovadas** em 2026-12-21 para o **Bianchi Finance**, com base em [`docs/PRODUCT.md`](./PRODUCT.md), [`docs/GLOSSARY.md`](./GLOSSARY.md), [`docs/specs/MVP.md`](./specs/MVP.md) e nas ADRs em [`docs/adr/`](./adr/).
+Este documento registra a **arquitetura e pilha tecnológica vigentes** do **Bianchi Finance**, com base em [`docs/PRODUCT.md`](./PRODUCT.md), [`docs/GLOSSARY.md`](./GLOSSARY.md), [`docs/specs/MVP.md`](./specs/MVP.md) e nas ADRs em [`docs/adr/`](./adr/).
 
 ---
 
 ## 1. Visão Geral e Estilo Arquitetural
 
-- **Estilo:** **Monólito Modular** em um **único monorepo Git** gerenciado com **Turborepo** e **`pnpm` workspaces** (contendo Frontend, Backend e pacotes compartilhados no mesmo repositório, nunca repositórios separados).
-- **Independência de fornecedores:** toda a stack usa tecnologias consolidadas e open-source, sem dependência obrigatória de provedores proprietários de hospedagem, autenticação ou banco de dados.
-- **Execução local padronizada:** **Docker + Docker Compose** para infraestrutura local (`postgres`, `minio`, serviços da aplicação) e **`mise` (`mise-en-place`)** para padronizar versões de runtimes e ferramentas locais (como Node.js LTS) no ambiente de desenvolvimento.
+- **Estilo:** **Monólito Modular orientado a DDD (Domain-Driven Design) com Clean/Hexagonal Architecture estrita de 4 camadas** em um **único monorepo Git** gerenciado com **Turborepo** e **`pnpm` workspaces** (Frontend, Backend e pacotes compartilhados no mesmo repositório).
+- **BFF apenas onde estritamente necessário (`ADR-0007`):** endpoints de domínio são servidos diretamente pelos respectivos módulos DDD; composições multi-domínio somente-leitura vivem isoladas em `apps/api/src/bff/` (atualmente apenas `apps/api/src/bff/dashboard/` para `GET /dashboard`).
+- **Independência de fornecedores:** toda a stack usa tecnologias consolidadas e open-source, sem lock-in de hospedagem, autenticação ou banco de dados.
+- **Execução local padronizada:** **Docker + Docker Compose** para infraestrutura local (`postgres`, `minio`, serviços da aplicação) e **`mise` (`mise-en-place`)** para padronizar versões de runtimes e ferramentas locais (Node.js LTS).
 
 ---
 
@@ -16,74 +17,114 @@ Este documento registra a **arquitetura e pilha tecnológica aprovadas** em 2026
 
 | Camada | Decisão Aprovada | Observações |
 | ------ | ---------------- | ----------- |
-| **Backend** | **Node.js (LTS) + TypeScript + NestJS (`@nestjs/platform-fastify`) + Drizzle ORM** | Clean/Hexagonal Architecture estrita de 4 camadas por módulo (`domain`, `application`, `infrastructure`, `presentation`), validação via Zod (`ZodValidationPipe`), `UnitOfWork` (`AsyncLocalStorage`) e migrações SQL versionadas. |
-| **Frontend** | **React + TypeScript + Vite + Fluent UI React (Microsoft)** | SPA em `pt-BR` dentro do mesmo monorepo usando o **Fluent UI Design System** (biblioteca oficial de componentes React da Microsoft), sem lock-in de plataforma de hospedagem. **Prototipagem opcional no Paper (sob demanda)** (`Bianchi Finance` — https://app.paper.design/file/01MADG619V6Y1TM392KW46VN85/Pa1): recomendada para telas novas ou mudanças visuais complexas; quando usada, manter **1 artboard canônico por tela real do Frontend**, alterar in-place com reversão rápida e **revalidar o estado atual do artboard** antes de implementar em código. |
-| **Banco de Dados** | **PostgreSQL** | Camada core de integridade estrutural e consistência transacional (`CHECK`, `FK`, índices únicos parciais, triggers de imutabilidade, ACID e futuro RLS); cálculos financeiros centralizados em TypeScript + Drizzle. |
+| **Backend** | **Node.js (LTS) + TypeScript + NestJS (`@nestjs/platform-fastify`) + Drizzle ORM** | 13 módulos DDD por agregado (`apps/api/src/modules/`) + 1 BFF explícito (`apps/api/src/bff/dashboard/`), cada um em 4 camadas estritas (`domain`, `application`, `infrastructure`, `presentation`), validação via Zod (`ZodValidationPipe`), `UnitOfWork` (`AsyncLocalStorage`) e migrações SQL versionadas. |
+| **Frontend** | **React + TypeScript + Vite + Fluent UI React (Microsoft)** | SPA em `pt-BR` dentro do mesmo monorepo usando o **Fluent UI Design System** (Microsoft), sem lock-in de hospedagem. **Prototipagem opcional no Paper (sob demanda)** (`Bianchi Finance` — https://app.paper.design/file/01MADG619V6Y1TM392KW46VN85/Pa1): manter **1 artboard canônico por tela real**, editar in-place com reversão rápida e revalidar antes de codificar. |
+| **Banco de Dados** | **PostgreSQL** | Camada core de integridade estrutural e consistência transacional (`CHECK`, `FK`, índices únicos parciais, triggers de imutabilidade na tabela `audit`, ACID); zero `VIEW`s SQL de regra de negócio (`ADR-0006`). |
 | **Autenticação** | **Sessões próprias em banco (`Argon2id` + cookie `HttpOnly`/`Secure`/`SameSite=Lax`)** | Sem dependência de provedores externos; revogação imediata no logout. |
 | **Storage de PDFs** | **Interface `FileStoragePort` + protocolo S3 (`MinIO` no Docker local → qualquer S3 compatível em produção)** | Bucket 100% privado; download exclusivamente autenticado pelo backend. |
-| **Extração de PDFs** | **Interface `DocumentExtractorPort` (extrator determinístico local na M2)** | Totalmente desacoplado do domínio financeiro; substituível no futuro (OCR/serviço externo). |
-| **Assincronismo** | **Síncrono na M2 com `Import Batch` stateful** | Preparado para fila baseada em PostgreSQL (ex.: `pg-boss`) quando surgir demanda de OCR pesado. |
-| **Testes** | **Vitest (unitários + integração com PostgreSQL real) + Playwright (E2E)** | Foco em comportamento externo, cálculos em centavos e testes negativos de autorização. |
+| **Extração de PDFs** | **Interface `DocumentExtractorPort` (extrator determinístico local)** | Totalmente desacoplado do domínio financeiro; substituível no futuro (OCR/serviço externo). |
+| **Testes** | **Vitest (unitários + integração com PostgreSQL 17 e MinIO reais) + Playwright (E2E)** | Foco em comportamento externo, cálculos em centavos, fronteiras arquiteturais (ESLint DAG) e testes negativos de autorização. |
 | **Observabilidade** | **Logs estruturados JSON (Pino) com redação de dados sensíveis + `/health`** | `request_id` por requisição; proibição de logar senhas, tokens, PDFs ou payloads financeiros sensíveis. |
 | **Deploy** | **Docker / Containers atrás de proxy reverso com HTTPS (TLS)** | Portável para VPS ou qualquer plataforma de containers. |
 | **Backup e Recuperação** | **`pg_dump` diário criptografado + backup/versionamento do bucket S3 privado** | Com testes periódicos de restauração em ambiente isolado. |
 
 ---
 
-## 3. PostgreSQL como Camada Core de Integridade Estrutural (`ADR-0006`)
+## 3. PostgreSQL como Camada Core de Integridade Estrutural (`ADR-0006` e `ADR-0007`)
 
-Todas as regras de negócio, validações e cálculos financeiros (incluindo **Effective Amount**, saldos de **Financial Account**, resumos de **Statement** e saldos entre participantes) possuem **fonte única tipada em TypeScript + Drizzle**, encapsulada nos respectivos módulos. O **PostgreSQL** atua como camada core de integridade estrutural e defesa em profundidade:
+Todas as regras de negócio, validações e cálculos financeiros (incluindo **Effective Amount**, saldos de `accounts`, resumos de `statements` e saldos entre participantes) possuem **fonte única tipada em TypeScript + Drizzle**, encapsulada nos módulos DDD e no BFF de leitura. O **PostgreSQL** atua como camada core de integridade estrutural e defesa em profundidade:
 
-- **Constraints nativas:** `CHECK` constraints para invariantes financeiras (ex.: valores positivos quando aplicável, códigos de moeda válidos, dia de fechamento/vencimento entre 1 e 31, estados permitidos), `NOT NULL`, `FOREIGN KEY` com políticas explícitas de integridade referencial.
-- **Unicidade e prevenção de duplicidade:** índices únicos parciais (`UNIQUE ... WHERE ...`) para evitar duplicação de confirmação de `Import Batch`, reprocessamento acidental de itens e conflitos de `Transaction Share` por participante.
-- **Triggers de imutabilidade e índices orientados a consulta:** proteção em nível de banco contra exclusão/alteração indevida de `Audit Entry` e índices compostos alinhados aos filtros de consulta (`owner_user_id`, período, conta/cartão, categoria).
-- **Transações ACID (`UnitOfWork` via `AsyncLocalStorage`):** operações compostas (confirmar `Import Batch`, criar `Installment Purchase`, registrar `Settlement`, excluir `Category` com reatribuição) executadas atomicamente entre múltiplos repositórios.
+- **Constraints nativas:** `CHECK` constraints para invariantes financeiras (valores positivos em centavos, `currency_code = 'BRL'`, dias de fechamento/vencimento entre 1 e 31, estados permitidos), `NOT NULL` e `FOREIGN KEY`.
+- **Unicidade e prevenção de duplicidade:** índices únicos parciais (`UNIQUE ... WHERE ...`) para idempotência de confirmação de `Import Batch`, unicidade de faturas por mês/cartão e unicidade de `Transaction Share` por participante.
+- **Triggers de imutabilidade:** proteção em nível de banco na tabela `audit` contra `UPDATE`/`DELETE` indevido (permitindo apenas anonimização controlada via LGPD).
+- **Transações ACID (`UnitOfWork` via `AsyncLocalStorage`):** operações compostas executadas atomicamente entre múltiplos repositórios e subscribers de eventos in-process.
+- **Nomenclatura canônica das tabelas (`ADR-0007`, migration `0021`):** `users`, `sessions`, `audit`, `accounts`, `cards`, `categories`, `statements`, `transactions`, `installment_purchases`, `expense_adjustments`, `imported_documents`, `import_batches`, `import_batch_items`, `transaction_shares` e `settlements`.
 
 ---
 
-## 4. Módulos do Monólito Modular (`ADR-0005`)
+## 4. 13 Módulos DDD por Agregado + BFF Explícito (`ADR-0005` e `ADR-0007`)
 
-Cada módulo segue **Clean/Hexagonal Architecture estrita de 4 camadas** (`domain`, `application`, `infrastructure`, `presentation`) com repositórios abstratos por entidade e propriedade exclusiva sobre suas tabelas Drizzle:
+Não existem módulos guarda-chuva (`ledger`, `documents`, `sharing`, `reporting` foram eliminados). Cada agregado possui seu próprio módulo em `apps/api/src/modules/` com **4 camadas estritas** (`domain`, `application`, `infrastructure`, `presentation`), propriedade exclusiva sobre suas tabelas Drizzle, zero joins SQL entre tabelas de domínios diferentes, zero `forwardRef` e um **DAG acíclico validado estaticamente pelo ESLint** (`eslint.config.mjs`):
 
-- **`ledger` é o núcleo independente:** nunca depende de `sharing`.
-- **Coordenação de escrita entre módulos:** eventos de domínio síncronos in-process dentro da mesma transação (`UserRegistered`, `AccountDeletionRequested`, `ExpenseAdjustmentRecorded`).
-- **Leitura no `reporting`:** exclusivamente via *Query Ports* públicas expostas por `ledger` e `sharing`.
-- **Módulo de suporte `audit`:** dono de `audit_entries`, expondo `AuditLogPort` para os demais módulos.
+| # | Módulo (`apps/api/src/modules/`) | Tabela(s) PostgreSQL | Rotas HTTP Principais | Papel no Domínio |
+| - | -------------------------------- | -------------------- | --------------------- | ---------------- |
+| 1 | `auth` | `users`, `sessions` | `/auth/*` | Identidade, Sessões e Ciclo de Vida de Conta |
+| 2 | `audit` | `audit` | *(via `AuditLogPort`)* | Trilha de Auditoria Imutável (Suporte) |
+| 3 | `accounts` | `accounts` | `/accounts/*` | Contas Financeiras e Cálculo de Saldo via `AccountBalanceFlowRegistry` |
+| 4 | `cards` | `cards` | `/cards/*` | Cartões de Crédito (`BillingCycle` VO) |
+| 5 | `categories` | `categories` | `/categories/*` | Categorias Privadas e Exclusão Segura via `CategoryUsageRegistry` |
+| 6 | `statements` | `statements` | `/cards/:id/statements` | Faturas Mensais e Reconciliação via `StatementFlowRegistry` |
+| 7 | `transactions` | `transactions` | `/transactions/*` | Lançamentos Financeiros, Transferências e Pagamentos de Fatura |
+| 8 | `installment-purchases` | `installment_purchases` | `/installment-purchases/*` | Compras Parceladas e Geração de Parcelas |
+| 9 | `expense-adjustments` | `expense_adjustments` | `/transactions/:id/adjustments` | Estornos e Reembolsos |
+| 10 | `imported-documents` | `imported_documents` | `/imported-documents/*` | Armazenamento Seguro de PDFs (`FileStoragePort`) |
+| 11 | `import-batches` | `import_batches` + `import_batch_items` | `/imported-documents/:id/import-batch`, `/import-batches/*` | Extração, Revisão, Duplicidade e Confirmação Idempotente (`DocumentExtractorPort`) |
+| 12 | `transaction-shares` | `transaction_shares` | `/transactions/:id/share`, `/share-invitations/*`, `/shared-transactions/*` | Divisão Compartilhada (`PercentageBps` e `SplitAllocation` VOs), Authorizer + Field Projector |
+| 13 | `settlements` | `settlements` | `/shared-balances`, `/settlements/*` | Acertos entre Participantes e Saldo Líquido entre Pessoas |
+
+**Camada BFF explícita (`apps/api/src/bff/`):**
+- `apps/api/src/bff/dashboard/` (`DashboardBffModule`, `GET /dashboard`): compõe visão consolidada mensal e **Effective Amount** lendo **exclusivamente** por *Query Ports* públicas (`AccountPort`, `CategoryPort`, `StatementPort`, `TransactionQueryPort`, `TransactionSharePort`, `SettlementQueryPort`). O ESLint bloqueia tanto `modules/* -> bff/*` quanto `bff/* -> drizzle-orm/schema`.
 
 ```mermaid
 flowchart LR
-  User["Navegador Web (React + Vite)"] -->|"HTTPS + Cookie HttpOnly"| Api["Monolito Modular (NestJS + FastifyAdapter)"]
+  User["Navegador Web (React + Vite)"] -->|"HTTPS + Cookie HttpOnly"| Api["Monolito Modular DDD (NestJS + FastifyAdapter)"]
 
-  subgraph Modulos["Modulos (Clean Architecture 4 Camadas)"]
-    Auth["Identity & Access\n(Sessoes, Argon2id, Conta)"]
-    Ledger["Ledger & Accounts\n(Nucleo independente:\nContas, Cartoes, Faturas,\nTransacoes, Categorias, Ajustes)"]
-    Sharing["Sharing & Settlements\n(Shares, Convites, Authorizer,\nField Projector, Acertos)"]
-    Import["Document Import\n(Import Batch, Deteccao\nde Duplicidade)"]
-    Report["Reporting\n(Dashboard via Query Ports)"]
-    Audit["Audit (Suporte)\n(AuditLogPort, audit_entries)"]
+  subgraph BFF["Camada BFF Explicita (Somente Leitura via Query Ports)"]
+    Dash["bff/dashboard\n(GET /dashboard +\nEffective Amount)"]
   end
 
-  Api --> Auth
-  Api --> Ledger
-  Api --> Sharing
-  Api --> Import
-  Api --> Report
+  subgraph Core["Nucleo Financeiro (7 Modulos DDD)"]
+    Acc["accounts"]
+    Card["cards"]
+    Cat["categories"]
+    Stmt["statements"]
+    Tx["transactions"]
+    Inst["installment-purchases"]
+    Adj["expense-adjustments"]
+  end
 
-  Auth -.->|"Eventos in-tx"| Ledger
-  Auth -.->|"Eventos in-tx"| Import
-  Auth -.->|"Eventos in-tx"| Sharing
-  Ledger -.->|"Eventos in-tx"| Sharing
-  Report -->|"Query Ports"| Ledger
-  Report -->|"Query Ports"| Sharing
+  subgraph Docs["Importacao de Documentos (2 Modulos DDD)"]
+    ImpDoc["imported-documents"]
+    ImpBatch["import-batches"]
+  end
 
-  Import -->|"DocumentExtractorPort\n(Substituivel)"| Extractor["Extrator de PDF\n(Deterministico local na M2)"]
-  Import -->|"FileStoragePort\n(Substituivel)"| Storage["Storage Privado S3\n(MinIO local / S3 prod)"]
+  subgraph Collab["Compartilhamento e Acertos (2 Modulos DDD)"]
+    Shares["transaction-shares"]
+    Settle["settlements"]
+  end
 
-  Auth --> DB[("PostgreSQL\n(Integridade, Indices, ACID)")]
-  Ledger --> DB
-  Sharing --> DB
-  Import --> DB
-  Audit --> DB
+  subgraph Support["Identidade e Suporte (2 Modulos DDD)"]
+    Auth["auth"]
+    Audit["audit"]
+  end
+
+  Api --> Dash
+  Api --> Core
+  Api --> Docs
+  Api --> Collab
+  Api --> Support
+
+  Dash -->|"Query Ports"| Core
+  Dash -->|"Query Ports"| Collab
+  Stmt --> Card
+  Tx --> Acc
+  Tx --> Card
+  Tx --> Cat
+  Tx --> Stmt
+  Inst --> Tx
+  Adj --> Tx
+  ImpBatch --> ImpDoc
+  ImpBatch --> Tx
+  Shares --> Tx
+  Settle --> Shares
+  Settle --> Acc
+
+  Auth -.->|"DomainEventBus in-tx"| Core
+  Auth -.->|"DomainEventBus in-tx"| Docs
+  Auth -.->|"DomainEventBus in-tx"| Collab
+
+  ImpDoc -->|"FileStoragePort"| Storage["Storage Privado S3\n(MinIO local / S3 prod)"]
+  ImpBatch -->|"DocumentExtractorPort"| Extractor["Extrator de PDF\n(Deterministico local)"]
 ```
 
 ---
@@ -92,21 +133,21 @@ flowchart LR
 
 ### 5.1 Isolamento por Usuário e Permissões Assimétricas (`ADR-0001`)
 - Toda entidade privada possui `owner_user_id` obrigatório e toda consulta exige o `userId` autenticado.
-- Em transações compartilhadas, uma camada central de **Authorizer + Field Projector** no servidor filtra os campos antes de serializar respostas da API e registros de `Audit Entry`:
+- Em transações compartilhadas (`transaction-shares`), uma camada central de **Authorizer + Field Projector** no servidor filtra os campos antes de serializar respostas da API e registros de `audit`:
   - `Owner`: visão completa (incluindo conta, cartão, PDF e notas privadas).
   - `Editor`: apenas campos compartilhados (descrição, data, valor total, participantes e divisão) + sua própria `Category` e notas privadas.
   - `Viewer (full)`: leitura dos campos compartilhados + sua própria `Category` e notas privadas.
   - `Viewer (restricted)`: apenas descrição, data, quem compartilhou e sua própria cota + sua própria `Category` e notas privadas.
 
-### 5.2 Estratégia Segura para Uploads (`Imported Document`)
-- Autenticação obrigatória; validação de tamanho máximo (ex.: 10 MB), MIME type e assinatura binária (*magic bytes* `%PDF-`).
-- Armazenamento sob chave UUID aleatória (nunca o nome original do arquivo) em bucket 100% privado sem URL pública.
+### 5.2 Estratégia Segura para Uploads (`imported-documents`)
+- Autenticação obrigatória; validação de tamanho máximo (10 MB), MIME type e assinatura binária (*magic bytes* `%PDF-`).
+- Armazenamento sob chave UUID aleatória em bucket 100% privado sem URL pública.
 - Download exclusivamente via endpoint autenticado validando `document.owner_user_id === currentUser.id`.
-- Exclusão manual do PDF remove o binário do storage e preserva intactas as `Transaction` já confirmadas.
+- Exclusão manual do PDF remove o binário do storage, dispara `ImportedDocumentDeletedEvent` (cancelando lotes ainda abertos em `import-batches`) e preserva intactas as `transactions` já confirmadas.
 
 ### 5.3 Prevenção de Duplicidade de Lançamentos (3 Camadas)
 1. **Hash `SHA-256` por usuário:** alerta imediato se o mesmo PDF já foi enviado anteriormente.
-2. **Heurística assistida no `Import Batch`:** compara itens extraídos com transações existentes (valor exato em centavos + janela de data + conta/cartão ou descrição similar) e sinaliza `possible_duplicate` para decisão humana explícita (*Importar*, *Ignorar* ou *Vincular*).
+2. **Heurística assistida no `import-batches`:** compara itens extraídos com transações existentes (valor exato em centavos + janela de data ±3 dias + conta/cartão ou descrição similar) e sinaliza `possible_duplicate` para decisão humana explícita (*Importar*, *Ignorar* ou *Vincular*).
 3. **Idempotência de confirmação + constraints no PostgreSQL:** chave de idempotência na confirmação do lote e índices únicos parciais impedem gravação dupla por reenvio ou clique repetido.
 
 ---
@@ -115,39 +156,39 @@ flowchart LR
 
 ```mermaid
 erDiagram
-  USER ||--o{ SESSION : "has"
-  USER ||--o{ FINANCIAL_ACCOUNT : "owns"
-  USER ||--o{ CREDIT_CARD : "owns"
-  USER ||--o{ CATEGORY : "owns"
-  USER ||--o{ IMPORTED_DOCUMENT : "uploads privately"
-  USER ||--o{ IMPORT_BATCH : "reviews"
+  USERS ||--o{ SESSIONS : "has"
+  USERS ||--o{ ACCOUNTS : "owns"
+  USERS ||--o{ CARDS : "owns"
+  USERS ||--o{ CATEGORIES : "owns"
+  USERS ||--o{ IMPORTED_DOCUMENTS : "uploads privately"
+  USERS ||--o{ IMPORT_BATCHES : "reviews"
 
-  CREDIT_CARD ||--o{ STATEMENT : "generates monthly"
-  CREDIT_CARD ||--o{ INSTALLMENT_PURCHASE : "tracks"
-  INSTALLMENT_PURCHASE ||--o{ TRANSACTION : "splits into installments"
+  CARDS ||--o{ STATEMENTS : "generates monthly"
+  CARDS ||--o{ INSTALLMENT_PURCHASES : "tracks"
+  INSTALLMENT_PURCHASES ||--o{ TRANSACTIONS : "splits into installments"
 
-  FINANCIAL_ACCOUNT ||--o{ TRANSACTION : "records"
-  STATEMENT ||--o{ TRANSACTION : "groups"
-  CATEGORY ||--o{ TRANSACTION : "classifies owner view"
-  IMPORTED_DOCUMENT ||--o{ IMPORT_BATCH : "parsed into"
-  IMPORT_BATCH ||--o{ IMPORT_BATCH_ITEM : "contains"
-  IMPORT_BATCH_ITEM |o--o| TRANSACTION : "creates or links"
+  ACCOUNTS ||--o{ TRANSACTIONS : "records"
+  STATEMENTS ||--o{ TRANSACTIONS : "groups"
+  CATEGORIES ||--o{ TRANSACTIONS : "classifies owner view"
+  IMPORTED_DOCUMENTS ||--o{ IMPORT_BATCHES : "parsed into"
+  IMPORT_BATCHES ||--o{ IMPORT_BATCH_ITEMS : "contains"
+  IMPORT_BATCH_ITEMS |o--o| TRANSACTIONS : "creates or links"
 
-  TRANSACTION ||--o{ TRANSACTION_SHARE : "shared via"
-  USER |o--o{ TRANSACTION_SHARE : "participates"
-  CATEGORY |o--o{ TRANSACTION_SHARE : "classifies participant view"
+  TRANSACTIONS ||--o{ TRANSACTION_SHARES : "shared via"
+  USERS |o--o{ TRANSACTION_SHARES : "participates"
+  CATEGORIES |o--o{ TRANSACTION_SHARES : "classifies participant view"
 
-  USER ||--o{ SETTLEMENT : "pays or receives"
-  FINANCIAL_ACCOUNT ||--o{ SETTLEMENT : "moves balance"
+  USERS ||--o{ SETTLEMENTS : "pays or receives"
+  ACCOUNTS ||--o{ SETTLEMENTS : "moves balance"
 
-  TRANSACTION ||--o{ AUDIT_ENTRY : "tracks changes"
-  TRANSACTION |o--o{ TRANSACTION : "refund or reimbursement of"
+  TRANSACTIONS ||--o{ AUDIT : "tracks changes"
+  TRANSACTIONS ||--o{ EXPENSE_ADJUSTMENTS : "refund or reimbursement of"
 ```
 
 *Invariantes centrais do modelo:*
 - Todo valor monetário usa inteiro em centavos (`amount_cents BIGINT`) + `currency_code CHAR(3)` (`BRL` na v1).
-- `TRANSACTION_SHARE` registra `participant_user_id` (ou `invited_email` enquanto pendente), `role`, `visibility_scope`, `invitation_status`, `share_amount_cents` e `category_id` privado do participante.
-- `IMPORTED_DOCUMENT` registra `owner_user_id`, `storage_key` (UUID), `sha256_hash` e `deleted_at`.
+- `transaction_shares` registra `participant_user_id` (ou `invited_email_normalized` enquanto pendente), `role`, `visibility_scope`, `invitation_status`, `share_amount_cents` e `category_id` privado do participante.
+- `imported_documents` registra `owner_user_id`, `storage_key` (UUID), `sha256_hash` e `deleted_at`.
 
 ---
 
@@ -157,3 +198,4 @@ erDiagram
 - [`0004-decoupled-pdf-extraction-and-s3-private-storage.md`](./adr/0004-decoupled-pdf-extraction-and-s3-private-storage.md): extração de PDF isolada atrás de `DocumentExtractorPort` e armazenamento privado atrás de `FileStoragePort` compatível com S3 (MinIO local).
 - [`0005-nestjs-fastify-clean-architecture-modular-monolith.md`](./adr/0005-nestjs-fastify-clean-architecture-modular-monolith.md): monólito modular com **NestJS (`FastifyAdapter`)**, Clean/Hexagonal Architecture estrita de 4 camadas por módulo, Zod, `UnitOfWork` (`AsyncLocalStorage`) e eventos síncronos in-process (substitui a antiga `0002`).
 - [`0006-postgresql-integrity-layer-and-typescript-calculations.md`](./adr/0006-postgresql-integrity-layer-and-typescript-calculations.md): PostgreSQL como camada de integridade estrutural/ACID sem `VIEW`s SQL de regra de negócio, cálculos financeiros centralizados em TypeScript + Drizzle e autenticação própria por sessões em banco (substitui a antiga `0003`).
+- [`0007-ddd-aggregate-modules-explicit-bff-and-table-renames.md`](./adr/0007-ddd-aggregate-modules-explicit-bff-and-table-renames.md): decomposição em 13 módulos DDD por agregado (extermínio de `ledger`, `documents`, `sharing` e `reporting`), isolamento do BFF explícito (`apps/api/src/bff/dashboard/`), reforço de DDD tático (`AggregateRoot`, `BillingCycle`, `PercentageBps`, `SplitAllocation`), DAG acíclico validado por ESLint e renomeação canônica de tabelas (`accounts`, `cards`, `audit`) e rotas (`/accounts`, `/cards`).

@@ -15,7 +15,7 @@ const FRAMEWORK_AND_ORM_PATTERNS = {
     '@aws-sdk/*',
   ],
   message:
-    'Domain and application layers must not depend on NestJS, Fastify, Drizzle, pg, or external SDKs (ADR-0005).',
+    'Domain and application layers must not depend on NestJS, Fastify, Drizzle, pg, or external SDKs (ADR-0005 / ADR-0007).',
 };
 
 const DOMAIN_FORBIDDEN_LAYERS = {
@@ -28,7 +28,7 @@ const DOMAIN_FORBIDDEN_LAYERS = {
     '../presentation/**',
   ],
   message:
-    'Domain layer must not import from application, infrastructure, or presentation layers (ADR-0005).',
+    'Domain layer must not import from application, infrastructure, or presentation layers (ADR-0005 / ADR-0007).',
 };
 
 const APPLICATION_FORBIDDEN_LAYERS = {
@@ -39,58 +39,94 @@ const APPLICATION_FORBIDDEN_LAYERS = {
     '../presentation/**',
   ],
   message:
-    'Application layer must not import from infrastructure or presentation layers (ADR-0005).',
+    'Application layer must not import from infrastructure or presentation layers (ADR-0005 / ADR-0007).',
 };
 
+const ALL_DDD_MODULES = [
+  'audit',
+  'auth',
+  'accounts',
+  'cards',
+  'categories',
+  'statements',
+  'transactions',
+  'installment-purchases',
+  'expense-adjustments',
+  'imported-documents',
+  'import-batches',
+  'transaction-shares',
+  'settlements',
+];
+
+const MODULE_INTERNAL_LAYERS = ['domain', 'application', 'infrastructure', 'presentation'];
+
 const CROSS_MODULE_INTERNAL_PATTERNS = {
-  group: [
-    '../../../modules/*/{domain,application,infrastructure,presentation}/**',
-    '../../../../modules/*/{domain,application,infrastructure,presentation}/**',
-    '../../{auth,audit,accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments,documents,imported-documents,import-batches,sharing,transaction-shares,settlements,reporting}/{domain,application,infrastructure,presentation}/**',
-    '../../../{auth,audit,accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments,documents,imported-documents,import-batches,sharing,transaction-shares,settlements,reporting}/{domain,application,infrastructure,presentation}/**',
-  ],
+  group: ALL_DDD_MODULES.flatMap((mod) =>
+    MODULE_INTERNAL_LAYERS.flatMap((layer) => [
+      `../../../modules/${mod}/${layer}/**`,
+      `../../../../modules/${mod}/${layer}/**`,
+      `../../${mod}/${layer}/**`,
+      `../../../${mod}/${layer}/**`,
+      `../${mod}/${layer}/**`,
+    ]),
+  ),
   message:
     'Cross-module imports must go through the target module public index.ts only (ADR-0005 / ADR-0007).',
 };
 
-const CORE_NO_SHARING = {
-  group: [
-    '**/sharing/**',
-    '**/sharing',
-    '../sharing/**',
-    '../../sharing/**',
-    '**/transaction-shares/**',
-    '**/transaction-shares',
-    '**/settlements/**',
-    '**/settlements',
-  ],
-  message: 'Core financial modules must never import from sharing/transaction-shares/settlements (ADR-0007).',
+const MODULES_NO_BFF = {
+  group: ['**/bff/**', '**/bff', '../bff/**', '../../bff/**', '../../../bff/**', '../../../../bff/**'],
+  message: 'Domain modules must never import from the BFF composition layer (ADR-0007).',
 };
 
-const AUTH_NO_DOMAIN_MODULES = {
+const BFF_NO_DIRECT_SCHEMA = {
   group: [
-    '**/accounts/**',
-    '**/cards/**',
-    '**/statements/**',
-    '**/categories/**',
-    '**/transactions/**',
-    '**/installment-purchases/**',
-    '**/expense-adjustments/**',
-    '**/documents/**',
-    '**/imported-documents/**',
-    '**/import-batches/**',
-    '**/sharing/**',
-    '**/transaction-shares/**',
-    '**/settlements/**',
+    'drizzle-orm',
+    'drizzle-orm/*',
+    'pg',
+    '**/schema',
+    '**/schema.js',
+    '**/db/schema*',
   ],
   message:
-    'Auth must coordinate with other modules via DomainEventBus rather than direct imports (ADR-0005 / ADR-0007).',
+    'BFF modules must compose data strictly via public Query Ports from domain modules, never direct Drizzle schemas (ADR-0007).',
 };
 
-const REPORTING_NO_DIRECT_SCHEMA = {
-  group: ['drizzle-orm', 'drizzle-orm/*', '**/schema', '**/schema.js', '**/legacySchema*'],
-  message:
-    'Reporting must read through public Query Ports from owning modules instead of direct Drizzle schemas (ADR-0005).',
+/**
+ * Explicit acyclic DAG of permitted inter-module dependencies across the 13 DDD aggregate modules (ADR-0007).
+ * Any module not listed under a module's allowed dependencies is statically blocked by ESLint.
+ * @type {Record<string, string[]>}
+ */
+const ALLOWED_MODULE_DEPS = {
+  audit: [],
+  auth: [],
+  accounts: ['auth'],
+  cards: ['auth'],
+  categories: ['auth'],
+  statements: ['auth', 'cards'],
+  transactions: ['auth', 'audit', 'accounts', 'cards', 'categories', 'statements'],
+  'installment-purchases': ['auth', 'cards', 'categories', 'statements', 'transactions'],
+  'expense-adjustments': ['auth', 'accounts', 'cards', 'statements', 'transactions'],
+  'imported-documents': ['auth'],
+  'import-batches': [
+    'auth',
+    'audit',
+    'accounts',
+    'cards',
+    'categories',
+    'statements',
+    'transactions',
+    'imported-documents',
+  ],
+  'transaction-shares': [
+    'auth',
+    'audit',
+    'categories',
+    'statements',
+    'transactions',
+    'expense-adjustments',
+  ],
+  settlements: ['auth', 'accounts', 'transactions', 'transaction-shares'],
 };
 
 /**
@@ -103,7 +139,66 @@ function restrictImports(patterns) {
   };
 }
 
+/**
+ * Builds the forbidden cross-module import pattern for a given DDD module based on ALLOWED_MODULE_DEPS.
+ * @param {string} moduleName
+ */
+function buildDagRestrictionFor(moduleName) {
+  const allowed = new Set(ALLOWED_MODULE_DEPS[moduleName] ?? []);
+  const forbidden = ALL_DDD_MODULES.filter((target) => target !== moduleName && !allowed.has(target));
+  if (forbidden.length === 0) return null;
+
+  return {
+    group: forbidden.flatMap((target) => [
+      `../${target}`,
+      `../${target}/**`,
+      `../../${target}`,
+      `../../${target}/**`,
+      `../../../${target}`,
+      `../../../${target}/**`,
+      `**/modules/${target}`,
+      `**/modules/${target}/**`,
+    ]),
+    message: `Module "${moduleName}" violates the acyclic DDD dependency DAG (ADR-0007). Allowed targets: [${[...allowed].join(', ')}].`,
+  };
+}
+
 const API_APPS = 'api';
+
+const perModuleDagConfigs = ALL_DDD_MODULES.flatMap((moduleName) => {
+  const dagRule = buildDagRestrictionFor(moduleName);
+  const extra = dagRule ? [MODULES_NO_BFF, dagRule] : [MODULES_NO_BFF];
+
+  return [
+    {
+      files: [`apps/${API_APPS}/src/modules/${moduleName}/domain/**/*.ts`],
+      rules: restrictImports([
+        FRAMEWORK_AND_ORM_PATTERNS,
+        DOMAIN_FORBIDDEN_LAYERS,
+        CROSS_MODULE_INTERNAL_PATTERNS,
+        ...extra,
+      ]),
+    },
+    {
+      files: [`apps/${API_APPS}/src/modules/${moduleName}/application/**/*.ts`],
+      rules: restrictImports([
+        FRAMEWORK_AND_ORM_PATTERNS,
+        APPLICATION_FORBIDDEN_LAYERS,
+        CROSS_MODULE_INTERNAL_PATTERNS,
+        ...extra,
+      ]),
+    },
+    {
+      files: [`apps/${API_APPS}/src/modules/${moduleName}/{infrastructure,presentation}/**/*.ts`],
+      rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, ...extra]),
+    },
+    {
+      files: [`apps/${API_APPS}/src/modules/${moduleName}/*.ts`],
+      ignores: [`apps/${API_APPS}/src/modules/${moduleName}/*.integration.test.ts`],
+      rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, ...extra]),
+    },
+  ];
+});
 
 export default defineConfig(
   {
@@ -131,104 +226,39 @@ export default defineConfig(
   // Shared Kernel layer purity
   {
     files: [`apps/${API_APPS}/src/shared/domain/**/*.ts`],
-    rules: restrictImports([FRAMEWORK_AND_ORM_PATTERNS, DOMAIN_FORBIDDEN_LAYERS]),
+    rules: restrictImports([FRAMEWORK_AND_ORM_PATTERNS, DOMAIN_FORBIDDEN_LAYERS, MODULES_NO_BFF]),
   },
   {
     files: [`apps/${API_APPS}/src/shared/application/**/*.ts`],
-    rules: restrictImports([FRAMEWORK_AND_ORM_PATTERNS, APPLICATION_FORBIDDEN_LAYERS]),
+    rules: restrictImports([
+      FRAMEWORK_AND_ORM_PATTERNS,
+      APPLICATION_FORBIDDEN_LAYERS,
+      MODULES_NO_BFF,
+    ]),
   },
-  // Default module layer boundaries (all modules)
+  // 13 DDD Aggregate Modules — 4-layer purity + public barrel + full acyclic DAG + no BFF
+  ...perModuleDagConfigs,
+  // Explicit BFF Composition Layer (apps/api/src/bff/*) — 4-layer purity + public Query Ports only
   {
-    files: [`apps/${API_APPS}/src/modules/*/domain/**/*.ts`],
+    files: [`apps/${API_APPS}/src/bff/*/domain/**/*.ts`],
     rules: restrictImports([
       FRAMEWORK_AND_ORM_PATTERNS,
       DOMAIN_FORBIDDEN_LAYERS,
       CROSS_MODULE_INTERNAL_PATTERNS,
+      BFF_NO_DIRECT_SCHEMA,
     ]),
   },
   {
-    files: [`apps/${API_APPS}/src/modules/*/application/**/*.ts`],
+    files: [`apps/${API_APPS}/src/bff/*/application/**/*.ts`],
     rules: restrictImports([
       FRAMEWORK_AND_ORM_PATTERNS,
       APPLICATION_FORBIDDEN_LAYERS,
       CROSS_MODULE_INTERNAL_PATTERNS,
+      BFF_NO_DIRECT_SCHEMA,
     ]),
   },
   {
-    files: [`apps/${API_APPS}/src/modules/*/{infrastructure,presentation}/**/*.ts`],
-    rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS]),
-  },
-  // Module-specific architectural invariants (merged with layer rules so nothing is shadowed)
-  {
-    files: [
-      `apps/${API_APPS}/src/modules/{accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments}/domain/**/*.ts`,
-    ],
-    rules: restrictImports([
-      FRAMEWORK_AND_ORM_PATTERNS,
-      DOMAIN_FORBIDDEN_LAYERS,
-      CROSS_MODULE_INTERNAL_PATTERNS,
-      CORE_NO_SHARING,
-    ]),
-  },
-  {
-    files: [
-      `apps/${API_APPS}/src/modules/{accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments}/application/**/*.ts`,
-    ],
-    rules: restrictImports([
-      FRAMEWORK_AND_ORM_PATTERNS,
-      APPLICATION_FORBIDDEN_LAYERS,
-      CROSS_MODULE_INTERNAL_PATTERNS,
-      CORE_NO_SHARING,
-    ]),
-  },
-  {
-    files: [
-      `apps/${API_APPS}/src/modules/{accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments}/{infrastructure,presentation}/**/*.ts`,
-    ],
-    rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, CORE_NO_SHARING]),
-  },
-  {
-    files: [`apps/${API_APPS}/src/modules/auth/domain/**/*.ts`],
-    rules: restrictImports([
-      FRAMEWORK_AND_ORM_PATTERNS,
-      DOMAIN_FORBIDDEN_LAYERS,
-      CROSS_MODULE_INTERNAL_PATTERNS,
-      AUTH_NO_DOMAIN_MODULES,
-    ]),
-  },
-  {
-    files: [`apps/${API_APPS}/src/modules/auth/application/**/*.ts`],
-    rules: restrictImports([
-      FRAMEWORK_AND_ORM_PATTERNS,
-      APPLICATION_FORBIDDEN_LAYERS,
-      CROSS_MODULE_INTERNAL_PATTERNS,
-      AUTH_NO_DOMAIN_MODULES,
-    ]),
-  },
-  {
-    files: [`apps/${API_APPS}/src/modules/auth/{infrastructure,presentation}/**/*.ts`],
-    rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, AUTH_NO_DOMAIN_MODULES]),
-  },
-  {
-    files: [`apps/${API_APPS}/src/modules/reporting/domain/**/*.ts`],
-    rules: restrictImports([
-      FRAMEWORK_AND_ORM_PATTERNS,
-      DOMAIN_FORBIDDEN_LAYERS,
-      CROSS_MODULE_INTERNAL_PATTERNS,
-      REPORTING_NO_DIRECT_SCHEMA,
-    ]),
-  },
-  {
-    files: [`apps/${API_APPS}/src/modules/reporting/application/**/*.ts`],
-    rules: restrictImports([
-      FRAMEWORK_AND_ORM_PATTERNS,
-      APPLICATION_FORBIDDEN_LAYERS,
-      CROSS_MODULE_INTERNAL_PATTERNS,
-      REPORTING_NO_DIRECT_SCHEMA,
-    ]),
-  },
-  {
-    files: [`apps/${API_APPS}/src/modules/reporting/{infrastructure,presentation}/**/*.ts`],
-    rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, REPORTING_NO_DIRECT_SCHEMA]),
+    files: [`apps/${API_APPS}/src/bff/*/{infrastructure,presentation}/**/*.ts`],
+    rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, BFF_NO_DIRECT_SCHEMA]),
   },
 );
