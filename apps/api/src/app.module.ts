@@ -6,11 +6,15 @@ import { AuditModule } from './modules/audit/index.js';
 import { AuthModule, type AuthModuleConfig } from './modules/auth/index.js';
 import { CardsModule } from './modules/cards/index.js';
 import { CategoriesModule } from './modules/categories/index.js';
-import {
-  DocumentsModule,
-  type DocumentsModuleOptions,
-} from './modules/documents/index.js';
 import { ExpenseAdjustmentsModule } from './modules/expense-adjustments/index.js';
+import {
+  ImportBatchesModule,
+  type ImportBatchesModuleOptions,
+} from './modules/import-batches/index.js';
+import {
+  ImportedDocumentsModule,
+  type ImportedDocumentsModuleOptions,
+} from './modules/imported-documents/index.js';
 import { InstallmentPurchasesModule } from './modules/installment-purchases/index.js';
 import { ReportingModule } from './modules/reporting/index.js';
 import { SharingModule } from './modules/sharing/index.js';
@@ -23,7 +27,8 @@ export interface AppModuleOptions {
   pool: Pool;
   db?: DatabaseClient['db'];
   auth: AuthModuleConfig;
-  documents?: DocumentsModuleOptions;
+  importedDocuments?: ImportedDocumentsModuleOptions;
+  importBatches?: ImportBatchesModuleOptions;
 }
 
 @Module({})
@@ -42,7 +47,8 @@ export class AppModule {
         TransactionsModule,
         InstallmentPurchasesModule,
         ExpenseAdjustmentsModule,
-        DocumentsModule.forRoot(options.documents),
+        ImportedDocumentsModule.forRoot(options.importedDocuments),
+        ImportBatchesModule.forRoot(options.importBatches),
         SharingModule,
         ReportingModule,
       ],

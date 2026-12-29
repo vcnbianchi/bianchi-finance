@@ -10,7 +10,8 @@ import type { Pool } from 'pg';
 import { AppModule } from './app.module.js';
 import { createLoggerOptions } from './config/logger.js';
 import * as schema from './db/schema.js';
-import type { DocumentExtractorPort, FileStoragePort } from './modules/documents/index.js';
+import type { DocumentExtractorPort } from './modules/import-batches/index.js';
+import type { FileStoragePort } from './modules/imported-documents/index.js';
 import { GlobalExceptionFilter } from './shared/presentation/filters/globalExceptionFilter.js';
 
 export interface BuildAppOptions {
@@ -46,8 +47,10 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
         authRateLimitMax: options.authRateLimitMax ?? 10,
         authRateLimitWindowMs: options.authRateLimitWindowMs ?? 60_000,
       },
-      documents: {
+      importedDocuments: {
         fileStorage: options.fileStorage,
+      },
+      importBatches: {
         documentExtractor: options.documentExtractor,
       },
     }),

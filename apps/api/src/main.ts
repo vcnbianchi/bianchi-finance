@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { buildApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { createDatabaseClient } from './db/client.js';
-import { CleanupAbandonedImportBatchesUseCase } from './modules/documents/index.js';
+import { CleanupAbandonedImportBatchesUseCase } from './modules/import-batches/index.js';
 
 const ABANDONED_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours (DP-03)
 
