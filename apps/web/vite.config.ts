@@ -4,6 +4,13 @@ import { defineConfig } from 'vite';
 const apiTarget = process.env.VITE_API_URL ?? 'http://localhost:3333';
 const devPort = Number(process.env.VITE_PORT ?? 5173);
 
+function bypassHtmlNavigation(req: { headers?: { accept?: string } }): string | undefined {
+  if (req.headers?.accept?.includes('text/html')) {
+    return '/index.html';
+  }
+  return undefined;
+}
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -12,26 +19,31 @@ export default defineConfig({
       '/health': {
         target: apiTarget,
         changeOrigin: true,
+        bypass: bypassHtmlNavigation,
       },
       '/auth': {
         target: apiTarget,
         changeOrigin: true,
       },
-      '/financial-accounts': {
+      '/accounts': {
         target: apiTarget,
         changeOrigin: true,
+        bypass: bypassHtmlNavigation,
       },
-      '/credit-cards': {
+      '/cards': {
         target: apiTarget,
         changeOrigin: true,
+        bypass: bypassHtmlNavigation,
       },
       '/categories': {
         target: apiTarget,
         changeOrigin: true,
+        bypass: bypassHtmlNavigation,
       },
       '/transactions': {
         target: apiTarget,
         changeOrigin: true,
+        bypass: bypassHtmlNavigation,
       },
       '/installment-purchases': {
         target: apiTarget,

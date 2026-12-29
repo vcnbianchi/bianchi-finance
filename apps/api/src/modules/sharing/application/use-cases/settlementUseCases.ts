@@ -8,8 +8,9 @@ import {
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
 import { NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
+import type { AccountPort } from '../../../accounts/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
-import type { LedgerSharingPort } from '../../../ledger/index.js';
+import type { TransactionPort } from '../../../transactions/index.js';
 import { Settlement } from '../../domain/entities/settlement.js';
 import type { SettlementRepository } from '../../domain/repositories/settlementRepository.js';
 import type { TransactionShareRepository } from '../../domain/repositories/transactionShareRepository.js';
@@ -23,7 +24,7 @@ export class ParticipantBalanceService {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
     private readonly settlementRepository: SettlementRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly userDirectoryPort: UserDirectoryPort,
   ) {}
 
@@ -34,7 +35,7 @@ export class ParticipantBalanceService {
     ]);
 
     const txIds = Array.from(new Set(confirmedShares.map((s) => s.transactionId)));
-    const txMap = await this.ledgerSharingPort.findTransactionsByIds(txIds);
+    const txMap = await this.transactionPort.findByIds(txIds);
 
     const shareContributions: ShareBalanceContribution[] = [];
     for (const share of confirmedShares) {
@@ -182,7 +183,8 @@ export class CreateSettlementUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
     private readonly settlementRepository: SettlementRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly accountPort: AccountPort,
+    private readonly transactionPort: TransactionPort,
     private readonly balanceService: ParticipantBalanceService,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
@@ -201,7 +203,7 @@ export class CreateSettlementUseCase {
     return this.unitOfWork.runInTransaction(async () => {
       if (input.transactionId) {
         // Lock parent transaction row first to serialize against DP-02 removal or logical cancellation.
-        const lockedTx = await this.ledgerSharingPort.lockTransactionForUpdate(input.transactionId);
+        const lockedTx = await this.transactionPort.lockByIdForUpdate(input.transactionId);
         if (!lockedTx || lockedTx.cancelledAt !== null) {
           throw new NotFoundError(
             'Transação compartilhada não encontrada para os participantes informados.',
@@ -237,7 +239,7 @@ export class CreateSettlementUseCase {
             input.actorUserId,
             input.counterpartyUserId,
           );
-          const candidateTxMap = await this.ledgerSharingPort.findTransactionsByIds(
+          const candidateTxMap = await this.transactionPort.findByIds(
             candidateShares.map((s) => s.transactionId),
           );
           const hasActiveSharedRelation = candidateShares.some((s) => {
@@ -256,7 +258,7 @@ export class CreateSettlementUseCase {
 
       const accountId = input.financialAccountId ?? null;
       if (accountId !== null) {
-        await this.ledgerSharingPort.assertAccountOwned(accountId, input.actorUserId);
+        await this.accountPort.assertOwned(accountId, input.actorUserId);
       }
 
       const payerUserId =
@@ -296,7 +298,7 @@ export class CreateSettlementUseCase {
 export class UpdateMySettlementAccountUseCase {
   constructor(
     private readonly settlementRepository: SettlementRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly accountPort: AccountPort,
     private readonly balanceService: ParticipantBalanceService,
     private readonly unitOfWork: UnitOfWork,
   ) {}
@@ -316,7 +318,7 @@ export class UpdateMySettlementAccountUseCase {
       }
 
       if (financialAccountId !== null) {
-        await this.ledgerSharingPort.assertAccountOwned(financialAccountId, actorUserId);
+        await this.accountPort.assertOwned(financialAccountId, actorUserId);
       }
 
       const isPayer = existing.payerUserId === actorUserId;

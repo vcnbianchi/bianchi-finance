@@ -2,23 +2,31 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { DomainEventBus } from '../../../shared/domain/events/domainEvent.js';
 import { DOMAIN_EVENT_BUS } from '../../../shared/infrastructure/database/databaseTokens.js';
 import {
+  ACCOUNT_BALANCE_FLOW_REGISTRY,
+  type AccountBalanceFlowRegistry,
+} from '../../accounts/index.js';
+import {
   ACCOUNT_DELETION_REQUESTED_EVENT,
   USER_REGISTERED_EVENT,
   type AccountDeletionRequestedEvent,
   type UserRegisteredEvent,
 } from '../../auth/index.js';
 import {
-  ACCOUNT_EXTERNAL_FLOW_REGISTRY,
+  CATEGORY_DELETED_EVENT,
+  CATEGORY_USAGE_REGISTRY,
+  type CategoryDeletedEvent,
+  type CategoryUsageRegistry,
+} from '../../categories/index.js';
+import {
   EXPENSE_ADJUSTMENT_RECORDED_EVENT,
-  LEDGER_CATEGORY_DELETED_EVENT,
-  LEDGER_TRANSACTION_CATEGORY_UPDATED_EVENT,
-  SHARED_TRANSACTION_GUARD_REGISTRY,
-  type AccountExternalFlowRegistry,
   type ExpenseAdjustmentRecordedEvent,
-  type LedgerCategoryDeletedEvent,
-  type LedgerTransactionCategoryUpdatedEvent,
-  type SharedTransactionGuardRegistry,
-} from '../../ledger/index.js';
+} from '../../expense-adjustments/index.js';
+import {
+  TRANSACTION_CATEGORY_UPDATED_EVENT,
+  TRANSACTION_DELETION_GUARD_REGISTRY,
+  type TransactionCategoryUpdatedEvent,
+  type TransactionDeletionGuardRegistry,
+} from '../../transactions/index.js';
 import {
   AnonymizeUserSharingOnAccountDeletionUseCase,
   ApplySharedExpenseAdjustmentUseCase,
@@ -27,22 +35,27 @@ import {
   SyncOwnerShareCategoryUseCase,
 } from '../application/use-cases/sharingEventUseCases.js';
 import {
-  SharingAccountExternalFlowAdapter,
-  SharingTransactionGuardAdapter,
+  SharingAccountFlowAdapter,
+  SharingCategoryUsageAdapter,
+  SharingTransactionDeletionGuardAdapter,
 } from './adapters/sharingLedgerPortAdapters.js';
 
 @Injectable()
 export class SharingEventSubscriber implements OnModuleInit {
   constructor(
     @Inject(DOMAIN_EVENT_BUS) private readonly eventBus: DomainEventBus,
-    @Inject(ACCOUNT_EXTERNAL_FLOW_REGISTRY)
-    private readonly externalFlowRegistry: AccountExternalFlowRegistry,
-    @Inject(SHARED_TRANSACTION_GUARD_REGISTRY)
-    private readonly sharedGuardRegistry: SharedTransactionGuardRegistry,
-    @Inject(SharingAccountExternalFlowAdapter)
-    private readonly externalFlowAdapter: SharingAccountExternalFlowAdapter,
-    @Inject(SharingTransactionGuardAdapter)
-    private readonly sharedGuardAdapter: SharingTransactionGuardAdapter,
+    @Inject(ACCOUNT_BALANCE_FLOW_REGISTRY)
+    private readonly accountFlowRegistry: AccountBalanceFlowRegistry,
+    @Inject(CATEGORY_USAGE_REGISTRY)
+    private readonly categoryUsageRegistry: CategoryUsageRegistry,
+    @Inject(TRANSACTION_DELETION_GUARD_REGISTRY)
+    private readonly txDeletionGuardRegistry: TransactionDeletionGuardRegistry,
+    @Inject(SharingAccountFlowAdapter)
+    private readonly accountFlowAdapter: SharingAccountFlowAdapter,
+    @Inject(SharingCategoryUsageAdapter)
+    private readonly categoryUsageAdapter: SharingCategoryUsageAdapter,
+    @Inject(SharingTransactionDeletionGuardAdapter)
+    private readonly txDeletionGuardAdapter: SharingTransactionDeletionGuardAdapter,
     @Inject(LinkPendingInvitationsOnUserRegisteredUseCase)
     private readonly linkPendingInvitations: LinkPendingInvitationsOnUserRegisteredUseCase,
     @Inject(ApplySharedExpenseAdjustmentUseCase)
@@ -56,9 +69,9 @@ export class SharingEventSubscriber implements OnModuleInit {
   ) {}
 
   public onModuleInit(): void {
-    // Register Sharing's adapters into Ledger's outgoing registries without coupling Ledger -> Sharing.
-    this.externalFlowRegistry.register(this.externalFlowAdapter);
-    this.sharedGuardRegistry.register(this.sharedGuardAdapter);
+    this.accountFlowRegistry.register(this.accountFlowAdapter);
+    this.categoryUsageRegistry.register(this.categoryUsageAdapter);
+    this.txDeletionGuardRegistry.register(this.txDeletionGuardAdapter);
 
     this.eventBus.subscribe<UserRegisteredEvent>(USER_REGISTERED_EVENT, async (event) => {
       await this.linkPendingInvitations.execute(
@@ -67,8 +80,6 @@ export class SharingEventSubscriber implements OnModuleInit {
       );
     });
 
-    // Priority 10: MUST run BEFORE Ledger cleanup (priority 50) & Documents cleanup (priority 90)
-    // so preserved shared transactions are detached before Ledger deletes remaining owned transactions.
     this.eventBus.subscribe<AccountDeletionRequestedEvent>(
       ACCOUNT_DELETION_REQUESTED_EVENT,
       async (event) => {
@@ -84,8 +95,8 @@ export class SharingEventSubscriber implements OnModuleInit {
       },
     );
 
-    this.eventBus.subscribe<LedgerTransactionCategoryUpdatedEvent>(
-      LEDGER_TRANSACTION_CATEGORY_UPDATED_EVENT,
+    this.eventBus.subscribe<TransactionCategoryUpdatedEvent>(
+      TRANSACTION_CATEGORY_UPDATED_EVENT,
       async (event) => {
         await this.syncOwnerShareCategory.execute(
           event.payload.ownerUserId,
@@ -95,15 +106,12 @@ export class SharingEventSubscriber implements OnModuleInit {
       },
     );
 
-    this.eventBus.subscribe<LedgerCategoryDeletedEvent>(
-      LEDGER_CATEGORY_DELETED_EVENT,
-      async (event) => {
-        await this.reassignShareCategory.execute(
-          event.payload.ownerUserId,
-          event.payload.deletedCategoryId,
-          event.payload.replacementCategoryId,
-        );
-      },
-    );
+    this.eventBus.subscribe<CategoryDeletedEvent>(CATEGORY_DELETED_EVENT, async (event) => {
+      await this.reassignShareCategory.execute(
+        event.payload.ownerUserId,
+        event.payload.deletedCategoryId,
+        event.payload.replacementCategoryId,
+      );
+    });
   }
 }

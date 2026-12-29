@@ -16,7 +16,7 @@ import {
 import { Email } from '../../../../shared/domain/value-objects/email.js';
 import type { AuditLogPort, StoredAuditShareDiff } from '../../../audit/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
-import type { LedgerSharingPort } from '../../../ledger/index.js';
+import type { TransactionPort } from '../../../transactions/index.js';
 import { TransactionShare } from '../../domain/entities/transactionShare.js';
 import type { TransactionShareRepository } from '../../domain/repositories/transactionShareRepository.js';
 import { projectShareInvitation } from '../../domain/services/fieldProjector.js';
@@ -41,7 +41,7 @@ export interface ShareTransactionInput {
 export class ShareTransactionUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly userDirectoryPort: UserDirectoryPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly loader: SharedTransactionLoader,
@@ -51,7 +51,7 @@ export class ShareTransactionUseCase {
 
   public async execute(input: ShareTransactionInput): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
-      const txRow = await this.ledgerSharingPort.findOwnedTransactionForUpdate(
+      const txRow = await this.transactionPort.findByIdAndOwnerForUpdate(
         input.transactionId,
         input.actorUserId,
       );
@@ -80,7 +80,7 @@ export class ShareTransactionUseCase {
         );
       }
 
-      const adjTotals = await this.ledgerSharingPort.getAdjustmentTotals(txRow.id);
+      const adjTotals = await this.transactionPort.getAdjustmentTotals(txRow.id);
       if (adjTotals.refundedCents > 0 || adjTotals.reimbursedCents > 0) {
         throw new ConflictError(
           'Esta despesa já possui estornos ou reembolsos registrados e não pode ser compartilhada posteriormente.',
@@ -149,7 +149,7 @@ export class ShareTransactionUseCase {
       const usersByEmail = await this.userDirectoryPort.findByNormalizedEmails(invitedEmails);
 
       const now = this.clock.now();
-      await this.ledgerSharingPort.markTransactionAsShared(txRow.id, input.splitRule, now);
+      await this.transactionPort.markAsShared(txRow.id, input.splitRule, now);
 
       const sharesToInsert: TransactionShare[] = [
         TransactionShare.create({
@@ -260,7 +260,7 @@ export type RespondToShareInvitationResult =
 export class RespondToShareInvitationUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly userDirectoryPort: UserDirectoryPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly loader: SharedTransactionLoader,
@@ -283,7 +283,7 @@ export class RespondToShareInvitationUseCase {
       }
 
       // Lock parent transaction row first for consistent lock ordering against cancelSharedTransaction / DELETE /transactions/:id.
-      const lockedTx = await this.ledgerSharingPort.lockTransactionForUpdate(
+      const lockedTx = await this.transactionPort.lockByIdForUpdate(
         shareRef.transactionId,
       );
       if (!lockedTx) {

@@ -42,7 +42,7 @@ describe('Sharing Module — NestJS + PostgreSQL Integration (Invites, SEC-04, D
     const aliceAcc = (
       await app.inject({
         method: 'POST',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: alice.mutationHeaders,
         payload: { name: 'Conta Alice', type: 'checking', initialBalanceCents: 100000 },
       })
@@ -212,7 +212,7 @@ describe('Sharing Module — NestJS + PostgreSQL Integration (Invites, SEC-04, D
     const aliceAcc = (
       await app.inject({
         method: 'POST',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: alice.mutationHeaders,
         payload: { name: 'Conta Alice', type: 'checking', initialBalanceCents: 100000 },
       })
@@ -414,7 +414,7 @@ describe('Sharing Module — NestJS + PostgreSQL Integration (Invites, SEC-04, D
     const aliceAcc = (
       await app.inject({
         method: 'POST',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: alice.mutationHeaders,
         payload: { name: 'Conta Alice', type: 'checking', initialBalanceCents: 100000 },
       })
@@ -423,7 +423,7 @@ describe('Sharing Module — NestJS + PostgreSQL Integration (Invites, SEC-04, D
     const bobAcc = (
       await app.inject({
         method: 'POST',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: bob.mutationHeaders,
         payload: { name: 'Conta Bob', type: 'checking', initialBalanceCents: 50000 },
       })
@@ -512,7 +512,7 @@ describe('Sharing Module — NestJS + PostgreSQL Integration (Invites, SEC-04, D
     const bobAccounts = (
       await app.inject({
         method: 'GET',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: { cookie: bob.cookie },
       })
     ).json().accounts as FinancialAccountDto[];
@@ -531,7 +531,7 @@ describe('Sharing Module — NestJS + PostgreSQL Integration (Invites, SEC-04, D
     const aliceAccounts = (
       await app.inject({
         method: 'GET',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: { cookie: alice.cookie },
       })
     ).json().accounts as FinancialAccountDto[];

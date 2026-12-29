@@ -39,7 +39,7 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
     const checking = (
       await app.inject({
         method: 'POST',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: alice.mutationHeaders,
         payload: {
           name: 'Conta Corrente',
@@ -53,7 +53,7 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
     const savings = (
       await app.inject({
         method: 'POST',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: alice.mutationHeaders,
         payload: {
           name: 'Poupança',
@@ -67,7 +67,7 @@ describe('Reporting Module — NestJS + Query Ports Dashboard Integration (Zero 
     const card = (
       await app.inject({
         method: 'POST',
-        url: '/credit-cards',
+        url: '/cards',
         headers: alice.mutationHeaders,
         payload: { name: 'Visa Infinite', brand: 'visa', closingDay: 10, dueDay: 20 },
       })

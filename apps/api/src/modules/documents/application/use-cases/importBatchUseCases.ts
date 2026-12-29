@@ -14,8 +14,12 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../../../shared/domain/errors/domainError.js';
+import type { AccountPort } from '../../../accounts/index.js';
 import type { AuditLogPort } from '../../../audit/index.js';
-import type { LedgerImportPort } from '../../../ledger/index.js';
+import type { CardPort } from '../../../cards/index.js';
+import type { CategoryPort } from '../../../categories/index.js';
+import type { StatementPort } from '../../../statements/index.js';
+import type { TransactionPort } from '../../../transactions/index.js';
 import {
   ABANDONED_BATCH_RETENTION_DAYS,
   ImportBatch,
@@ -112,7 +116,9 @@ export class CreateImportBatchUseCase {
     private readonly documentRepository: ImportedDocumentRepository,
     private readonly batchRepository: ImportBatchRepository,
     private readonly itemRepository: ImportBatchItemRepository,
-    private readonly ledgerImportPort: LedgerImportPort,
+    private readonly accountPort: AccountPort,
+    private readonly cardPort: CardPort,
+    private readonly transactionPort: TransactionPort,
     private readonly fileStorage: FileStoragePort,
     private readonly documentExtractor: DocumentExtractorPort,
     private readonly clock: Clock,
@@ -129,10 +135,12 @@ export class CreateImportBatchUseCase {
       );
     }
 
-    await this.ledgerImportPort.assertDestinationsOwned(input.ownerUserId, {
-      financialAccountId: defaultFinancialAccountId,
-      creditCardId: defaultCreditCardId,
-    });
+    if (defaultFinancialAccountId) {
+      await this.accountPort.assertOwned(defaultFinancialAccountId, input.ownerUserId);
+    }
+    if (defaultCreditCardId) {
+      await this.cardPort.assertOwned(defaultCreditCardId, input.ownerUserId);
+    }
 
     const doc = await this.documentRepository.findActiveByIdAndOwner(
       input.importedDocumentId,
@@ -212,7 +220,7 @@ export class CreateImportBatchUseCase {
       const minDate = addDaysIso(sortedDates[0]!, -DUPLICATE_DATE_WINDOW_DAYS);
       const maxDate = addDaysIso(sortedDates[sortedDates.length - 1]!, DUPLICATE_DATE_WINDOW_DAYS);
 
-      candidates = await this.ledgerImportPort.findDuplicateCandidates(input.ownerUserId, {
+      candidates = await this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
         minOccurredOn: minDate,
         maxOccurredOn: maxDate,
         amountCentsList: validated.items.map((item) => item.amountCents),
@@ -285,7 +293,7 @@ export class GetImportBatchDetailUseCase {
   constructor(
     private readonly batchRepository: ImportBatchRepository,
     private readonly itemRepository: ImportBatchItemRepository,
-    private readonly ledgerImportPort: LedgerImportPort,
+    private readonly transactionPort: TransactionPort,
   ) {}
 
   public async execute(ownerUserId: string, batchId: string): Promise<ImportBatchDetailDto> {
@@ -299,7 +307,7 @@ export class GetImportBatchDetailUseCase {
       .map((item) => item.candidateTransactionId)
       .filter((id): id is string => id !== null);
 
-    const candidatesMap = await this.ledgerImportPort.getTransactionsSummaryByIds(
+    const candidatesMap = await this.transactionPort.getSummariesByIds(
       ownerUserId,
       candidateIds,
     );
@@ -334,7 +342,10 @@ export class UpdateImportBatchItemUseCase {
   constructor(
     private readonly batchRepository: ImportBatchRepository,
     private readonly itemRepository: ImportBatchItemRepository,
-    private readonly ledgerImportPort: LedgerImportPort,
+    private readonly accountPort: AccountPort,
+    private readonly cardPort: CardPort,
+    private readonly categoryPort: CategoryPort,
+    private readonly transactionPort: TransactionPort,
     private readonly clock: Clock,
   ) {}
 
@@ -418,7 +429,7 @@ export class UpdateImportBatchItemUseCase {
     let nextCandidateTransactionId = existing.candidateTransactionId;
 
     if (matchingFieldsChanged) {
-      const candidates = await this.ledgerImportPort.findDuplicateCandidates(input.ownerUserId, {
+      const candidates = await this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
         minOccurredOn: addDaysIso(nextOccurredOn, -DUPLICATE_DATE_WINDOW_DAYS),
         maxOccurredOn: addDaysIso(nextOccurredOn, DUPLICATE_DATE_WINDOW_DAYS),
         amountCentsList: [nextAmountCents],
@@ -462,14 +473,18 @@ export class UpdateImportBatchItemUseCase {
       nextLinkedTransactionId = null;
     }
 
-    await this.ledgerImportPort.assertDestinationsOwned(input.ownerUserId, {
-      financialAccountId: nextFinancialAccountId,
-      creditCardId: nextCreditCardId,
-      categoryId: nextCategoryId,
-    });
+    if (nextFinancialAccountId) {
+      await this.accountPort.assertOwned(nextFinancialAccountId, input.ownerUserId);
+    }
+    if (nextCreditCardId) {
+      await this.cardPort.assertOwned(nextCreditCardId, input.ownerUserId);
+    }
+    if (nextCategoryId) {
+      await this.categoryPort.assertOwned(nextCategoryId, input.ownerUserId);
+    }
 
     if (nextAction === 'link' && nextLinkedTransactionId) {
-      await this.ledgerImportPort.assertOwnedTransactionForLinking(
+      await this.transactionPort.assertOwnedForLinking(
         input.ownerUserId,
         nextLinkedTransactionId,
       );
@@ -491,7 +506,7 @@ export class UpdateImportBatchItemUseCase {
     });
 
     const candidatesMap = updated.candidateTransactionId
-      ? await this.ledgerImportPort.getTransactionsSummaryByIds(input.ownerUserId, [
+      ? await this.transactionPort.getSummariesByIds(input.ownerUserId, [
           updated.candidateTransactionId,
         ])
       : new Map<string, DuplicateCandidateTransactionDto>();
@@ -504,7 +519,8 @@ export class ConfirmImportBatchUseCase {
   constructor(
     private readonly batchRepository: ImportBatchRepository,
     private readonly itemRepository: ImportBatchItemRepository,
-    private readonly ledgerImportPort: LedgerImportPort,
+    private readonly transactionPort: TransactionPort,
+    private readonly statementPort: StatementPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
@@ -584,7 +600,7 @@ export class ConfirmImportBatchUseCase {
           }
 
           const { previousImportedDocumentId } =
-            await this.ledgerImportPort.linkDocumentToTransaction(
+            await this.transactionPort.linkDocumentToTransaction(
               ownerUserId,
               targetTxId,
               batch.importedDocumentId,
@@ -623,7 +639,7 @@ export class ConfirmImportBatchUseCase {
           );
         }
 
-        const createdTx = await this.ledgerImportPort.createImportedTransaction(ownerUserId, {
+        const createdTx = await this.transactionPort.createImportedTransaction(ownerUserId, {
           type: item.type,
           description: item.description,
           amountCents: item.amountCents,
@@ -660,7 +676,7 @@ export class ConfirmImportBatchUseCase {
       }
 
       if (affectedStatementIds.length > 0) {
-        await this.ledgerImportPort.reconcileStatementsStatuses(affectedStatementIds, ownerUserId);
+        await this.statementPort.reconcileStatuses(affectedStatementIds, ownerUserId);
       }
 
       const confirmedBatch = await this.batchRepository.markConfirmed(

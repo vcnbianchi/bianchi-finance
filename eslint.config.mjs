@@ -46,29 +46,45 @@ const CROSS_MODULE_INTERNAL_PATTERNS = {
   group: [
     '../../../modules/*/{domain,application,infrastructure,presentation}/**',
     '../../../../modules/*/{domain,application,infrastructure,presentation}/**',
-    '../../{auth,ledger,documents,sharing,reporting,audit}/{domain,application,infrastructure,presentation}/**',
-    '../../../{auth,ledger,documents,sharing,reporting,audit}/{domain,application,infrastructure,presentation}/**',
+    '../../{auth,audit,accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments,documents,imported-documents,import-batches,sharing,transaction-shares,settlements,reporting}/{domain,application,infrastructure,presentation}/**',
+    '../../../{auth,audit,accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments,documents,imported-documents,import-batches,sharing,transaction-shares,settlements,reporting}/{domain,application,infrastructure,presentation}/**',
   ],
   message:
-    'Cross-module imports must go through the target module public index.ts only (ADR-0005).',
+    'Cross-module imports must go through the target module public index.ts only (ADR-0005 / ADR-0007).',
 };
 
-const LEDGER_NO_SHARING = {
-  group: ['**/sharing/**', '**/sharing', '../sharing/**', '../../sharing/**'],
-  message: 'Ledger is the independent core and must never import from sharing (ADR-0005).',
+const CORE_NO_SHARING = {
+  group: [
+    '**/sharing/**',
+    '**/sharing',
+    '../sharing/**',
+    '../../sharing/**',
+    '**/transaction-shares/**',
+    '**/transaction-shares',
+    '**/settlements/**',
+    '**/settlements',
+  ],
+  message: 'Core financial modules must never import from sharing/transaction-shares/settlements (ADR-0007).',
 };
 
 const AUTH_NO_DOMAIN_MODULES = {
   group: [
-    '**/ledger/**',
+    '**/accounts/**',
+    '**/cards/**',
+    '**/statements/**',
+    '**/categories/**',
+    '**/transactions/**',
+    '**/installment-purchases/**',
+    '**/expense-adjustments/**',
     '**/documents/**',
+    '**/imported-documents/**',
+    '**/import-batches/**',
     '**/sharing/**',
-    '../ledger/**',
-    '../documents/**',
-    '../sharing/**',
+    '**/transaction-shares/**',
+    '**/settlements/**',
   ],
   message:
-    'Auth must coordinate with other modules via DomainEventBus rather than direct imports (ADR-0005).',
+    'Auth must coordinate with other modules via DomainEventBus rather than direct imports (ADR-0005 / ADR-0007).',
 };
 
 const REPORTING_NO_DIRECT_SCHEMA = {
@@ -144,26 +160,32 @@ export default defineConfig(
   },
   // Module-specific architectural invariants (merged with layer rules so nothing is shadowed)
   {
-    files: [`apps/${API_APPS}/src/modules/ledger/domain/**/*.ts`],
+    files: [
+      `apps/${API_APPS}/src/modules/{accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments}/domain/**/*.ts`,
+    ],
     rules: restrictImports([
       FRAMEWORK_AND_ORM_PATTERNS,
       DOMAIN_FORBIDDEN_LAYERS,
       CROSS_MODULE_INTERNAL_PATTERNS,
-      LEDGER_NO_SHARING,
+      CORE_NO_SHARING,
     ]),
   },
   {
-    files: [`apps/${API_APPS}/src/modules/ledger/application/**/*.ts`],
+    files: [
+      `apps/${API_APPS}/src/modules/{accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments}/application/**/*.ts`,
+    ],
     rules: restrictImports([
       FRAMEWORK_AND_ORM_PATTERNS,
       APPLICATION_FORBIDDEN_LAYERS,
       CROSS_MODULE_INTERNAL_PATTERNS,
-      LEDGER_NO_SHARING,
+      CORE_NO_SHARING,
     ]),
   },
   {
-    files: [`apps/${API_APPS}/src/modules/ledger/{infrastructure,presentation}/**/*.ts`],
-    rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, LEDGER_NO_SHARING]),
+    files: [
+      `apps/${API_APPS}/src/modules/{accounts,cards,statements,categories,transactions,installment-purchases,expense-adjustments}/{infrastructure,presentation}/**/*.ts`,
+    ],
+    rules: restrictImports([CROSS_MODULE_INTERNAL_PATTERNS, CORE_NO_SHARING]),
   },
   {
     files: [`apps/${API_APPS}/src/modules/auth/domain/**/*.ts`],

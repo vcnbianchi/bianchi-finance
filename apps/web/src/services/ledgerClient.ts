@@ -19,7 +19,7 @@ import { requestJson } from './httpClient.js';
 export async function listFinancialAccounts(
   signal?: AbortSignal,
 ): Promise<FinancialAccountDto[]> {
-  const data = await requestJson<{ accounts: FinancialAccountDto[] }>('/financial-accounts', {
+  const data = await requestJson<{ accounts: FinancialAccountDto[] }>('/accounts', {
     signal,
   });
   return data.accounts;
@@ -37,7 +37,7 @@ export async function createFinancialAccount(
   },
   csrfTokenOverride?: string | null,
 ): Promise<FinancialAccountDto> {
-  const data = await requestJson<{ account: FinancialAccountDto }>('/financial-accounts', {
+  const data = await requestJson<{ account: FinancialAccountDto }>('/accounts', {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
@@ -58,7 +58,7 @@ export async function updateFinancialAccount(
   }>,
   csrfTokenOverride?: string | null,
 ): Promise<FinancialAccountDto> {
-  const data = await requestJson<{ account: FinancialAccountDto }>(`/financial-accounts/${id}`, {
+  const data = await requestJson<{ account: FinancialAccountDto }>(`/accounts/${id}`, {
     method: 'PATCH',
     body: payload,
     csrfTokenOverride,
@@ -71,7 +71,7 @@ export async function archiveFinancialAccount(
   csrfTokenOverride?: string | null,
 ): Promise<FinancialAccountDto> {
   const data = await requestJson<{ account: FinancialAccountDto }>(
-    `/financial-accounts/${id}/archive`,
+    `/accounts/${id}/archive`,
     { method: 'POST', csrfTokenOverride },
   );
   return data.account;
@@ -82,14 +82,14 @@ export async function unarchiveFinancialAccount(
   csrfTokenOverride?: string | null,
 ): Promise<FinancialAccountDto> {
   const data = await requestJson<{ account: FinancialAccountDto }>(
-    `/financial-accounts/${id}/unarchive`,
+    `/accounts/${id}/unarchive`,
     { method: 'POST', csrfTokenOverride },
   );
   return data.account;
 }
 
 export async function listCreditCards(signal?: AbortSignal): Promise<CreditCardDto[]> {
-  const data = await requestJson<{ creditCards: CreditCardDto[] }>('/credit-cards', { signal });
+  const data = await requestJson<{ creditCards: CreditCardDto[] }>('/cards', { signal });
   return data.creditCards;
 }
 
@@ -102,7 +102,7 @@ export async function createCreditCard(
   },
   csrfTokenOverride?: string | null,
 ): Promise<CreditCardDto> {
-  const data = await requestJson<{ creditCard: CreditCardDto }>('/credit-cards', {
+  const data = await requestJson<{ creditCard: CreditCardDto }>('/cards', {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
@@ -120,7 +120,7 @@ export async function updateCreditCard(
   }>,
   csrfTokenOverride?: string | null,
 ): Promise<CreditCardDto> {
-  const data = await requestJson<{ creditCard: CreditCardDto }>(`/credit-cards/${id}`, {
+  const data = await requestJson<{ creditCard: CreditCardDto }>(`/cards/${id}`, {
     method: 'PATCH',
     body: payload,
     csrfTokenOverride,
@@ -132,7 +132,7 @@ export async function archiveCreditCard(
   id: string,
   csrfTokenOverride?: string | null,
 ): Promise<CreditCardDto> {
-  const data = await requestJson<{ creditCard: CreditCardDto }>(`/credit-cards/${id}/archive`, {
+  const data = await requestJson<{ creditCard: CreditCardDto }>(`/cards/${id}/archive`, {
     method: 'POST',
     csrfTokenOverride,
   });
@@ -143,7 +143,7 @@ export async function unarchiveCreditCard(
   id: string,
   csrfTokenOverride?: string | null,
 ): Promise<CreditCardDto> {
-  const data = await requestJson<{ creditCard: CreditCardDto }>(`/credit-cards/${id}/unarchive`, {
+  const data = await requestJson<{ creditCard: CreditCardDto }>(`/cards/${id}/unarchive`, {
     method: 'POST',
     csrfTokenOverride,
   });
@@ -152,7 +152,7 @@ export async function unarchiveCreditCard(
 
 export async function listCardStatements(creditCardId: string): Promise<StatementDto[]> {
   const data = await requestJson<{ statements: StatementDto[] }>(
-    `/credit-cards/${creditCardId}/statements`,
+    `/cards/${creditCardId}/statements`,
   );
   return data.statements;
 }

@@ -1,7 +1,10 @@
 import { DEFAULT_CURRENCY_CODE, type DashboardResponse } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
-import type { LedgerQueryPort } from '../../../ledger/index.js';
+import type { AccountPort } from '../../../accounts/index.js';
+import type { CategoryPort } from '../../../categories/index.js';
 import type { SharingQueryPort } from '../../../sharing/index.js';
+import type { StatementPort } from '../../../statements/index.js';
+import type { TransactionQueryPort } from '../../../transactions/index.js';
 import {
   aggregateMonthlyDashboardMetrics,
   computeGuestEffectiveAmountCents,
@@ -17,7 +20,10 @@ export interface GetDashboardInput {
 
 export class GetDashboardUseCase {
   constructor(
-    private readonly ledgerQueryPort: LedgerQueryPort,
+    private readonly accountPort: AccountPort,
+    private readonly categoryPort: CategoryPort,
+    private readonly statementPort: StatementPort,
+    private readonly transactionQueryPort: TransactionQueryPort,
     private readonly sharingQueryPort: SharingQueryPort,
     private readonly clock: Clock,
   ) {}
@@ -45,15 +51,15 @@ export class GetDashboardUseCase {
       statements,
       participantBalances,
     ] = await Promise.all([
-      this.ledgerQueryPort.listActiveAccountsWithBalances(input.actorUserId),
-      this.ledgerQueryPort.listOwnedMonthlyTransactions(
+      this.accountPort.listActiveAccountsWithBalances(input.actorUserId),
+      this.transactionQueryPort.listOwnedMonthlyTransactions(
         input.actorUserId,
         referenceYear,
         referenceMonth,
       ),
       this.sharingQueryPort.findConfirmedGuestSharesForUser(input.actorUserId),
-      this.ledgerQueryPort.getCategoryNamesByOwner(input.actorUserId),
-      this.ledgerQueryPort.listDashboardStatementsForMonth(
+      this.categoryPort.getCategoryNamesByOwner(input.actorUserId),
+      this.statementPort.listDashboardStatementsForMonth(
         input.actorUserId,
         referenceYear,
         referenceMonth,
@@ -66,10 +72,9 @@ export class GetDashboardUseCase {
 
     const [nonOwnerSharesOnOwnedTxs, guestTxMetaMap] = await Promise.all([
       this.sharingQueryPort.findConfirmedNonOwnerSharesByTransactionIds(sharedOwnedTxIds),
-      this.ledgerQueryPort.findTransactionMetadataByIds(guestTxIds),
+      this.transactionQueryPort.findMetadataByIds(guestTxIds),
     ]);
 
-    // Map net confirmed non-owner shares per owned shared transaction
     const nonOwnerExpenseNetByTxId = new Map<string, number>();
     const nonOwnerIncomeConfirmedByTxId = new Map<string, number>();
     for (const share of nonOwnerSharesOnOwnedTxs) {
@@ -90,7 +95,6 @@ export class GetDashboardUseCase {
 
     const effectiveEntries: EffectivePersonalEntry[] = [];
 
-    // 1. Owned transactions (private + shared owner effective share)
     for (const tx of ownedMonthlyTxs) {
       const nonOwnerNet =
         tx.type === 'expense'
@@ -110,7 +114,6 @@ export class GetDashboardUseCase {
       });
     }
 
-    // 2. Non-owner accepted/pending_reconfirmation guest shares for the target month
     const targetPrefix = `${referenceYear}-${String(referenceMonth).padStart(2, '0')}-`;
     for (const share of guestConfirmedShares) {
       const meta = guestTxMetaMap.get(share.transactionId);

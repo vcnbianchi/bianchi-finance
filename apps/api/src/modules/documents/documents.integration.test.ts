@@ -175,7 +175,7 @@ describe('Documents & Import Batches — NestJS + PostgreSQL + MinIO Integration
     const acc = (
       await app.inject({
         method: 'POST',
-        url: '/financial-accounts',
+        url: '/accounts',
         headers: alice.mutationHeaders,
         payload: { name: 'Conta Principal', type: 'checking', initialBalanceCents: 100000 },
       })
@@ -184,7 +184,7 @@ describe('Documents & Import Batches — NestJS + PostgreSQL + MinIO Integration
     const card = (
       await app.inject({
         method: 'POST',
-        url: '/credit-cards',
+        url: '/cards',
         headers: alice.mutationHeaders,
         payload: { name: 'Cartão Itaú', brand: 'visa', closingDay: 10, dueDay: 20 },
       })

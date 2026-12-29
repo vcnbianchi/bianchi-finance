@@ -5,10 +5,7 @@ import {
 } from '@bianchi-finance/shared';
 import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
-import type {
-  LedgerSharedTransactionSnapshot,
-  LedgerSharingPort,
-} from '../../../ledger/index.js';
+import type { TransactionPort, TransactionSnapshot } from '../../../transactions/index.js';
 import type { TransactionShare } from '../../domain/entities/transactionShare.js';
 import type { TransactionShareRepository } from '../../domain/repositories/transactionShareRepository.js';
 import {
@@ -22,7 +19,7 @@ import {
 export class SharedTransactionLoader {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly userDirectoryPort: UserDirectoryPort,
   ) {}
 
@@ -33,7 +30,7 @@ export class SharedTransactionLoader {
   public async loadSourcesForActor(
     actorUserId: string,
     transactionIds: readonly string[],
-    preloadedTransactions?: Map<string, LedgerSharedTransactionSnapshot>,
+    preloadedTransactions?: Map<string, TransactionSnapshot>,
   ): Promise<Map<string, SharedTransactionProjectionSource>> {
     const uniqueIds = Array.from(new Set(transactionIds));
     if (uniqueIds.length === 0) {
@@ -58,7 +55,7 @@ export class SharedTransactionLoader {
     }
 
     const txMap =
-      preloadedTransactions ?? (await this.ledgerSharingPort.findTransactionsByIds(allowedTxIds));
+      preloadedTransactions ?? (await this.transactionPort.findByIds(allowedTxIds));
 
     const userIdsToResolve = new Set<string>();
     for (const txId of allowedTxIds) {
@@ -144,7 +141,7 @@ export class SharedTransactionLoader {
     source: SharedTransactionProjectionSource;
     access: SharedTransactionAccess;
   }> {
-    const lockedTx = await this.ledgerSharingPort.lockTransactionForUpdate(transactionId);
+    const lockedTx = await this.transactionPort.lockByIdForUpdate(transactionId);
     if (!lockedTx) {
       throw new NotFoundError(
         'Transação compartilhada não encontrada.',
@@ -152,7 +149,7 @@ export class SharedTransactionLoader {
       );
     }
 
-    const txMap = new Map<string, LedgerSharedTransactionSnapshot>([[lockedTx.id, lockedTx]]);
+    const txMap = new Map<string, TransactionSnapshot>([[lockedTx.id, lockedTx]]);
     const sources = await this.loadSourcesForActor(actorUserId, [transactionId], txMap);
     const source = sources.get(transactionId);
     if (!source) {

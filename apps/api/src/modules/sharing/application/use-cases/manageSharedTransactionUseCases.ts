@@ -19,7 +19,9 @@ import type {
   StoredAuditShareDiff,
 } from '../../../audit/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
-import type { LedgerSharingPort } from '../../../ledger/index.js';
+import type { CategoryPort } from '../../../categories/index.js';
+import type { StatementPort } from '../../../statements/index.js';
+import type { TransactionPort } from '../../../transactions/index.js';
 import type { SettlementRepository } from '../../domain/repositories/settlementRepository.js';
 import type { TransactionShareRepository } from '../../domain/repositories/transactionShareRepository.js';
 import {
@@ -144,7 +146,8 @@ export interface UpdateSharedFieldsInput {
 export class UpdateSharedTransactionUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
+    private readonly statementPort: StatementPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly loader: SharedTransactionLoader,
     private readonly unitOfWork: UnitOfWork,
@@ -202,7 +205,7 @@ export class UpdateSharedTransactionUseCase {
         }
       }
 
-      const adjTotals = await this.ledgerSharingPort.getAdjustmentTotals(source.id);
+      const adjTotals = await this.transactionPort.getAdjustmentTotals(source.id);
       const existingRefundsCents = adjTotals.refundedCents;
       const existingReimbursementsCents = adjTotals.reimbursedCents;
       if (nextTotalAmountCents < existingRefundsCents + existingReimbursementsCents) {
@@ -368,7 +371,7 @@ export class UpdateSharedTransactionUseCase {
         auditChanges.shares = shareDiffs;
       }
 
-      await this.ledgerSharingPort.updateSharedTransaction(
+      await this.transactionPort.updateSharedFields(
         source.id,
         {
           description: nextDescription,
@@ -378,11 +381,8 @@ export class UpdateSharedTransactionUseCase {
         now,
       );
 
-      if (totalChanged) {
-        await this.ledgerSharingPort.reconcileStatementIfPresent(
-          source.statementId,
-          source.ownerUserId,
-        );
+      if (totalChanged && source.statementId && source.ownerUserId) {
+        await this.statementPort.reconcileStatuses([source.statementId], source.ownerUserId);
       }
 
       if (Object.keys(auditChanges).length > 0) {
@@ -404,7 +404,7 @@ export class UpdateSharedTransactionUseCase {
 export class ReconfirmSharedTransactionUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly userDirectoryPort: UserDirectoryPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly loader: SharedTransactionLoader,
@@ -418,7 +418,7 @@ export class ReconfirmSharedTransactionUseCase {
   ): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
       // Lock parent transaction first to serialize against cancelSharedTransaction.
-      const lockedTx = await this.ledgerSharingPort.lockTransactionForUpdate(transactionId);
+      const lockedTx = await this.transactionPort.lockByIdForUpdate(transactionId);
       if (!lockedTx) {
         throw new NotFoundError(
           'Transação compartilhada não encontrada.',
@@ -516,7 +516,7 @@ export class RemoveSharedParticipantUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
     private readonly settlementRepository: SettlementRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly loader: SharedTransactionLoader,
     private readonly unitOfWork: UnitOfWork,
@@ -653,7 +653,7 @@ export class RemoveSharedParticipantUseCase {
 
       const now = this.clock.now();
       const remainingById = new Map(remainingShares.map((s) => [s.id, s]));
-      const adjTotals = await this.ledgerSharingPort.getAdjustmentTotals(source.id);
+      const adjTotals = await this.transactionPort.getAdjustmentTotals(source.id);
       const existingReimbursementsForRemoval = adjTotals.reimbursedCents;
 
       for (const nextShare of recalculated) {
@@ -744,7 +744,7 @@ export class RemoveSharedParticipantUseCase {
 
       await this.shareRepository.deleteByIdAndTransaction(targetShare.id, source.id);
 
-      await this.ledgerSharingPort.updateSharedTransaction(
+      await this.transactionPort.updateSharedFields(
         source.id,
         { splitRule: nextSplitRule },
         now,
@@ -779,7 +779,7 @@ export class RemoveSharedParticipantUseCase {
 
 export class CancelSharedTransactionUseCase {
   constructor(
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly loader: SharedTransactionLoader,
     private readonly unitOfWork: UnitOfWork,
@@ -811,7 +811,7 @@ export class CancelSharedTransactionUseCase {
       const normalizedReason = reason?.trim() ? reason.trim() : null;
       const now = this.clock.now();
 
-      await this.ledgerSharingPort.cancelSharedTransaction(
+      await this.transactionPort.cancelSharedTransaction(
         source.id,
         actorUserId,
         normalizedReason,
@@ -850,7 +850,8 @@ export interface UpdateMyShareMetadataInput {
 export class UpdateMyShareMetadataUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly categoryPort: CategoryPort,
+    private readonly transactionPort: TransactionPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly loader: SharedTransactionLoader,
     private readonly unitOfWork: UnitOfWork,
@@ -893,7 +894,7 @@ export class UpdateMyShareMetadataUseCase {
           : access.actorShare.privateNotes;
 
       if (nextCategoryId !== null) {
-        await this.ledgerSharingPort.assertCategoryOwned(nextCategoryId, input.actorUserId);
+        await this.categoryPort.assertOwned(nextCategoryId, input.actorUserId);
       }
 
       const now = this.clock.now();
@@ -912,7 +913,7 @@ export class UpdateMyShareMetadataUseCase {
           ownerPrivateChanges.privateNotesChanged = true;
         }
 
-        await this.ledgerSharingPort.updateSharedTransaction(
+        await this.transactionPort.updateSharedFields(
           source.id,
           {
             categoryId: nextCategoryId,

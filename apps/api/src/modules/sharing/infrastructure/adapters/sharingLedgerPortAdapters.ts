@@ -1,15 +1,16 @@
+import type { AccountBalanceFlowProvider } from '../../../accounts/index.js';
+import type { CategoryUsageProvider } from '../../../categories/index.js';
 import type {
-  AccountExternalFlowPort,
-  LedgerSharingPort,
-  SharedTransactionGuardPort,
-} from '../../../ledger/index.js';
+  TransactionDeletionGuardProvider,
+  TransactionPort,
+} from '../../../transactions/index.js';
 import type { SettlementRepository } from '../../domain/repositories/settlementRepository.js';
 import type { TransactionShareRepository } from '../../domain/repositories/transactionShareRepository.js';
 
-export class SharingAccountExternalFlowAdapter implements AccountExternalFlowPort {
+export class SharingAccountFlowAdapter implements AccountBalanceFlowProvider {
   constructor(private readonly settlementRepository: SettlementRepository) {}
 
-  public async getExternalAccountFlowDeltas(
+  public async getAccountFlowDeltas(
     ownerUserId: string,
     accountId?: string,
   ): Promise<Map<string, number>> {
@@ -17,20 +18,24 @@ export class SharingAccountExternalFlowAdapter implements AccountExternalFlowPor
   }
 }
 
-export class SharingTransactionGuardAdapter implements SharedTransactionGuardPort {
-  constructor(
-    private readonly shareRepository: TransactionShareRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
-  ) {}
+export class SharingTransactionDeletionGuardAdapter implements TransactionDeletionGuardProvider {
+  constructor(private readonly shareRepository: TransactionShareRepository) {}
 
   public async hasAcceptedGuestShares(transactionIds: readonly string[]): Promise<boolean> {
     return this.shareRepository.hasAcceptedGuestShares(transactionIds);
   }
+}
 
-  public async getExternalCategoryUsageCounts(
+export class SharingCategoryUsageAdapter implements CategoryUsageProvider {
+  constructor(
+    private readonly shareRepository: TransactionShareRepository,
+    private readonly transactionPort: TransactionPort,
+  ) {}
+
+  public async getCategoryUsageCounts(
     ownerUserId: string,
     categoryId?: string,
-    activeTransactionsOnly = true,
+    activeOnly = true,
   ): Promise<Map<string, number>> {
     const categorizedShares = await this.shareRepository.findNonOwnerCategorizedShares(
       ownerUserId,
@@ -41,8 +46,8 @@ export class SharingTransactionGuardAdapter implements SharedTransactionGuardPor
     }
 
     let validShares = categorizedShares;
-    if (activeTransactionsOnly) {
-      const txMap = await this.ledgerSharingPort.findTransactionsByIds(
+    if (activeOnly) {
+      const txMap = await this.transactionPort.findByIds(
         categorizedShares.map((s) => s.transactionId),
       );
       validShares = categorizedShares.filter((s) => {

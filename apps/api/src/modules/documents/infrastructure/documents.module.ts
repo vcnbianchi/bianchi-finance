@@ -13,8 +13,16 @@ import {
   UNIT_OF_WORK,
 } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from '../../audit/index.js';
-import { LEDGER_IMPORT_PORT, LedgerModule, type LedgerImportPort } from '../../ledger/index.js';
+import { CARD_PORT, CardsModule, type CardPort } from '../../cards/index.js';
+import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../categories/index.js';
+import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
+import {
+  TRANSACTION_PORT,
+  TransactionsModule,
+  type TransactionPort,
+} from '../../transactions/index.js';
 import type { DocumentExtractorPort } from '../application/ports/documentExtractorPort.js';
 import type { FileStoragePort } from '../application/ports/fileStoragePort.js';
 import { CleanupUserDocumentsUseCase } from '../application/use-cases/cleanupUserDocumentsUseCase.js';
@@ -79,7 +87,7 @@ export class DocumentsModule implements OnModuleDestroy {
 
     return {
       module: DocumentsModule,
-      imports: [LedgerModule],
+      imports: [AccountsModule, CardsModule, CategoriesModule, StatementsModule, TransactionsModule],
       controllers: [ImportedDocumentsController, ImportBatchesController],
       providers: [
         { provide: OWNS_FILE_STORAGE, useValue: ownsFileStorage },
@@ -143,7 +151,9 @@ export class DocumentsModule implements OnModuleDestroy {
             IMPORTED_DOCUMENT_REPOSITORY,
             IMPORT_BATCH_REPOSITORY,
             IMPORT_BATCH_ITEM_REPOSITORY,
-            LEDGER_IMPORT_PORT,
+            ACCOUNT_PORT,
+            CARD_PORT,
+            TRANSACTION_PORT,
             FILE_STORAGE_PORT,
             DOCUMENT_EXTRACTOR_PORT,
             CLOCK,
@@ -152,7 +162,9 @@ export class DocumentsModule implements OnModuleDestroy {
             docRepo: ImportedDocumentRepository,
             batchRepo: ImportBatchRepository,
             itemRepo: ImportBatchItemRepository,
-            ledgerImportPort: LedgerImportPort,
+            accountPort: AccountPort,
+            cardPort: CardPort,
+            transactionPort: TransactionPort,
             storage: FileStoragePort,
             extractor: DocumentExtractorPort,
             clock: Clock,
@@ -161,7 +173,9 @@ export class DocumentsModule implements OnModuleDestroy {
               docRepo,
               batchRepo,
               itemRepo,
-              ledgerImportPort,
+              accountPort,
+              cardPort,
+              transactionPort,
               storage,
               extractor,
               clock,
@@ -174,34 +188,50 @@ export class DocumentsModule implements OnModuleDestroy {
         },
         {
           provide: GetImportBatchDetailUseCase,
-          inject: [IMPORT_BATCH_REPOSITORY, IMPORT_BATCH_ITEM_REPOSITORY, LEDGER_IMPORT_PORT],
+          inject: [IMPORT_BATCH_REPOSITORY, IMPORT_BATCH_ITEM_REPOSITORY, TRANSACTION_PORT],
           useFactory: (
             batchRepo: ImportBatchRepository,
             itemRepo: ImportBatchItemRepository,
-            ledgerImportPort: LedgerImportPort,
-          ) => new GetImportBatchDetailUseCase(batchRepo, itemRepo, ledgerImportPort),
+            transactionPort: TransactionPort,
+          ) => new GetImportBatchDetailUseCase(batchRepo, itemRepo, transactionPort),
         },
         {
           provide: UpdateImportBatchItemUseCase,
           inject: [
             IMPORT_BATCH_REPOSITORY,
             IMPORT_BATCH_ITEM_REPOSITORY,
-            LEDGER_IMPORT_PORT,
+            ACCOUNT_PORT,
+            CARD_PORT,
+            CATEGORY_PORT,
+            TRANSACTION_PORT,
             CLOCK,
           ],
           useFactory: (
             batchRepo: ImportBatchRepository,
             itemRepo: ImportBatchItemRepository,
-            ledgerImportPort: LedgerImportPort,
+            accountPort: AccountPort,
+            cardPort: CardPort,
+            categoryPort: CategoryPort,
+            transactionPort: TransactionPort,
             clock: Clock,
-          ) => new UpdateImportBatchItemUseCase(batchRepo, itemRepo, ledgerImportPort, clock),
+          ) =>
+            new UpdateImportBatchItemUseCase(
+              batchRepo,
+              itemRepo,
+              accountPort,
+              cardPort,
+              categoryPort,
+              transactionPort,
+              clock,
+            ),
         },
         {
           provide: ConfirmImportBatchUseCase,
           inject: [
             IMPORT_BATCH_REPOSITORY,
             IMPORT_BATCH_ITEM_REPOSITORY,
-            LEDGER_IMPORT_PORT,
+            TRANSACTION_PORT,
+            STATEMENT_PORT,
             AUDIT_LOG_PORT,
             UNIT_OF_WORK,
             CLOCK,
@@ -209,7 +239,8 @@ export class DocumentsModule implements OnModuleDestroy {
           useFactory: (
             batchRepo: ImportBatchRepository,
             itemRepo: ImportBatchItemRepository,
-            ledgerImportPort: LedgerImportPort,
+            transactionPort: TransactionPort,
+            statementPort: StatementPort,
             auditLogPort: AuditLogPort,
             uow: UnitOfWork,
             clock: Clock,
@@ -217,7 +248,8 @@ export class DocumentsModule implements OnModuleDestroy {
             new ConfirmImportBatchUseCase(
               batchRepo,
               itemRepo,
-              ledgerImportPort,
+              transactionPort,
+              statementPort,
               auditLogPort,
               uow,
               clock,

@@ -10,10 +10,8 @@ import {
 } from '../../../../shared/domain/errors/domainError.js';
 import type { AuditLogPort, StoredAuditShareDiff } from '../../../audit/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
-import type {
-  ExpenseAdjustmentRecordedPayload,
-  LedgerSharingPort,
-} from '../../../ledger/index.js';
+import type { ExpenseAdjustmentRecordedPayload } from '../../../expense-adjustments/index.js';
+import type { TransactionPort } from '../../../transactions/index.js';
 import type { SettlementRepository } from '../../domain/repositories/settlementRepository.js';
 import type { TransactionShareRepository } from '../../domain/repositories/transactionShareRepository.js';
 
@@ -257,7 +255,7 @@ export class AnonymizeUserSharingOnAccountDeletionUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
     private readonly settlementRepository: SettlementRepository,
-    private readonly ledgerSharingPort: LedgerSharingPort,
+    private readonly transactionPort: TransactionPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly clock: Clock,
   ) {}
@@ -282,9 +280,9 @@ export class AnonymizeUserSharingOnAccountDeletionUseCase {
     // 3. Detach all private Owner fields from preserved shared transactions & anonymize Owner share.
     if (preservedOwnedSharedIds.length > 0) {
       for (const txId of preservedOwnedSharedIds) {
-        await this.ledgerSharingPort.lockTransactionForUpdate(txId);
+        await this.transactionPort.lockByIdForUpdate(txId);
       }
-      await this.ledgerSharingPort.detachPreservedSharedTransactionsForDeletedOwner(
+      await this.transactionPort.detachPreservedSharedTransactionsForDeletedOwner(
         params.userId,
         preservedOwnedSharedIds,
         now,
@@ -314,7 +312,7 @@ export class AnonymizeUserSharingOnAccountDeletionUseCase {
     // 6. Purge ownerless shared transactions whose final surviving active participant just deleted their account.
     const orphanOwnerlessTxIds = await this.shareRepository.findOwnerlessOrphanTransactionIds();
     if (orphanOwnerlessTxIds.length > 0) {
-      await this.ledgerSharingPort.deleteOwnerlessTransactionsByIds(orphanOwnerlessTxIds);
+      await this.transactionPort.deleteOwnerlessByIds(orphanOwnerlessTxIds);
     }
 
     // 7. Delete orphan settlements where counterparty is already deleted, and scrub actor links on surviving ones.

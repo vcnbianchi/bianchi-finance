@@ -7,13 +7,16 @@ import {
   UNIT_OF_WORK,
 } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from '../../audit/index.js';
 import { USER_DIRECTORY_PORT, type UserDirectoryPort } from '../../auth/index.js';
+import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../categories/index.js';
+import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
 import {
-  LEDGER_SHARING_PORT,
-  LedgerModule,
-  type LedgerSharingPort,
-} from '../../ledger/index.js';
+  TRANSACTION_PORT,
+  TransactionsModule,
+  type TransactionPort,
+} from '../../transactions/index.js';
 import { SharedTransactionLoader } from '../application/services/sharedTransactionLoader.js';
 import { SharingQueryService } from '../application/services/sharingQueryService.js';
 import {
@@ -50,8 +53,9 @@ import { SettlementsController } from '../presentation/controllers/settlements.c
 import { SharedTransactionsController } from '../presentation/controllers/sharedTransactions.controller.js';
 import { ShareInvitationsController } from '../presentation/controllers/shareInvitations.controller.js';
 import {
-  SharingAccountExternalFlowAdapter,
-  SharingTransactionGuardAdapter,
+  SharingAccountFlowAdapter,
+  SharingCategoryUsageAdapter,
+  SharingTransactionDeletionGuardAdapter,
 } from './adapters/sharingLedgerPortAdapters.js';
 import { DrizzleSettlementRepository } from './repositories/drizzleSettlementRepository.js';
 import { DrizzleTransactionShareRepository } from './repositories/drizzleTransactionShareRepository.js';
@@ -63,7 +67,7 @@ import {
 } from './sharingTokens.js';
 
 @Module({
-  imports: [LedgerModule],
+  imports: [AccountsModule, CategoriesModule, StatementsModule, TransactionsModule],
   controllers: [
     ShareInvitationsController,
     SharedTransactionsController,
@@ -82,27 +86,27 @@ import {
     },
     {
       provide: SharedTransactionLoader,
-      inject: [TRANSACTION_SHARE_REPOSITORY, LEDGER_SHARING_PORT, USER_DIRECTORY_PORT],
+      inject: [TRANSACTION_SHARE_REPOSITORY, TRANSACTION_PORT, USER_DIRECTORY_PORT],
       useFactory: (
         shareRepo: TransactionShareRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         userDirectory: UserDirectoryPort,
-      ) => new SharedTransactionLoader(shareRepo, ledgerSharing, userDirectory),
+      ) => new SharedTransactionLoader(shareRepo, txPort, userDirectory),
     },
     {
       provide: ParticipantBalanceService,
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
         SETTLEMENT_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        TRANSACTION_PORT,
         USER_DIRECTORY_PORT,
       ],
       useFactory: (
         shareRepo: TransactionShareRepository,
         settlementRepo: SettlementRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         userDirectory: UserDirectoryPort,
-      ) => new ParticipantBalanceService(shareRepo, settlementRepo, ledgerSharing, userDirectory),
+      ) => new ParticipantBalanceService(shareRepo, settlementRepo, txPort, userDirectory),
     },
     {
       provide: SharingQueryService,
@@ -116,12 +120,11 @@ import {
       provide: SHARING_QUERY_PORT,
       useExisting: SharingQueryService,
     },
-    // Share invitation use cases
     {
       provide: ShareTransactionUseCase,
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        TRANSACTION_PORT,
         USER_DIRECTORY_PORT,
         AUDIT_LOG_PORT,
         SharedTransactionLoader,
@@ -130,7 +133,7 @@ import {
       ],
       useFactory: (
         shareRepo: TransactionShareRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         userDirectory: UserDirectoryPort,
         auditLog: AuditLogPort,
         loader: SharedTransactionLoader,
@@ -139,7 +142,7 @@ import {
       ) =>
         new ShareTransactionUseCase(
           shareRepo,
-          ledgerSharing,
+          txPort,
           userDirectory,
           auditLog,
           loader,
@@ -157,7 +160,7 @@ import {
       provide: RespondToShareInvitationUseCase,
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        TRANSACTION_PORT,
         USER_DIRECTORY_PORT,
         AUDIT_LOG_PORT,
         SharedTransactionLoader,
@@ -166,7 +169,7 @@ import {
       ],
       useFactory: (
         shareRepo: TransactionShareRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         userDirectory: UserDirectoryPort,
         auditLog: AuditLogPort,
         loader: SharedTransactionLoader,
@@ -175,7 +178,7 @@ import {
       ) =>
         new RespondToShareInvitationUseCase(
           shareRepo,
-          ledgerSharing,
+          txPort,
           userDirectory,
           auditLog,
           loader,
@@ -183,7 +186,6 @@ import {
           clock,
         ),
     },
-    // Shared transaction management use cases
     {
       provide: ListSharedTransactionsUseCase,
       inject: [TRANSACTION_SHARE_REPOSITORY, SharedTransactionLoader],
@@ -208,7 +210,8 @@ import {
       provide: UpdateSharedTransactionUseCase,
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        TRANSACTION_PORT,
+        STATEMENT_PORT,
         AUDIT_LOG_PORT,
         SharedTransactionLoader,
         UNIT_OF_WORK,
@@ -216,7 +219,8 @@ import {
       ],
       useFactory: (
         shareRepo: TransactionShareRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
+        stmtPort: StatementPort,
         auditLog: AuditLogPort,
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
@@ -224,7 +228,8 @@ import {
       ) =>
         new UpdateSharedTransactionUseCase(
           shareRepo,
-          ledgerSharing,
+          txPort,
+          stmtPort,
           auditLog,
           loader,
           uow,
@@ -235,7 +240,7 @@ import {
       provide: ReconfirmSharedTransactionUseCase,
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        TRANSACTION_PORT,
         USER_DIRECTORY_PORT,
         AUDIT_LOG_PORT,
         SharedTransactionLoader,
@@ -244,7 +249,7 @@ import {
       ],
       useFactory: (
         shareRepo: TransactionShareRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         userDirectory: UserDirectoryPort,
         auditLog: AuditLogPort,
         loader: SharedTransactionLoader,
@@ -253,7 +258,7 @@ import {
       ) =>
         new ReconfirmSharedTransactionUseCase(
           shareRepo,
-          ledgerSharing,
+          txPort,
           userDirectory,
           auditLog,
           loader,
@@ -266,7 +271,7 @@ import {
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
         SETTLEMENT_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        TRANSACTION_PORT,
         AUDIT_LOG_PORT,
         SharedTransactionLoader,
         UNIT_OF_WORK,
@@ -275,7 +280,7 @@ import {
       useFactory: (
         shareRepo: TransactionShareRepository,
         settlementRepo: SettlementRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         auditLog: AuditLogPort,
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
@@ -284,7 +289,7 @@ import {
         new RemoveSharedParticipantUseCase(
           shareRepo,
           settlementRepo,
-          ledgerSharing,
+          txPort,
           auditLog,
           loader,
           uow,
@@ -293,26 +298,21 @@ import {
     },
     {
       provide: CancelSharedTransactionUseCase,
-      inject: [
-        LEDGER_SHARING_PORT,
-        AUDIT_LOG_PORT,
-        SharedTransactionLoader,
-        UNIT_OF_WORK,
-        CLOCK,
-      ],
+      inject: [TRANSACTION_PORT, AUDIT_LOG_PORT, SharedTransactionLoader, UNIT_OF_WORK, CLOCK],
       useFactory: (
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         auditLog: AuditLogPort,
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
         clock: Clock,
-      ) => new CancelSharedTransactionUseCase(ledgerSharing, auditLog, loader, uow, clock),
+      ) => new CancelSharedTransactionUseCase(txPort, auditLog, loader, uow, clock),
     },
     {
       provide: UpdateMyShareMetadataUseCase,
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        CATEGORY_PORT,
+        TRANSACTION_PORT,
         AUDIT_LOG_PORT,
         SharedTransactionLoader,
         UNIT_OF_WORK,
@@ -320,7 +320,8 @@ import {
       ],
       useFactory: (
         shareRepo: TransactionShareRepository,
-        ledgerSharing: LedgerSharingPort,
+        categoryPort: CategoryPort,
+        txPort: TransactionPort,
         auditLog: AuditLogPort,
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
@@ -328,14 +329,14 @@ import {
       ) =>
         new UpdateMyShareMetadataUseCase(
           shareRepo,
-          ledgerSharing,
+          categoryPort,
+          txPort,
           auditLog,
           loader,
           uow,
           clock,
         ),
     },
-    // Settlement use cases
     {
       provide: ListSharedBalancesAndSettlementsUseCase,
       inject: [SETTLEMENT_REPOSITORY, ParticipantBalanceService],
@@ -349,7 +350,8 @@ import {
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
         SETTLEMENT_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        ACCOUNT_PORT,
+        TRANSACTION_PORT,
         ParticipantBalanceService,
         UNIT_OF_WORK,
         CLOCK,
@@ -357,7 +359,8 @@ import {
       useFactory: (
         shareRepo: TransactionShareRepository,
         settlementRepo: SettlementRepository,
-        ledgerSharing: LedgerSharingPort,
+        accountPort: AccountPort,
+        txPort: TransactionPort,
         balanceService: ParticipantBalanceService,
         uow: UnitOfWork,
         clock: Clock,
@@ -365,7 +368,8 @@ import {
         new CreateSettlementUseCase(
           shareRepo,
           settlementRepo,
-          ledgerSharing,
+          accountPort,
+          txPort,
           balanceService,
           uow,
           clock,
@@ -373,21 +377,14 @@ import {
     },
     {
       provide: UpdateMySettlementAccountUseCase,
-      inject: [
-        SETTLEMENT_REPOSITORY,
-        LEDGER_SHARING_PORT,
-        ParticipantBalanceService,
-        UNIT_OF_WORK,
-      ],
+      inject: [SETTLEMENT_REPOSITORY, ACCOUNT_PORT, ParticipantBalanceService, UNIT_OF_WORK],
       useFactory: (
         settlementRepo: SettlementRepository,
-        ledgerSharing: LedgerSharingPort,
+        accountPort: AccountPort,
         balanceService: ParticipantBalanceService,
         uow: UnitOfWork,
-      ) =>
-        new UpdateMySettlementAccountUseCase(settlementRepo, ledgerSharing, balanceService, uow),
+      ) => new UpdateMySettlementAccountUseCase(settlementRepo, accountPort, balanceService, uow),
     },
-    // Event handler use cases
     {
       provide: LinkPendingInvitationsOnUserRegisteredUseCase,
       inject: [TRANSACTION_SHARE_REPOSITORY, CLOCK],
@@ -421,37 +418,42 @@ import {
       inject: [
         TRANSACTION_SHARE_REPOSITORY,
         SETTLEMENT_REPOSITORY,
-        LEDGER_SHARING_PORT,
+        TRANSACTION_PORT,
         AUDIT_LOG_PORT,
         CLOCK,
       ],
       useFactory: (
         shareRepo: TransactionShareRepository,
         settlementRepo: SettlementRepository,
-        ledgerSharing: LedgerSharingPort,
+        txPort: TransactionPort,
         auditLog: AuditLogPort,
         clock: Clock,
       ) =>
         new AnonymizeUserSharingOnAccountDeletionUseCase(
           shareRepo,
           settlementRepo,
-          ledgerSharing,
+          txPort,
           auditLog,
           clock,
         ),
     },
-    // Outgoing Ledger registry adapters
     {
-      provide: SharingAccountExternalFlowAdapter,
+      provide: SharingAccountFlowAdapter,
       inject: [SETTLEMENT_REPOSITORY],
       useFactory: (settlementRepo: SettlementRepository) =>
-        new SharingAccountExternalFlowAdapter(settlementRepo),
+        new SharingAccountFlowAdapter(settlementRepo),
     },
     {
-      provide: SharingTransactionGuardAdapter,
-      inject: [TRANSACTION_SHARE_REPOSITORY, LEDGER_SHARING_PORT],
-      useFactory: (shareRepo: TransactionShareRepository, ledgerSharing: LedgerSharingPort) =>
-        new SharingTransactionGuardAdapter(shareRepo, ledgerSharing),
+      provide: SharingCategoryUsageAdapter,
+      inject: [TRANSACTION_SHARE_REPOSITORY, TRANSACTION_PORT],
+      useFactory: (shareRepo: TransactionShareRepository, txPort: TransactionPort) =>
+        new SharingCategoryUsageAdapter(shareRepo, txPort),
+    },
+    {
+      provide: SharingTransactionDeletionGuardAdapter,
+      inject: [TRANSACTION_SHARE_REPOSITORY],
+      useFactory: (shareRepo: TransactionShareRepository) =>
+        new SharingTransactionDeletionGuardAdapter(shareRepo),
     },
     SharingEventSubscriber,
   ],
