@@ -1,3 +1,11 @@
+import {
+  createAccountBodySchema,
+  updateAccountBodySchema,
+  type AccountListResponse,
+  type AccountResponse,
+  type CreateAccountBodyDto,
+  type UpdateAccountBodyDto,
+} from '@bianchi-finance/shared';
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
@@ -9,12 +17,6 @@ import {
   UnarchiveAccountUseCase,
   UpdateAccountUseCase,
 } from '../../application/use-cases/accountUseCases.js';
-import {
-  createAccountSchema,
-  type CreateAccountBodyDto,
-  updateAccountSchema,
-  type UpdateAccountBodyDto,
-} from '../schemas/accountSchemas.js';
 
 @Controller('accounts')
 export class AccountsController {
@@ -28,7 +30,7 @@ export class AccountsController {
 
   @Get()
   @UseGuards(AuthGuard)
-  public async list(@Req() request: AuthenticatedFastifyRequest) {
+  public async list(@Req() request: AuthenticatedFastifyRequest): Promise<AccountListResponse> {
     const accounts = await this.listUseCase.execute(request.authUser!.id);
     return { accounts };
   }
@@ -38,8 +40,8 @@ export class AccountsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async create(
     @Req() request: AuthenticatedFastifyRequest,
-    @Body(new ZodValidationPipe(createAccountSchema)) body: CreateAccountBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(createAccountBodySchema)) body: CreateAccountBodyDto,
+  ): Promise<AccountResponse> {
     const account = await this.createUseCase.execute({
       ownerUserId: request.authUser!.id,
       ...body,
@@ -52,8 +54,8 @@ export class AccountsController {
   public async update(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('id') rawId: string,
-    @Body(new ZodValidationPipe(updateAccountSchema)) body: UpdateAccountBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(updateAccountBodySchema)) body: UpdateAccountBodyDto,
+  ): Promise<AccountResponse> {
     const accountId = parseUuidOrBadRequest(rawId, 'Identificador de conta financeira inválido.');
     const account = await this.updateUseCase.execute({
       ownerUserId: request.authUser!.id,
@@ -66,7 +68,10 @@ export class AccountsController {
   @Post(':id/archive')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async archive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async archive(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+  ): Promise<AccountResponse> {
     const accountId = parseUuidOrBadRequest(rawId, 'Identificador de conta financeira inválido.');
     const account = await this.archiveUseCase.execute(request.authUser!.id, accountId);
     return { account };
@@ -75,7 +80,10 @@ export class AccountsController {
   @Post(':id/unarchive')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async unarchive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async unarchive(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+  ): Promise<AccountResponse> {
     const accountId = parseUuidOrBadRequest(rawId, 'Identificador de conta financeira inválido.');
     const account = await this.unarchiveUseCase.execute(request.authUser!.id, accountId);
     return { account };

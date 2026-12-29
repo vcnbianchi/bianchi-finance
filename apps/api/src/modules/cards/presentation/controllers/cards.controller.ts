@@ -1,3 +1,11 @@
+import {
+  createCardBodySchema,
+  updateCardBodySchema,
+  type CardListResponse,
+  type CardResponse,
+  type CreateCardBodyDto,
+  type UpdateCardBodyDto,
+} from '@bianchi-finance/shared';
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
@@ -9,12 +17,6 @@ import {
   UnarchiveCardUseCase,
   UpdateCardUseCase,
 } from '../../application/use-cases/cardUseCases.js';
-import {
-  createCardSchema,
-  type CreateCardBodyDto,
-  updateCardSchema,
-  type UpdateCardBodyDto,
-} from '../schemas/cardSchemas.js';
 
 @Controller('cards')
 export class CardsController {
@@ -28,7 +30,7 @@ export class CardsController {
 
   @Get()
   @UseGuards(AuthGuard)
-  public async list(@Req() request: AuthenticatedFastifyRequest) {
+  public async list(@Req() request: AuthenticatedFastifyRequest): Promise<CardListResponse> {
     const creditCards = await this.listUseCase.execute(request.authUser!.id);
     return { creditCards };
   }
@@ -38,8 +40,8 @@ export class CardsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async create(
     @Req() request: AuthenticatedFastifyRequest,
-    @Body(new ZodValidationPipe(createCardSchema)) body: CreateCardBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(createCardBodySchema)) body: CreateCardBodyDto,
+  ): Promise<CardResponse> {
     const creditCard = await this.createUseCase.execute({
       ownerUserId: request.authUser!.id,
       ...body,
@@ -52,8 +54,8 @@ export class CardsController {
   public async update(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('id') rawId: string,
-    @Body(new ZodValidationPipe(updateCardSchema)) body: UpdateCardBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(updateCardBodySchema)) body: UpdateCardBodyDto,
+  ): Promise<CardResponse> {
     const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
     const creditCard = await this.updateUseCase.execute({
       ownerUserId: request.authUser!.id,
@@ -66,7 +68,7 @@ export class CardsController {
   @Post(':id/archive')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async archive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async archive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string): Promise<CardResponse> {
     const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
     const creditCard = await this.archiveUseCase.execute(request.authUser!.id, cardId);
     return { creditCard };
@@ -75,7 +77,10 @@ export class CardsController {
   @Post(':id/unarchive')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async unarchive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async unarchive(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+  ): Promise<CardResponse> {
     const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
     const creditCard = await this.unarchiveUseCase.execute(request.authUser!.id, cardId);
     return { creditCard };

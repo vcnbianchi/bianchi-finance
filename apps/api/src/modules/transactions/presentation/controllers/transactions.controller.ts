@@ -1,4 +1,14 @@
 import {
+  createTransactionBodySchema,
+  listTransactionsQuerySchema,
+  updateTransactionBodySchema,
+  type CreateTransactionBodyDto,
+  type ListTransactionsQueryDto,
+  type TransactionListResponse,
+  type TransactionResponse,
+  type UpdateTransactionBodyDto,
+} from '@bianchi-finance/shared';
+import {
   Body,
   Controller,
   Delete,
@@ -22,14 +32,6 @@ import {
   ListTransactionsUseCase,
   UpdateTransactionUseCase,
 } from '../../application/use-cases/transactionUseCases.js';
-import {
-  createTransactionSchema,
-  type CreateTransactionBodyDto,
-  listTransactionsQuerySchema,
-  type ListTransactionsQueryDto,
-  updateTransactionSchema,
-  type UpdateTransactionBodyDto,
-} from '../schemas/transactionSchemas.js';
 
 @Controller('transactions')
 export class TransactionsController {
@@ -46,7 +48,7 @@ export class TransactionsController {
   public async list(
     @Req() request: AuthenticatedFastifyRequest,
     @Query(new ZodValidationPipe(listTransactionsQuerySchema)) query: ListTransactionsQueryDto,
-  ) {
+  ): Promise<TransactionListResponse> {
     return this.listUseCase.execute({
       ownerUserId: request.authUser!.id,
       ...query,
@@ -55,7 +57,10 @@ export class TransactionsController {
 
   @Get(':id')
   @UseGuards(AuthGuard)
-  public async getOne(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async getOne(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+  ): Promise<TransactionResponse> {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.getUseCase.execute(request.authUser!.id, transactionId);
     return { transaction };
@@ -66,8 +71,8 @@ export class TransactionsController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async create(
     @Req() request: AuthenticatedFastifyRequest,
-    @Body(new ZodValidationPipe(createTransactionSchema)) body: CreateTransactionBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(createTransactionBodySchema)) body: CreateTransactionBodyDto,
+  ): Promise<TransactionResponse> {
     const transaction = await this.createUseCase.execute({
       ownerUserId: request.authUser!.id,
       type: body.type,
@@ -88,8 +93,8 @@ export class TransactionsController {
   public async update(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('id') rawId: string,
-    @Body(new ZodValidationPipe(updateTransactionSchema)) body: UpdateTransactionBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(updateTransactionBodySchema)) body: UpdateTransactionBodyDto,
+  ): Promise<TransactionResponse> {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const transaction = await this.updateUseCase.execute({
       ownerUserId: request.authUser!.id,

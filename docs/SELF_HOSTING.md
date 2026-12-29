@@ -180,7 +180,7 @@ Veja o procedimento completo em [`docs/OPERATIONS_BACKUP.md`](./OPERATIONS_BACKU
 | **Disco cheio na VPS** | Logs Docker já têm rotação limitada (`10m` × `3` arquivos por serviço). Verifique `df -h`, limpe imagens antigas (`docker image prune -f`) e valide retenção de 30 dias em `BACKUP_DIR`. |
 | **Esquecimento de senha sem SMTP configurado** | Execute `docker compose -f docker-compose.prod.yml --env-file .env.prod exec api node dist/scripts/resetUserPassword.js` (redefine a senha e revoga todas as sessões ativas). |
 
-### 6.4 Observabilidade mínima, alertas e monitoramento proativo (`ADR-0011`)
+### 6.4 Observabilidade mínima, alertas e monitoramento proativo (`ADR-0012`)
 
 Sem adicionar o peso de uma stack completa de OpenTelemetry/Prometheus/Grafana, o Bianchi Finance cobre falhas silenciosas de banco, storage, API e backup com quatro peças enxutas:
 
@@ -200,7 +200,7 @@ Com a conclusão das **Issues #6, #9, #10, #11 e #17**, todos os itens **bloquea
 | Prioridade | Item | Status / Issue relacionada |
 | ---------- | ---- | -------------------------- |
 | **Importante** | Renomear envs `S3_*` → `OBJECT_STORAGE_*` para clareza (sem alterar protocolo S3) | Aberta em **#37** |
-| **Concluído** | Observabilidade proativa: healthcheck completo (Postgres + MinIO), alertas via webhook/Sentry e dead-man's switch do backup | Entregue em **#17** (`ADR-0011`) |
+| **Concluído** | Observabilidade proativa: healthcheck completo (Postgres + MinIO), alertas via webhook/Sentry e dead-man's switch do backup | Entregue em **#17** (`ADR-0012`) |
 | **Importante** | Política de atualização periódica de dependências e digests Docker (Renovate/Dependabot) | Aberta em **#19** |
 | **Desejável** | Publicação de imagens multi-arch (`linux/amd64` + `linux/arm64`) no GHCR para eliminar build local em VPS fracas (1–2 GB RAM) | Derivada desta análise (abrir quando publicar releases) |
 | **Desejável** | 2FA (TOTP / Passkeys) para cenários multiusuário abertos na internet | Documentado como risco residual em [`docs/SECURITY.md`](./SECURITY.md) §6 |

@@ -1,8 +1,5 @@
-import { isValidIsoCalendarDate } from '@bianchi-finance/shared';
-import { z } from 'zod';
+import { uuidSchema } from '@bianchi-finance/shared';
 import { ERROR_CODES, ValidationError } from '../../domain/errors/domainError.js';
-
-const uuidSchema = z.string().uuid();
 
 export function parseUuidOrBadRequest(rawId: string, message: string = 'Identificador inválido.'): string {
   const parsed = uuidSchema.safeParse(rawId);
@@ -11,9 +8,3 @@ export function parseUuidOrBadRequest(rawId: string, message: string = 'Identifi
   }
   return parsed.data;
 }
-
-export const isoDateSchema = z
-  .string()
-  .refine(isValidIsoCalendarDate, { message: 'Data inválida. Use o formato AAAA-MM-DD.' });
-
-export const optionalUuidOrNull = z.string().uuid('Identificador inválido.').nullable().optional();

@@ -1,3 +1,9 @@
+import {
+  createExpenseAdjustmentBodySchema,
+  type CreateExpenseAdjustmentBodyDto,
+  type ExpenseAdjustmentListResponse,
+  type ExpenseAdjustmentResponse,
+} from '@bianchi-finance/shared';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
@@ -6,7 +12,6 @@ import {
   CreateExpenseAdjustmentUseCase,
   ListExpenseAdjustmentsUseCase,
 } from '../../application/use-cases/expenseAdjustmentUseCases.js';
-import { createAdjustmentBodySchema, type CreateAdjustmentBodyDto } from '../schemas/expenseAdjustmentSchemas.js';
 
 @Controller('transactions')
 export class ExpenseAdjustmentsController {
@@ -19,7 +24,10 @@ export class ExpenseAdjustmentsController {
 
   @Get(':id/adjustments')
   @UseGuards(AuthGuard)
-  public async listAdjustments(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async listAdjustments(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+  ): Promise<ExpenseAdjustmentListResponse> {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const adjustments = await this.listAdjustmentsUseCase.execute(request.authUser!.id, transactionId);
     return { adjustments };
@@ -31,8 +39,8 @@ export class ExpenseAdjustmentsController {
   public async createAdjustment(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('id') rawId: string,
-    @Body(new ZodValidationPipe(createAdjustmentBodySchema)) body: CreateAdjustmentBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(createExpenseAdjustmentBodySchema)) body: CreateExpenseAdjustmentBodyDto,
+  ): Promise<ExpenseAdjustmentResponse> {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
     const adjustment = await this.createAdjustmentUseCase.execute({
       ownerUserId: request.authUser!.id,

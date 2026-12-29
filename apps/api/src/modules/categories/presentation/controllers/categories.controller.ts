@@ -1,4 +1,14 @@
 import {
+  createCategoryBodySchema,
+  deleteCategoryQuerySchema,
+  updateCategoryBodySchema,
+  type CategoryListResponse,
+  type CategoryResponse,
+  type CreateCategoryBodyDto,
+  type DeleteCategoryQueryDto,
+  type UpdateCategoryBodyDto,
+} from '@bianchi-finance/shared';
+import {
   Body,
   Controller,
   Delete,
@@ -23,14 +33,6 @@ import {
   RenameCategoryUseCase,
   UnarchiveCategoryUseCase,
 } from '../../application/use-cases/categoryUseCases.js';
-import {
-  createCategorySchema,
-  type CreateCategoryBodyDto,
-  deleteCategoryQuerySchema,
-  type DeleteCategoryQueryDto,
-  updateCategorySchema,
-  type UpdateCategoryBodyDto,
-} from '../schemas/categorySchemas.js';
 
 @Controller('categories')
 export class CategoriesController {
@@ -45,7 +47,7 @@ export class CategoriesController {
 
   @Get()
   @UseGuards(AuthGuard)
-  public async list(@Req() request: AuthenticatedFastifyRequest) {
+  public async list(@Req() request: AuthenticatedFastifyRequest): Promise<CategoryListResponse> {
     const categories = await this.listUseCase.execute(request.authUser!.id);
     return { categories };
   }
@@ -55,8 +57,8 @@ export class CategoriesController {
   @UseGuards(AuthGuard, CsrfGuard)
   public async create(
     @Req() request: AuthenticatedFastifyRequest,
-    @Body(new ZodValidationPipe(createCategorySchema)) body: CreateCategoryBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(createCategoryBodySchema)) body: CreateCategoryBodyDto,
+  ): Promise<CategoryResponse> {
     const category = await this.createUseCase.execute(request.authUser!.id, body.name);
     return { category };
   }
@@ -66,8 +68,8 @@ export class CategoriesController {
   public async rename(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('id') rawId: string,
-    @Body(new ZodValidationPipe(updateCategorySchema)) body: UpdateCategoryBodyDto,
-  ) {
+    @Body(new ZodValidationPipe(updateCategoryBodySchema)) body: UpdateCategoryBodyDto,
+  ): Promise<CategoryResponse> {
     const categoryId = parseUuidOrBadRequest(rawId, 'Identificador de categoria inválido.');
     const category = await this.renameUseCase.execute(request.authUser!.id, categoryId, body.name);
     return { category };
@@ -76,7 +78,10 @@ export class CategoriesController {
   @Post(':id/archive')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async archive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async archive(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+  ): Promise<CategoryResponse> {
     const categoryId = parseUuidOrBadRequest(rawId, 'Identificador de categoria inválido.');
     const category = await this.archiveUseCase.execute(request.authUser!.id, categoryId);
     return { category };
@@ -85,7 +90,10 @@ export class CategoriesController {
   @Post(':id/unarchive')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async unarchive(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async unarchive(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+  ): Promise<CategoryResponse> {
     const categoryId = parseUuidOrBadRequest(rawId, 'Identificador de categoria inválido.');
     const category = await this.unarchiveUseCase.execute(request.authUser!.id, categoryId);
     return { category };

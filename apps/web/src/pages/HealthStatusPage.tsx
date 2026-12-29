@@ -1,7 +1,8 @@
 import { Button, makeStyles, mergeClasses } from '@fluentui/react-components';
-import type { HealthResponse } from '@bianchi-finance/shared';
+import { healthResponseSchema, type HealthResponse } from '@bianchi-finance/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { isValidHealthResponse, mapHealthToViewModel } from './healthStatusModel';
+import { parseApiResponse } from '../services/httpClient.js';
+import { mapHealthToViewModel } from './healthStatusModel';
 
 const useStyles = makeStyles({
   page: {
@@ -219,13 +220,9 @@ export function HealthStatusPage() {
       const response = await fetch('/health', {
         headers: { Accept: 'application/json' },
       });
-      const payload: unknown = await response.json();
-      if (isValidHealthResponse(payload)) {
-        setHealth(payload);
-      } else {
-        setHealth(null);
-        setHasRequestError(true);
-      }
+      const raw: unknown = await response.json();
+      const payload = parseApiResponse(healthResponseSchema, raw, { url: '/health', method: 'GET' });
+      setHealth(payload);
     } catch {
       setHealth(null);
       setHasRequestError(true);

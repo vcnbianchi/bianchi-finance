@@ -1,4 +1,4 @@
-# 0011 — Observabilidade Mínima: Health Multi-Dependência, Alertas Operacionais e Backup Monitorado
+# 0012 — Observabilidade Mínima: Health Multi-Dependência, Alertas Operacionais e Backup Monitorado
 
 Decidimos adotar uma camada enxuta de **observabilidade operacional mínima** para o **Bianchi Finance** ([Issue #17](https://github.com/vcnbianchi/bianchi-finance/issues/17)), composta por:
 

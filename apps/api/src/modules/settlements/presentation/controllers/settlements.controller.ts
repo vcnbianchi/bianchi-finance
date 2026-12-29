@@ -1,5 +1,13 @@
+import {
+  createSettlementBodySchema,
+  updateSettlementAccountBodySchema,
+  type CreateSettlementBodyDto,
+  type CreateSettlementResponse,
+  type SettlementResponse,
+  type SharedBalancesResponse,
+  type UpdateSettlementAccountBodyDto,
+} from '@bianchi-finance/shared';
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
-import type { z } from 'zod';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
@@ -8,7 +16,6 @@ import {
   ListSharedBalancesAndSettlementsUseCase,
   UpdateMySettlementAccountUseCase,
 } from '../../application/use-cases/settlementUseCases.js';
-import { createSettlementBodySchema, updateSettlementAccountBodySchema } from '../schemas/settlementsSchemas.js';
 
 @Controller()
 export class SettlementsController {
@@ -23,7 +30,7 @@ export class SettlementsController {
 
   @Get('shared-balances')
   @UseGuards(AuthGuard)
-  public async listBalances(@Req() request: AuthenticatedFastifyRequest) {
+  public async listBalances(@Req() request: AuthenticatedFastifyRequest): Promise<SharedBalancesResponse> {
     return this.listBalancesAndSettlementsUseCase.execute(request.authUser!.id);
   }
 
@@ -33,8 +40,8 @@ export class SettlementsController {
   public async create(
     @Req() request: AuthenticatedFastifyRequest,
     @Body(new ZodValidationPipe(createSettlementBodySchema))
-    body: z.infer<typeof createSettlementBodySchema>,
-  ) {
+    body: CreateSettlementBodyDto,
+  ): Promise<CreateSettlementResponse> {
     return this.createSettlementUseCase.execute({
       actorUserId: request.authUser!.id,
       ...body,
@@ -47,8 +54,8 @@ export class SettlementsController {
     @Req() request: AuthenticatedFastifyRequest,
     @Param('id') rawId: string,
     @Body(new ZodValidationPipe(updateSettlementAccountBodySchema))
-    body: z.infer<typeof updateSettlementAccountBodySchema>,
-  ) {
+    body: UpdateSettlementAccountBodyDto,
+  ): Promise<SettlementResponse> {
     const settlementId = parseUuidOrBadRequest(rawId, 'Identificador de acerto inválido.');
     const settlement = await this.updateMySettlementAccountUseCase.execute(
       request.authUser!.id,

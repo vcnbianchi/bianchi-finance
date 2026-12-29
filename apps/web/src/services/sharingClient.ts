@@ -1,36 +1,36 @@
-import type {
-  InvitableParticipantRole,
-  ParticipantBalanceDto,
-  SettlementDirection,
-  SettlementDto,
-  ShareInvitationDto,
-  SharedAuditEntryDto,
-  SharedBalancesResponse,
-  SharedTransactionViewDto,
-  SplitRule,
-  VisibilityScope,
+import {
+  acceptShareInvitationResponseSchema,
+  createSettlementResponseSchema,
+  declineShareInvitationResponseSchema,
+  settlementResponseSchema,
+  shareInvitationListResponseSchema,
+  sharedAuditEntryListResponseSchema,
+  sharedBalancesResponseSchema,
+  sharedTransactionListResponseSchema,
+  sharedTransactionResponseSchema,
+  type CancelSharedBodyInput,
+  type CreateSettlementBodyInput,
+  type CreateSettlementResponse,
+  type SettlementDto,
+  type ShareInvitationDto,
+  type ShareTransactionBodyInput,
+  type SharedAuditEntryDto,
+  type SharedBalancesResponse,
+  type SharedTransactionViewDto,
+  type UpdateMyShareBodyInput,
+  type UpdateSettlementAccountBodyInput,
+  type UpdateSharedFieldsBodyInput,
 } from '@bianchi-finance/shared';
 import { requestJson } from './httpClient.js';
 
-export interface ShareTransactionPayload {
-  splitRule: SplitRule;
-  ownerShareAmountCents: number;
-  ownerSharePercentageBps?: number | null;
-  participants: Array<{
-    email: string;
-    role: InvitableParticipantRole;
-    visibilityScope?: VisibilityScope;
-    shareAmountCents: number;
-    sharePercentageBps?: number | null;
-  }>;
-}
+export type ShareTransactionPayload = ShareTransactionBodyInput;
 
 export async function shareTransaction(
   transactionId: string,
   payload: ShareTransactionPayload,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(`/transactions/${transactionId}/share`, {
+  const data = await requestJson(`/transactions/${transactionId}/share`, sharedTransactionResponseSchema, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
@@ -39,7 +39,7 @@ export async function shareTransaction(
 }
 
 export async function listShareInvitations(signal?: AbortSignal): Promise<ShareInvitationDto[]> {
-  const data = await requestJson<{ invitations: ShareInvitationDto[] }>('/share-invitations', {
+  const data = await requestJson('/share-invitations', shareInvitationListResponseSchema, {
     signal,
   });
   return data.invitations;
@@ -49,19 +49,16 @@ export async function acceptShareInvitation(
   shareId: string,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ status: 'accepted'; transaction: SharedTransactionViewDto }>(
-    `/share-invitations/${shareId}/accept`,
-    {
-      method: 'POST',
-      body: {},
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson(`/share-invitations/${shareId}/accept`, acceptShareInvitationResponseSchema, {
+    method: 'POST',
+    body: {},
+    csrfTokenOverride,
+  });
   return data.transaction;
 }
 
 export async function declineShareInvitation(shareId: string, csrfTokenOverride?: string | null): Promise<void> {
-  await requestJson<{ status: 'declined'; shareId: string }>(`/share-invitations/${shareId}/decline`, {
+  await requestJson(`/share-invitations/${shareId}/decline`, declineShareInvitationResponseSchema, {
     method: 'POST',
     body: {},
     csrfTokenOverride,
@@ -69,25 +66,16 @@ export async function declineShareInvitation(shareId: string, csrfTokenOverride?
 }
 
 export async function listSharedTransactions(signal?: AbortSignal): Promise<SharedTransactionViewDto[]> {
-  const data = await requestJson<{ transactions: SharedTransactionViewDto[] }>('/shared-transactions', { signal });
+  const data = await requestJson('/shared-transactions', sharedTransactionListResponseSchema, { signal });
   return data.transactions;
 }
 
 export async function updateSharedTransactionFields(
   transactionId: string,
-  payload: {
-    description?: string;
-    totalAmountCents?: number;
-    splitRule?: SplitRule;
-    shares?: Array<{
-      shareId: string;
-      shareAmountCents: number;
-      sharePercentageBps?: number | null;
-    }>;
-  },
+  payload: UpdateSharedFieldsBodyInput,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(`/shared-transactions/${transactionId}`, {
+  const data = await requestJson(`/shared-transactions/${transactionId}`, sharedTransactionResponseSchema, {
     method: 'PATCH',
     body: payload,
     csrfTokenOverride,
@@ -99,7 +87,7 @@ export async function listSharedTransactionAuditEntries(
   transactionId: string,
   signal?: AbortSignal,
 ): Promise<SharedAuditEntryDto[]> {
-  const data = await requestJson<{ entries: SharedAuditEntryDto[] }>(`/shared-transactions/${transactionId}/audit`, {
+  const data = await requestJson(`/shared-transactions/${transactionId}/audit`, sharedAuditEntryListResponseSchema, {
     signal,
   });
   return data.entries;
@@ -109,14 +97,11 @@ export async function reconfirmSharedTransaction(
   transactionId: string,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
-    `/shared-transactions/${transactionId}/reconfirm`,
-    {
-      method: 'POST',
-      body: {},
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson(`/shared-transactions/${transactionId}/reconfirm`, sharedTransactionResponseSchema, {
+    method: 'POST',
+    body: {},
+    csrfTokenOverride,
+  });
   return data.transaction;
 }
 
@@ -125,8 +110,9 @@ export async function removeSharedParticipant(
   shareId: string,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
+  const data = await requestJson(
     `/shared-transactions/${transactionId}/participants/${shareId}`,
+    sharedTransactionResponseSchema,
     {
       method: 'DELETE',
       csrfTokenOverride,
@@ -140,53 +126,37 @@ export async function cancelSharedTransaction(
   reason: string | null,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
-    `/shared-transactions/${transactionId}/cancel`,
-    {
-      method: 'POST',
-      body: reason ? { reason } : {},
-      csrfTokenOverride,
-    },
-  );
+  const body: CancelSharedBodyInput = reason ? { reason } : {};
+  const data = await requestJson(`/shared-transactions/${transactionId}/cancel`, sharedTransactionResponseSchema, {
+    method: 'POST',
+    body,
+    csrfTokenOverride,
+  });
   return data.transaction;
 }
 
 export async function updateMyShareMetadata(
   transactionId: string,
-  payload: {
-    categoryId?: string | null;
-    privateNotes?: string | null;
-  },
+  payload: UpdateMyShareBodyInput,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
-    `/shared-transactions/${transactionId}/my-share`,
-    {
-      method: 'PATCH',
-      body: payload,
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson(`/shared-transactions/${transactionId}/my-share`, sharedTransactionResponseSchema, {
+    method: 'PATCH',
+    body: payload,
+    csrfTokenOverride,
+  });
   return data.transaction;
 }
 
 export async function fetchSharedBalances(signal?: AbortSignal): Promise<SharedBalancesResponse> {
-  return requestJson<SharedBalancesResponse>('/shared-balances', { signal });
+  return requestJson('/shared-balances', sharedBalancesResponseSchema, { signal });
 }
 
 export async function createSettlement(
-  payload: {
-    direction: SettlementDirection;
-    counterpartyUserId: string;
-    amountCents: number;
-    settledOn: string;
-    financialAccountId?: string | null;
-    transactionId?: string | null;
-    notes?: string | null;
-  },
+  payload: CreateSettlementBodyInput,
   csrfTokenOverride?: string | null,
-): Promise<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }> {
-  return requestJson<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }>('/settlements', {
+): Promise<CreateSettlementResponse> {
+  return requestJson('/settlements', createSettlementResponseSchema, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
@@ -198,9 +168,10 @@ export async function updateMySettlementAccount(
   financialAccountId: string | null,
   csrfTokenOverride?: string | null,
 ): Promise<SettlementDto> {
-  const data = await requestJson<{ settlement: SettlementDto }>(`/settlements/${settlementId}/my-account`, {
+  const body: UpdateSettlementAccountBodyInput = { financialAccountId };
+  const data = await requestJson(`/settlements/${settlementId}/my-account`, settlementResponseSchema, {
     method: 'PATCH',
-    body: { financialAccountId },
+    body,
     csrfTokenOverride,
   });
   return data.settlement;

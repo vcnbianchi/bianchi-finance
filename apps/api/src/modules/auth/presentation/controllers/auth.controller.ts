@@ -1,8 +1,22 @@
-import type {
-  AuthConfigResponse,
-  AuthMessageResponse,
-  AuthSessionResponse,
-  RegisterAccountResponse,
+import {
+  deleteAccountBodySchema,
+  forgotPasswordBodySchema,
+  loginBodySchema,
+  registerBodySchema,
+  resendVerificationBodySchema,
+  resetPasswordBodySchema,
+  verifyEmailBodySchema,
+  type AuthConfigResponse,
+  type AuthMeResponse,
+  type AuthMessageResponse,
+  type AuthSessionResponse,
+  type DeleteAccountBodyDto,
+  type ForgotPasswordBodyDto,
+  type RegisterAccountResponse,
+  type RegisterBodyDto,
+  type ResendVerificationBodyDto,
+  type ResetPasswordBodyDto,
+  type VerifyEmailBodyDto,
 } from '@bianchi-finance/shared';
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
@@ -23,21 +37,6 @@ import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME } from '../constants/cookieNames.
 import { AuthGuard, type AuthenticatedFastifyRequest } from '../guards/authGuard.js';
 import { AuthRateLimitGuard } from '../guards/authRateLimitGuard.js';
 import { CsrfGuard } from '../guards/csrfGuard.js';
-import {
-  deleteAccountBodySchema,
-  type DeleteAccountBodyDto,
-  forgotPasswordBodySchema,
-  type ForgotPasswordBodyDto,
-  loginBodySchema,
-  registerBodySchema,
-  type RegisterBodyDto,
-  resendVerificationBodySchema,
-  type ResendVerificationBodyDto,
-  resetPasswordBodySchema,
-  type ResetPasswordBodyDto,
-  verifyEmailBodySchema,
-  type VerifyEmailBodyDto,
-} from '../schemas/authSchemas.js';
 
 @Controller('auth')
 export class AuthController {
@@ -151,8 +150,8 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AuthGuard)
-  public me(@Req() request: AuthenticatedFastifyRequest) {
-    return { user: request.authUser };
+  public me(@Req() request: AuthenticatedFastifyRequest): AuthMeResponse {
+    return { user: request.authUser! };
   }
 
   @Post('account/delete')

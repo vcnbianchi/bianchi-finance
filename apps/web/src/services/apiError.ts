@@ -6,6 +6,29 @@ import {
   type ErrorCode,
 } from '@bianchi-finance/shared';
 
+export interface ApiContractIssue {
+  path: string;
+  message: string;
+}
+
+export class ApiContractError extends Error {
+  public readonly url: string;
+  public readonly method: string;
+  public readonly issues: ReadonlyArray<ApiContractIssue>;
+
+  constructor(options: { url: string; method: string; issues: ReadonlyArray<ApiContractIssue> }) {
+    const summary = options.issues
+      .slice(0, 5)
+      .map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
+      .join('; ');
+    super(`Resposta fora do contrato esperado em ${options.method} ${options.url}${summary ? ` (${summary})` : ''}.`);
+    this.name = 'ApiContractError';
+    this.url = options.url;
+    this.method = options.method;
+    this.issues = options.issues;
+  }
+}
+
 export interface ApiErrorOptions {
   message: string;
   status: number;
@@ -147,6 +170,10 @@ function appendRequestId(message: string, requestId: string | null): string {
 }
 
 export function resolveApiErrorMessage(error: unknown, fallbackMessage: string): string {
+  if (error instanceof ApiContractError) {
+    return error.message;
+  }
+
   if (error instanceof ApiError) {
     if (
       error.code === ERROR_CODES.EXTERNAL_SERVICE_ERROR ||

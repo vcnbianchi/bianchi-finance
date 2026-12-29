@@ -1,5 +1,6 @@
-import type { ErrorCode } from '@bianchi-finance/shared';
+import type { ContractSchema, ErrorCode } from '@bianchi-finance/shared';
 import {
+  ApiContractError,
   ApiError,
   defaultErrorCodeForStatus,
   notifySessionExpired,
@@ -7,9 +8,14 @@ import {
   resolveApiErrorMessage,
 } from './apiError.js';
 
-export { ApiError, onSessionExpired, resolveApiErrorMessage };
+export { ApiContractError, ApiError, onSessionExpired, resolveApiErrorMessage };
 
 const CSRF_COOKIE_NAME = 'bf_csrf';
+
+export function shouldValidateApiResponses(): boolean {
+  const env = (import.meta as { env?: { DEV?: boolean; MODE?: string } }).env;
+  return Boolean(env?.DEV || env?.MODE === 'test');
+}
 
 export function readCookieFromString(cookieHeader: string, name: string): string | null {
   const parts = cookieHeader.split(';');
@@ -77,39 +83,94 @@ export async function parseApiErrorResponse(
   return apiError;
 }
 
-export async function requestJson<T>(
-  url: string,
-  options: {
-    method?: string;
-    body?: unknown;
-    csrfTokenOverride?: string | null;
-    signal?: AbortSignal;
-    notifyOnSessionExpired?: boolean;
-  } = {},
-): Promise<T> {
+export function parseApiResponse<T>(
+  schema: ContractSchema<T>,
+  payload: unknown,
+  context: { url: string; method: string },
+  options?: { validate?: boolean },
+): T {
+  const shouldValidate = options?.validate ?? shouldValidateApiResponses();
+  if (!shouldValidate) {
+    return payload as T;
+  }
+
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    const contractError = new ApiContractError({
+      url: context.url,
+      method: context.method,
+      issues: parsed.error.issues.map((issue) => ({
+        path: issue.path.map(String).join('.'),
+        message: issue.message,
+      })),
+    });
+    console.error(contractError.message);
+    throw contractError;
+  }
+
+  return parsed.data;
+}
+
+export interface RequestBaseOptions {
+  method?: string;
+  body?: unknown;
+  csrfTokenOverride?: string | null;
+  signal?: AbortSignal;
+  notifyOnSessionExpired?: boolean;
+  fallbackErrorMessage?: string;
+}
+
+function buildRequestInit(options: RequestBaseOptions): { method: string; init: RequestInit } {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = {
+    Accept: 'application/json',
     ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(method !== 'GET' && method !== 'HEAD' ? buildCsrfHeaders(options.csrfTokenOverride) : {}),
   };
 
-  const response = await fetch(url, {
+  return {
     method,
-    credentials: 'include',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    signal: options.signal,
-  });
+    init: {
+      method,
+      credentials: 'include',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: options.signal,
+    },
+  };
+}
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
+export async function requestJson<T>(
+  url: string,
+  schema: ContractSchema<T>,
+  options: RequestBaseOptions = {},
+): Promise<T> {
+  const { method, init } = buildRequestInit(options);
+  const response = await fetch(url, init);
 
   if (!response.ok) {
     throw await parseApiErrorResponse(response, {
+      fallbackMessage: options.fallbackErrorMessage,
       notifyOnSessionExpired: options.notifyOnSessionExpired,
     });
   }
 
-  return (await response.json()) as T;
+  const rawPayload: unknown = await response.json();
+  return parseApiResponse(schema, rawPayload, { url, method });
+}
+
+export async function requestVoid(url: string, options: RequestBaseOptions = {}): Promise<void> {
+  const { init } = buildRequestInit(options);
+  const response = await fetch(url, init);
+
+  if (response.status === 204) {
+    return;
+  }
+
+  if (!response.ok) {
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: options.fallbackErrorMessage,
+      notifyOnSessionExpired: options.notifyOnSessionExpired,
+    });
+  }
 }
