@@ -1,7 +1,7 @@
-import { API_ERROR_CODES, ERROR_CODES } from '@bianchi-finance/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { API_ERROR_CODES, ERROR_CODES, IDEMPOTENCY_KEY_HEADER } from '@bianchi-finance/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, onSessionExpired, resolveApiErrorMessage } from './apiError.js';
-import { parseApiErrorResponse } from './httpClient.js';
+import { createClientIdempotencyKey, parseApiErrorResponse, requestJson } from './httpClient.js';
 
 function makeJsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -154,5 +154,59 @@ describe('Frontend API Error handling (#15)', () => {
     expect(resolveApiErrorMessage(unmappedDomainError, 'fallback')).toBe('Regra de negócio específica.');
 
     expect(resolveApiErrorMessage('unexpected', 'Erro genérico.')).toBe('Erro genérico.');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('resolves user-facing messages for idempotency, version conflict, and natural-key import errors (#16)', () => {
+    const versionConflict = new ApiError({
+      status: 409,
+      code: API_ERROR_CODES.VERSION_CONFLICT,
+      message: 'raw conflict',
+      requestId: 'req-ver',
+      details: { expectedVersion: 1, currentVersion: 2 },
+    });
+    expect(resolveApiErrorMessage(versionConflict, 'fallback')).toContain('alterada');
+
+    const idemConflict = new ApiError({
+      status: 409,
+      code: API_ERROR_CODES.IDEMPOTENCY_KEY_CONFLICT,
+      message: 'raw idem',
+      requestId: 'req-idem',
+    });
+    expect(resolveApiErrorMessage(idemConflict, 'fallback')).toContain('outros dados');
+
+    const alreadyImported = new ApiError({
+      status: 409,
+      code: API_ERROR_CODES.IMPORT_ITEM_ALREADY_IMPORTED,
+      message: 'raw imp',
+      requestId: 'req-imp',
+    });
+    expect(resolveApiErrorMessage(alreadyImported, 'fallback')).toContain('já foi importado');
+  });
+
+  it('attaches Idempotency-Key header in requestJson when provided and generates valid client keys (#16)', async () => {
+    const generatedKey = createClientIdempotencyKey();
+    expect(generatedKey).toMatch(/^[A-Za-z0-9_.:-]{8,128}$/);
+
+    const fetchMock = vi.fn().mockResolvedValue(makeJsonResponse(201, { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await requestJson(
+      '/transactions',
+      { safeParse: (data) => ({ success: true, data: data as { ok: boolean } }) },
+      {
+        method: 'POST',
+        body: { amountCents: 1000 },
+        idempotencyKey: generatedKey,
+      },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const callInit = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    const headers = callInit.headers as Record<string, string>;
+    expect(headers[IDEMPOTENCY_KEY_HEADER]).toBe(generatedKey);
   });
 });

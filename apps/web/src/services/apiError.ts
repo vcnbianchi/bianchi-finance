@@ -148,6 +148,13 @@ const PUBLIC_ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   [API_ERROR_CODES.IMPORT_BATCH_DOCUMENT_DELETED]:
     'O documento vinculado a este lote foi excluído e não pode mais ser confirmado.',
   [API_ERROR_CODES.IDEMPOTENCY_KEY_ALREADY_USED]: 'Esta confirmação de importação já foi processada.',
+  [API_ERROR_CODES.IMPORT_ITEM_ALREADY_IMPORTED]:
+    'Este lançamento já foi importado anteriormente. Marque o item como Ignorar ou Vincular para evitar duplicidade.',
+  [API_ERROR_CODES.VERSION_CONFLICT]:
+    'Esta transação foi alterada por outra ação ou participante. Recarregue os dados antes de salvar novamente.',
+  [API_ERROR_CODES.IDEMPOTENCY_KEY_CONFLICT]:
+    'Esta operação já foi enviada com outros dados. Feche e abra novamente o formulário para tentar de novo.',
+  [API_ERROR_CODES.INVALID_IDEMPOTENCY_KEY]: 'Chave de segurança da operação inválida. Tente novamente.',
   [API_ERROR_CODES.CATEGORY_IN_USE]:
     'Esta categoria está em uso. Escolha se deseja reatribuir ou remover a categoria das transações.',
   [API_ERROR_CODES.CATEGORY_NAME_CONFLICT]: 'Já existe uma categoria com este nome.',

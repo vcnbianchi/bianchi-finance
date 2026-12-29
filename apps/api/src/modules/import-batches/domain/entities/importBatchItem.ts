@@ -15,6 +15,7 @@ export interface ImportBatchItemProps {
   categoryId: string | null;
   possibleDuplicate: boolean;
   candidateTransactionId: string | null;
+  importNaturalKey: string | null;
   action: ImportBatchItemAction;
   linkedTransactionId: string | null;
   createdTransactionId: string | null;
@@ -37,6 +38,7 @@ export class ImportBatchItem {
   public readonly categoryId: string | null;
   public readonly possibleDuplicate: boolean;
   public readonly candidateTransactionId: string | null;
+  public readonly importNaturalKey: string | null;
   public readonly action: ImportBatchItemAction;
   public readonly linkedTransactionId: string | null;
   public readonly createdTransactionId: string | null;
@@ -58,6 +60,7 @@ export class ImportBatchItem {
     this.categoryId = props.categoryId;
     this.possibleDuplicate = props.possibleDuplicate;
     this.candidateTransactionId = props.candidateTransactionId;
+    this.importNaturalKey = props.importNaturalKey;
     this.action = props.action;
     this.linkedTransactionId = props.linkedTransactionId;
     this.createdTransactionId = props.createdTransactionId;
@@ -77,6 +80,8 @@ export class ImportBatchItem {
     creditCardId: string | null;
     possibleDuplicate: boolean;
     candidateTransactionId: string | null;
+    importNaturalKey?: string | null;
+    action?: ImportBatchItemAction;
     now: Date;
   }): ImportBatchItem {
     return new ImportBatchItem({
@@ -94,7 +99,8 @@ export class ImportBatchItem {
       categoryId: null,
       possibleDuplicate: input.possibleDuplicate,
       candidateTransactionId: input.candidateTransactionId,
-      action: 'import',
+      importNaturalKey: input.importNaturalKey ?? null,
+      action: input.action ?? 'import',
       linkedTransactionId: null,
       createdTransactionId: null,
       createdAt: input.now,

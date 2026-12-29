@@ -246,11 +246,13 @@ export async function listTransactions(
 export async function createTransaction(
   payload: TransactionWritePayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<TransactionDto> {
   const data = await requestJson('/transactions', transactionResponseSchema, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
   return data.transaction;
 }
@@ -280,11 +282,13 @@ export type CreateInstallmentPurchasePayload = CreateInstallmentPurchaseBodyInpu
 export async function createInstallmentPurchase(
   payload: CreateInstallmentPurchasePayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<InstallmentPurchaseDetailResponse> {
   return requestJson('/installment-purchases', installmentPurchaseDetailResponseSchema, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
 }
 
@@ -318,11 +322,13 @@ export async function createExpenseAdjustment(
   transactionId: string,
   payload: CreateExpenseAdjustmentPayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<ExpenseAdjustmentDto> {
   const data = await requestJson(`/transactions/${transactionId}/adjustments`, expenseAdjustmentResponseSchema, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
   return data.adjustment;
 }

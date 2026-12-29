@@ -110,6 +110,7 @@ function buildFixture(): SharedTransactionProjectionSource {
     installmentPurchaseId: null,
     cancelledAt: null,
     cancellationReason: null,
+    version: 1,
     createdAt: NOW,
     updatedAt: NOW,
     shares,

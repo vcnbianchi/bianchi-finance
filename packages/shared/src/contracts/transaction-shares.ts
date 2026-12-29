@@ -6,9 +6,11 @@ import {
   isoDateSchema,
   isoDateTimeSchema,
   optionalBpsSchema,
+  optionalExpectedVersionSchema,
   safeIntCentsSchema,
   splitRuleSchema,
   uuidSchema,
+  versionSchema,
 } from '../common.js';
 
 export const PARTICIPANT_ROLES = ['owner', 'editor', 'viewer'] as const;
@@ -95,8 +97,9 @@ export const updateSharedFieldsBodySchema = z
     totalAmountCents: positiveShareCentsSchema.optional(),
     splitRule: splitRuleSchema.optional(),
     shares: z.array(shareAllocationInputSchema).min(1, 'Informe ao menos uma cota na divisão.').optional(),
+    expectedVersion: optionalExpectedVersionSchema,
   })
-  .refine((data) => Object.keys(data).length > 0, {
+  .refine(({ expectedVersion: _expectedVersion, ...fields }) => Object.keys(fields).length > 0, {
     message: 'Informe ao menos um campo compartilhado para atualizar.',
   });
 export type UpdateSharedFieldsBodyInput = z.input<typeof updateSharedFieldsBodySchema>;
@@ -106,6 +109,7 @@ export const removeParticipantBodySchema = z
   .object({
     splitRule: splitRuleSchema.optional(),
     shares: z.array(shareAllocationInputSchema).min(1, 'Informe as cotas dos participantes restantes.').optional(),
+    expectedVersion: optionalExpectedVersionSchema,
   })
   .optional();
 export type RemoveParticipantBodyInput = z.input<typeof removeParticipantBodySchema>;
@@ -119,10 +123,19 @@ export const cancelSharedBodySchema = z
       .max(500, 'O motivo do cancelamento pode ter no máximo 500 caracteres.')
       .nullable()
       .optional(),
+    expectedVersion: optionalExpectedVersionSchema,
   })
   .optional();
 export type CancelSharedBodyInput = z.input<typeof cancelSharedBodySchema>;
 export type CancelSharedBodyDto = z.output<typeof cancelSharedBodySchema>;
+
+export const reconfirmSharedBodySchema = z
+  .object({
+    expectedVersion: optionalExpectedVersionSchema,
+  })
+  .optional();
+export type ReconfirmSharedBodyInput = z.input<typeof reconfirmSharedBodySchema>;
+export type ReconfirmSharedBodyDto = z.output<typeof reconfirmSharedBodySchema>;
 
 export const updateMyShareBodySchema = z
   .object({
@@ -271,6 +284,7 @@ const sharedTransactionBaseSchema = z.object({
   sharedBy: sharedBySchema,
   cancelledAt: isoDateTimeSchema.nullable(),
   cancellationReason: z.string().nullable(),
+  version: versionSchema,
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
 });

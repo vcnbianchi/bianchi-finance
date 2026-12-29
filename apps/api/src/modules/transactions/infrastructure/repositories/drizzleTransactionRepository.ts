@@ -1,5 +1,7 @@
-import { UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
+import { API_ERROR_CODES, UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { getPgErrorCode, getPgErrorConstraint } from '../../../../db/pgErrors.js';
+import { ConflictError } from '../../../../shared/domain/errors/domainError.js';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import type { Transaction } from '../../domain/entities/transaction.js';
 import type {
@@ -14,6 +16,26 @@ import { transactions } from '../schema.js';
 
 function escapeIlikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+function rethrowIfDuplicateImportNaturalKey(error: unknown): never {
+  if (
+    getPgErrorCode(error) === '23505' &&
+    getPgErrorConstraint(error) === 'transactions_owner_import_natural_key_uidx'
+  ) {
+    throw new ConflictError(
+      'Este lançamento já foi importado anteriormente. Marque o item como Ignorar ou Vincular para evitar duplicidade.',
+      API_ERROR_CODES.IMPORT_ITEM_ALREADY_IMPORTED,
+    );
+  }
+  throw error;
+}
+
+function throwVersionConflict(): never {
+  throw new ConflictError(
+    'Esta transação foi alterada recentemente. Recarregue os dados antes de salvar novamente.',
+    API_ERROR_CODES.VERSION_CONFLICT,
+  );
 }
 
 export class DrizzleTransactionRepository implements TransactionRepository {
@@ -186,29 +208,35 @@ export class DrizzleTransactionRepository implements TransactionRepository {
 
   public async create(transaction: Transaction): Promise<Transaction> {
     const db = this.unitOfWork.getExecutor();
-    const [inserted] = await db
-      .insert(transactions)
-      .values({
-        ownerUserId: transaction.ownerUserId,
-        type: transaction.type,
-        description: transaction.description,
-        amountCents: transaction.amountCents,
-        currencyCode: transaction.currencyCode,
-        occurredOn: transaction.occurredOn,
-        financialAccountId: transaction.financialAccountId,
-        destinationFinancialAccountId: transaction.destinationFinancialAccountId,
-        statementId: transaction.statementId,
-        categoryId: transaction.categoryId,
-        installmentPurchaseId: transaction.installmentPurchaseId,
-        installmentNumber: transaction.installmentNumber,
-        totalInstallments: transaction.totalInstallments,
-        importedDocumentId: transaction.importedDocumentId,
-        createdAt: transaction.createdAt,
-        updatedAt: transaction.updatedAt,
-      })
-      .returning();
+    try {
+      const [inserted] = await db
+        .insert(transactions)
+        .values({
+          ownerUserId: transaction.ownerUserId,
+          type: transaction.type,
+          description: transaction.description,
+          amountCents: transaction.amountCents,
+          currencyCode: transaction.currencyCode,
+          occurredOn: transaction.occurredOn,
+          financialAccountId: transaction.financialAccountId,
+          destinationFinancialAccountId: transaction.destinationFinancialAccountId,
+          statementId: transaction.statementId,
+          categoryId: transaction.categoryId,
+          installmentPurchaseId: transaction.installmentPurchaseId,
+          installmentNumber: transaction.installmentNumber,
+          totalInstallments: transaction.totalInstallments,
+          importedDocumentId: transaction.importedDocumentId,
+          importNaturalKey: transaction.importNaturalKey,
+          version: transaction.version,
+          createdAt: transaction.createdAt,
+          updatedAt: transaction.updatedAt,
+        })
+        .returning();
 
-    return TransactionMapper.toDomain(inserted!, transaction.creditCardId);
+      return TransactionMapper.toDomain(inserted!, transaction.creditCardId);
+    } catch (error) {
+      rethrowIfDuplicateImportNaturalKey(error);
+    }
   }
 
   public async createMany(items: readonly Transaction[]): Promise<Transaction[]> {
@@ -241,22 +269,76 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     return inserted.map((row, index) => TransactionMapper.toDomain(row, items[index]?.creditCardId ?? null));
   }
 
-  public async updateFields(id: string, ownerUserId: string, fields: TransactionUpdateFields): Promise<Transaction> {
+  public async updateFields(
+    id: string,
+    ownerUserId: string,
+    fields: TransactionUpdateFields,
+    expectedVersion?: number,
+  ): Promise<Transaction> {
     const db = this.unitOfWork.getExecutor();
+    const conditions: SQL[] = [eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)];
+    if (expectedVersion !== undefined) {
+      conditions.push(eq(transactions.version, expectedVersion));
+    }
+
     const [saved] = await db
       .update(transactions)
-      .set(fields)
-      .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)))
+      .set({
+        ...fields,
+        version: sql`${transactions.version} + 1`,
+      })
+      .where(and(...conditions))
       .returning();
 
-    return TransactionMapper.toDomain(saved!);
+    if (!saved) {
+      if (expectedVersion !== undefined) {
+        throwVersionConflict();
+      }
+      throw new Error(`Expected transaction ${id} to exist during update.`);
+    }
+
+    return TransactionMapper.toDomain(saved);
   }
 
-  public async updateSharedFields(id: string, fields: SharedTransactionPatchFields, updatedAt: Date): Promise<void> {
+  public async updateSharedFields(
+    id: string,
+    fields: SharedTransactionPatchFields,
+    updatedAt: Date,
+    expectedVersion?: number,
+  ): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    const conditions: SQL[] = [eq(transactions.id, id)];
+    if (expectedVersion !== undefined) {
+      conditions.push(eq(transactions.version, expectedVersion));
+    }
+
+    const updated = await db
+      .update(transactions)
+      .set({
+        ...fields,
+        updatedAt,
+        version: sql`${transactions.version} + 1`,
+      })
+      .where(and(...conditions))
+      .returning({ id: transactions.id });
+
+    if (updated.length === 0 && expectedVersion !== undefined) {
+      throwVersionConflict();
+    }
+  }
+
+  public async updateOwnerPrivateMetadata(
+    id: string,
+    fields: { categoryId?: string | null; privateNotes?: string | null },
+    updatedAt: Date,
+  ): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db
       .update(transactions)
-      .set({ ...fields, updatedAt })
+      .set({
+        ...fields,
+        updatedAt,
+      })
       .where(eq(transactions.id, id));
   }
 
@@ -265,15 +347,38 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     cancelledByUserId: string,
     reason: string | null,
     cancelledAt: Date,
+    expectedVersion?: number,
   ): Promise<void> {
     const db = this.unitOfWork.getExecutor();
-    await db
+    const conditions: SQL[] = [eq(transactions.id, id)];
+    if (expectedVersion !== undefined) {
+      conditions.push(eq(transactions.version, expectedVersion));
+    }
+
+    const updated = await db
       .update(transactions)
       .set({
         cancelledAt,
         cancelledByUserId,
         cancellationReason: reason,
         updatedAt: cancelledAt,
+        version: sql`${transactions.version} + 1`,
+      })
+      .where(and(...conditions))
+      .returning({ id: transactions.id });
+
+    if (updated.length === 0 && expectedVersion !== undefined) {
+      throwVersionConflict();
+    }
+  }
+
+  public async bumpVersion(id: string, updatedAt: Date): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .update(transactions)
+      .set({
+        updatedAt,
+        version: sql`${transactions.version} + 1`,
       })
       .where(eq(transactions.id, id));
   }
@@ -297,6 +402,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
         installmentNumber: null,
         totalInstallments: null,
         importedDocumentId: null,
+        importNaturalKey: null,
         privateNotes: null,
         cancelledByUserId: sql`CASE WHEN ${transactions.cancelledByUserId} = ${ownerUserId} THEN NULL ELSE ${transactions.cancelledByUserId} END`,
         updatedAt,
@@ -477,6 +583,28 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     return rows.map((row) => TransactionMapper.toDomain(row));
   }
 
+  public async findActiveByImportNaturalKeys(
+    ownerUserId: string,
+    naturalKeys: readonly string[],
+  ): Promise<Transaction[]> {
+    const uniqueKeys = Array.from(new Set(naturalKeys));
+    if (uniqueKeys.length === 0) return [];
+    const db = this.unitOfWork.getExecutor();
+
+    const rows = await db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.ownerUserId, ownerUserId),
+          isNull(transactions.cancelledAt),
+          inArray(transactions.importNaturalKey, uniqueKeys),
+        ),
+      );
+
+    return rows.map((row) => TransactionMapper.toDomain(row));
+  }
+
   public async findActiveSummariesByIds(
     ownerUserId: string,
     transactionIds: readonly string[],
@@ -504,12 +632,23 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     ownerUserId: string,
     importedDocumentId: string,
     updatedAt: Date,
+    importNaturalKey?: string | null,
   ): Promise<void> {
     const db = this.unitOfWork.getExecutor();
-    await db
-      .update(transactions)
-      .set({ importedDocumentId, updatedAt })
-      .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)));
+    try {
+      await db
+        .update(transactions)
+        .set({
+          importedDocumentId,
+          ...(importNaturalKey
+            ? { importNaturalKey: sql`COALESCE(${transactions.importNaturalKey}, ${importNaturalKey})` }
+            : {}),
+          updatedAt,
+        })
+        .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)));
+    } catch (error) {
+      rethrowIfDuplicateImportNaturalKey(error);
+    }
   }
 
   public async deleteAllByOwner(ownerUserId: string): Promise<void> {

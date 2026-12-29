@@ -4,6 +4,9 @@ import {
   type InstallmentPurchaseDetailResponse,
 } from '@bianchi-finance/shared';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
+import type { IdempotencyExecutor } from '../../../../shared/application/services/idempotencyExecutor.js';
+import { IDEMPOTENCY_EXECUTOR } from '../../../../shared/infrastructure/database/databaseTokens.js';
+import { extractOptionalIdempotencyKey } from '../../../../shared/presentation/http/idempotencyKey.js';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
@@ -22,6 +25,8 @@ export class InstallmentPurchasesController {
     private readonly createUseCase: CreateInstallmentPurchaseUseCase,
     @Inject(DeleteInstallmentPurchaseUseCase)
     private readonly deleteUseCase: DeleteInstallmentPurchaseUseCase,
+    @Inject(IDEMPOTENCY_EXECUTOR)
+    private readonly idempotencyExecutor: IdempotencyExecutor,
   ) {}
 
   @Get(':id')
@@ -42,7 +47,8 @@ export class InstallmentPurchasesController {
     @Body(new ZodValidationPipe(createInstallmentPurchaseBodySchema))
     body: CreateInstallmentPurchaseBodyDto,
   ): Promise<InstallmentPurchaseDetailResponse> {
-    return this.createUseCase.execute({
+    const idempotencyKey = extractOptionalIdempotencyKey(request);
+    const input = {
       ownerUserId: request.authUser!.id,
       description: body.description,
       totalAmountCents: body.totalAmountCents,
@@ -50,6 +56,13 @@ export class InstallmentPurchasesController {
       purchaseDate: body.purchaseDate,
       creditCardId: body.creditCardId,
       categoryId: body.categoryId ?? null,
+    };
+    return this.idempotencyExecutor.execute({
+      ownerUserId: request.authUser!.id,
+      scope: 'installment-purchases:create',
+      idempotencyKey,
+      requestPayload: input,
+      execute: () => this.createUseCase.execute(input),
     });
   }
 

@@ -464,4 +464,174 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
 
     await app.close();
   });
+
+  it('prevents duplicates when re-importing an overlapping Itaú period via stable natural keys (even after renaming imported transactions)', async () => {
+    const app = await buildApp({
+      pool,
+      fileStorage,
+      logLevel: 'silent',
+      allowedOrigin: TEST_ORIGIN,
+    });
+    const alice = await registerTestUser(app, 'Alice Itau', 'alice-itau@example.com');
+
+    const itauAccount = (
+      await app.inject({
+        method: 'POST',
+        url: '/accounts',
+        headers: alice.mutationHeaders,
+        payload: { name: 'Conta Itaú', type: 'checking', bankCode: 'itau', initialBalanceCents: 500000 },
+      })
+    ).json().account as FinancialAccountDto;
+
+    const uploadPdf = async (filename: string, lines: string[]) => {
+      const pdf = createSyntheticTextPdf([lines]);
+      const multipart = buildMultipartPayload({
+        fields: { documentType: 'bank_extract' },
+        file: { filename, contentType: 'application/pdf', content: pdf },
+      });
+      const res = await app.inject({
+        method: 'POST',
+        url: '/imported-documents',
+        headers: { ...alice.mutationHeaders, 'content-type': multipart.contentType },
+        payload: multipart.body,
+      });
+      expect(res.statusCode).toBe(201);
+      const docId = (res.json() as UploadImportedDocumentResponse).document.id;
+      const keyRow = await pool.query<{ storage_key: string }>(
+        'SELECT storage_key FROM imported_documents WHERE id = $1',
+        [docId],
+      );
+      uploadedKeysToCleanup.add(keyRow.rows[0]!.storage_key);
+      return docId;
+    };
+
+    // Period 1: June 1..15 (includes two legitimate identical Uber rides on the same day)
+    const doc1Id = await uploadPdf('extrato-itau-jun-p1.pdf', [
+      'Itau Unibanco Extrato 2026',
+      '05/06/2026 UBER TRIP -R$ 25,00',
+      '05/06/2026 UBER TRIP -R$ 25,00',
+      '10/06/2026 SUPERMERCADO EXTRA -R$ 150,00',
+    ]);
+
+    const batch1Res = await app.inject({
+      method: 'POST',
+      url: `/imported-documents/${doc1Id}/import-batch`,
+      headers: alice.mutationHeaders,
+      payload: { defaultFinancialAccountId: itauAccount.id },
+    });
+    expect(batch1Res.statusCode).toBe(201);
+    const batch1 = batch1Res.json() as ImportBatchDetailDto;
+    expect(batch1.items).toHaveLength(3);
+    expect(batch1.items.every((item) => item.action === 'import')).toBe(true);
+
+    const confirm1 = await app.inject({
+      method: 'POST',
+      url: `/import-batches/${batch1.batch.id}/confirm`,
+      headers: alice.mutationHeaders,
+      payload: { idempotencyKey: 'confirm-itau-p1-0001' },
+    });
+    expect(confirm1.statusCode).toBe(200);
+    expect((confirm1.json() as ConfirmImportBatchResponse).importedCount).toBe(3);
+
+    // Rename one imported transaction in the ledger to verify natural key survives user edits
+    const txsAfterFirst = (
+      await app.inject({
+        method: 'GET',
+        url: '/transactions',
+        headers: { cookie: alice.cookie },
+      })
+    ).json() as TransactionListResponse;
+    expect(txsAfterFirst.transactions).toHaveLength(3);
+    const marketTx = txsAfterFirst.transactions.find((t) => t.amountCents === 15000)!;
+    const renameRes = await app.inject({
+      method: 'PATCH',
+      url: `/transactions/${marketTx.id}`,
+      headers: alice.mutationHeaders,
+      payload: { description: 'Compras do Mes' },
+    });
+    expect(renameRes.statusCode).toBe(200);
+
+    // Period 2: Full June 1..30 (different SHA-256!) overlapping the 3 previous items + 1 new item
+    const doc2Id = await uploadPdf('extrato-itau-jun-full.pdf', [
+      'Itau Unibanco Extrato Mensal 2026',
+      '05/06/2026 UBER TRIP -R$ 25,00',
+      '05/06/2026 UBER TRIP -R$ 25,00',
+      '10/06/2026 SUPERMERCADO EXTRA -R$ 150,00',
+      '20/06/2026 FARMACIA DROGASIL -R$ 80,00',
+    ]);
+
+    const batch2Res = await app.inject({
+      method: 'POST',
+      url: `/imported-documents/${doc2Id}/import-batch`,
+      headers: alice.mutationHeaders,
+      payload: { defaultFinancialAccountId: itauAccount.id },
+    });
+    expect(batch2Res.statusCode).toBe(201);
+    const batch2 = batch2Res.json() as ImportBatchDetailDto;
+    expect(batch2.items).toHaveLength(4);
+
+    // First 3 already-imported items default to 'ignore' with candidateTransactionId; only item 4 defaults to 'import'
+    expect(batch2.items[0]!.possibleDuplicate).toBe(true);
+    expect(batch2.items[0]!.action).toBe('ignore');
+    expect(batch2.items[1]!.possibleDuplicate).toBe(true);
+    expect(batch2.items[1]!.action).toBe('ignore');
+    expect(batch2.items[2]!.possibleDuplicate).toBe(true);
+    expect(batch2.items[2]!.candidateTransactionId).toBe(marketTx.id);
+    expect(batch2.items[2]!.action).toBe('ignore');
+    expect(batch2.items[3]!.possibleDuplicate).toBe(false);
+    expect(batch2.items[3]!.action).toBe('import');
+
+    const confirm2 = await app.inject({
+      method: 'POST',
+      url: `/import-batches/${batch2.batch.id}/confirm`,
+      headers: alice.mutationHeaders,
+      payload: { idempotencyKey: 'confirm-itau-p2-0001' },
+    });
+    expect(confirm2.statusCode).toBe(200);
+    const conf2Body = confirm2.json() as ConfirmImportBatchResponse;
+    expect(conf2Body.importedCount).toBe(1);
+    expect(conf2Body.ignoredCount).toBe(3);
+
+    const txsAfterSecond = (
+      await app.inject({
+        method: 'GET',
+        url: '/transactions',
+        headers: { cookie: alice.cookie },
+      })
+    ).json() as TransactionListResponse;
+    expect(txsAfterSecond.transactions).toHaveLength(4);
+
+    // Defense in depth: forcing action='import' on an already-imported natural key is rejected with 409
+    const doc3Id = await uploadPdf('extrato-itau-jun-forced.pdf', [
+      'Itau Unibanco Reenvio 2026',
+      '20/06/2026 FARMACIA DROGASIL -R$ 80,00',
+    ]);
+    const batch3 = (
+      await app.inject({
+        method: 'POST',
+        url: `/imported-documents/${doc3Id}/import-batch`,
+        headers: alice.mutationHeaders,
+        payload: { defaultFinancialAccountId: itauAccount.id },
+      })
+    ).json() as ImportBatchDetailDto;
+    expect(batch3.items[0]!.action).toBe('ignore');
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/import-batches/${batch3.batch.id}/items/${batch3.items[0]!.id}`,
+      headers: alice.mutationHeaders,
+      payload: { action: 'import' },
+    });
+
+    const forcedConfirm = await app.inject({
+      method: 'POST',
+      url: `/import-batches/${batch3.batch.id}/confirm`,
+      headers: alice.mutationHeaders,
+      payload: { idempotencyKey: 'confirm-itau-p3-0001' },
+    });
+    expect(forcedConfirm.statusCode).toBe(409);
+    expect(forcedConfirm.json().code).toBe('IMPORT_ITEM_ALREADY_IMPORTED');
+
+    await app.close();
+  });
 });

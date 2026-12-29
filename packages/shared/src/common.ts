@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key' as const;
 export const DEFAULT_CURRENCY_CODE = 'BRL' as const;
 export const DEFAULT_LOCALE = 'pt-BR' as const;
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo' as const;
@@ -44,6 +45,13 @@ export function isValidIsoCalendarDate(value: string): boolean {
 
 export const uuidSchema = z.uuid('Identificador inválido.');
 export const optionalUuidOrNullSchema = z.uuid('Identificador inválido.').nullable().optional();
+
+export const versionSchema = z.number().int().positive();
+export const optionalExpectedVersionSchema = z
+  .number({ error: 'Versão esperada inválida.' })
+  .int('Versão esperada deve ser um inteiro positivo.')
+  .positive('Versão esperada deve ser um inteiro positivo.')
+  .optional();
 
 export function createIsoDateSchema(options?: { requiredError?: string; invalidMessage?: string }) {
   const base = options?.requiredError ? z.string({ error: options.requiredError }) : z.string();

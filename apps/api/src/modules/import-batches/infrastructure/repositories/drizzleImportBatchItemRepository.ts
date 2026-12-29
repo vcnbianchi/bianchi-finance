@@ -79,6 +79,7 @@ export class DrizzleImportBatchItemRepository implements ImportBatchItemReposito
           categoryId: item.categoryId,
           possibleDuplicate: item.possibleDuplicate,
           candidateTransactionId: item.candidateTransactionId,
+          importNaturalKey: item.importNaturalKey,
           action: item.action,
           linkedTransactionId: item.linkedTransactionId,
           createdTransactionId: item.createdTransactionId,

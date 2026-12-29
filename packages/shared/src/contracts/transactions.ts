@@ -4,11 +4,13 @@ import {
   currencyCodeSchema,
   isoDateSchema,
   isoDateTimeSchema,
+  optionalExpectedVersionSchema,
   optionalUuidOrNullSchema,
   paginationSchema,
   safeIntCentsSchema,
   splitRuleSchema,
   uuidSchema,
+  versionSchema,
 } from '../common.js';
 import { UNCATEGORIZED_CATEGORY_FILTER } from './categories.js';
 
@@ -47,8 +49,9 @@ export const updateTransactionBodySchema = z
     creditCardId: optionalUuidOrNullSchema,
     statementId: optionalUuidOrNullSchema,
     categoryId: optionalUuidOrNullSchema,
+    expectedVersion: optionalExpectedVersionSchema,
   })
-  .refine((v) => Object.keys(v).length > 0, {
+  .refine(({ expectedVersion: _expectedVersion, ...fields }) => Object.keys(fields).length > 0, {
     message: 'Informe ao menos um campo para atualizar.',
   });
 export type UpdateTransactionBodyInput = z.input<typeof updateTransactionBodySchema>;
@@ -89,6 +92,7 @@ export const transactionSchema = z.object({
   totalInstallments: z.number().int().positive().nullable(),
   importedDocumentId: uuidSchema.nullable(),
   splitRule: splitRuleSchema.nullable(),
+  version: versionSchema,
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
 });

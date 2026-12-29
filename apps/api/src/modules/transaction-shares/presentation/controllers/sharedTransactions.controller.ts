@@ -1,9 +1,11 @@
 import {
   cancelSharedBodySchema,
+  reconfirmSharedBodySchema,
   removeParticipantBodySchema,
   updateMyShareBodySchema,
   updateSharedFieldsBodySchema,
   type CancelSharedBodyDto,
+  type ReconfirmSharedBodyDto,
   type RemoveParticipantBodyDto,
   type SharedAuditEntryListResponse,
   type SharedTransactionListResponse,
@@ -99,9 +101,15 @@ export class SharedTransactionsController {
   public async reconfirm(
     @Req() request: AuthenticatedFastifyRequest,
     @Param('id') rawId: string,
+    @Body(new ZodValidationPipe(reconfirmSharedBodySchema))
+    body: ReconfirmSharedBodyDto,
   ): Promise<SharedTransactionResponse> {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
-    const transaction = await this.reconfirmSharedTransactionUseCase.execute(request.authUser!.id, transactionId);
+    const transaction = await this.reconfirmSharedTransactionUseCase.execute(
+      request.authUser!.id,
+      transactionId,
+      body?.expectedVersion,
+    );
     return { transaction };
   }
 
@@ -139,6 +147,7 @@ export class SharedTransactionsController {
       request.authUser!.id,
       transactionId,
       body?.reason ?? null,
+      body?.expectedVersion,
     );
     return { transaction };
   }

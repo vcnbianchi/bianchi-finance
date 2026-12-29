@@ -244,7 +244,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     setReconfirmingId(tx.id);
     setFeedback(null);
     try {
-      const updated = await reconfirmSharedTransaction(tx.id, csrfToken);
+      const updated = await reconfirmSharedTransaction(tx.id, csrfToken, tx.version);
       setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       setFeedback({
         intent: 'success',
@@ -252,6 +252,9 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       });
       void loadData();
     } catch (err) {
+      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.VERSION_CONFLICT)) {
+        void loadData();
+      }
       setFeedback({
         intent: 'error',
         message: resolveApiErrorMessage(err, 'Não foi possível reconfirmar a alteração.'),
@@ -270,6 +273,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         removeTarget.transaction.id,
         removeTarget.participant.shareId,
         csrfToken,
+        removeTarget.transaction.version,
       );
       setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       setFeedback({
@@ -279,6 +283,9 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       setRemoveTarget(null);
       void loadData();
     } catch (err) {
+      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.VERSION_CONFLICT)) {
+        void loadData();
+      }
       setRemoveError(resolveApiErrorMessage(err, 'Não foi possível remover o participante.'));
     } finally {
       setIsRemoving(false);
@@ -290,7 +297,12 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     setIsCancelling(true);
     setCancelError(null);
     try {
-      const updated = await cancelSharedTransaction(cancelTarget.id, cancelReason.trim() || null, csrfToken);
+      const updated = await cancelSharedTransaction(
+        cancelTarget.id,
+        cancelReason.trim() || null,
+        csrfToken,
+        cancelTarget.version,
+      );
       setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       setFeedback({
         intent: 'success',
@@ -300,6 +312,9 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       setCancelReason('');
       void loadData();
     } catch (err) {
+      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.VERSION_CONFLICT)) {
+        void loadData();
+      }
       setCancelError(resolveApiErrorMessage(err, 'Não foi possível cancelar a transação compartilhada.'));
     } finally {
       setIsCancelling(false);
@@ -711,6 +726,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         target={editTarget}
         csrfToken={csrfToken}
         onClose={() => setEditTarget(null)}
+        onVersionConflict={() => void loadData()}
         onSaved={(updated) => {
           setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
           setFeedback({

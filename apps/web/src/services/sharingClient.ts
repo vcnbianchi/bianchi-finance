@@ -29,11 +29,13 @@ export async function shareTransaction(
   transactionId: string,
   payload: ShareTransactionPayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<SharedTransactionViewDto> {
   const data = await requestJson(`/transactions/${transactionId}/share`, sharedTransactionResponseSchema, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
   return data.transaction;
 }
@@ -96,10 +98,11 @@ export async function listSharedTransactionAuditEntries(
 export async function reconfirmSharedTransaction(
   transactionId: string,
   csrfTokenOverride?: string | null,
+  expectedVersion?: number,
 ): Promise<SharedTransactionViewDto> {
   const data = await requestJson(`/shared-transactions/${transactionId}/reconfirm`, sharedTransactionResponseSchema, {
     method: 'POST',
-    body: {},
+    body: expectedVersion !== undefined ? { expectedVersion } : {},
     csrfTokenOverride,
   });
   return data.transaction;
@@ -109,12 +112,14 @@ export async function removeSharedParticipant(
   transactionId: string,
   shareId: string,
   csrfTokenOverride?: string | null,
+  expectedVersion?: number,
 ): Promise<SharedTransactionViewDto> {
   const data = await requestJson(
     `/shared-transactions/${transactionId}/participants/${shareId}`,
     sharedTransactionResponseSchema,
     {
       method: 'DELETE',
+      ...(expectedVersion !== undefined ? { body: { expectedVersion } } : {}),
       csrfTokenOverride,
     },
   );
@@ -125,8 +130,12 @@ export async function cancelSharedTransaction(
   transactionId: string,
   reason: string | null,
   csrfTokenOverride?: string | null,
+  expectedVersion?: number,
 ): Promise<SharedTransactionViewDto> {
-  const body: CancelSharedBodyInput = reason ? { reason } : {};
+  const body: CancelSharedBodyInput = {
+    ...(reason ? { reason } : {}),
+    ...(expectedVersion !== undefined ? { expectedVersion } : {}),
+  };
   const data = await requestJson(`/shared-transactions/${transactionId}/cancel`, sharedTransactionResponseSchema, {
     method: 'POST',
     body,
@@ -155,11 +164,13 @@ export async function fetchSharedBalances(signal?: AbortSignal): Promise<SharedB
 export async function createSettlement(
   payload: CreateSettlementBodyInput,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<CreateSettlementResponse> {
   return requestJson('/settlements', createSettlementResponseSchema, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
 }
 

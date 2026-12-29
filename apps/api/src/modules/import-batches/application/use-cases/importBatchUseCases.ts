@@ -121,8 +121,10 @@ export class CreateImportBatchUseCase {
       );
     }
 
+    let sourceBank = null;
     if (defaultFinancialAccountId) {
       await this.accountPort.assertOwned(defaultFinancialAccountId, input.ownerUserId);
+      sourceBank = await this.accountPort.findBankCodeById(defaultFinancialAccountId, input.ownerUserId);
     }
     if (defaultCreditCardId) {
       await this.cardPort.assertOwned(defaultCreditCardId, input.ownerUserId);
@@ -163,6 +165,7 @@ export class CreateImportBatchUseCase {
         buffer: doc.buffer,
         documentType: doc.documentType,
         filename: doc.originalFilename,
+        sourceBank,
       });
       validated = validateExtractionOutput(rawOutput);
     } catch (error) {
@@ -181,19 +184,31 @@ export class CreateImportBatchUseCase {
     }
 
     let candidates: DuplicateCandidateTransactionDto[] = [];
+    let exactByNaturalKey = new Map<string, DuplicateCandidateTransactionDto>();
     if (validated.items.length > 0) {
       const sortedDates = validated.items.map((item) => item.occurredOn).sort();
       const minDate = addDaysIso(sortedDates[0]!, -DUPLICATE_DATE_WINDOW_DAYS);
       const maxDate = addDaysIso(sortedDates[sortedDates.length - 1]!, DUPLICATE_DATE_WINDOW_DAYS);
+      const naturalKeys = validated.items
+        .map((item) => item.importNaturalKey)
+        .filter((key): key is string => Boolean(key));
 
-      candidates = await this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
-        minOccurredOn: minDate,
-        maxOccurredOn: maxDate,
-        amountCentsList: validated.items.map((item) => item.amountCents),
-      });
+      [candidates, exactByNaturalKey] = await Promise.all([
+        this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
+          minOccurredOn: minDate,
+          maxOccurredOn: maxDate,
+          amountCentsList: validated.items.map((item) => item.amountCents),
+        }),
+        naturalKeys.length > 0
+          ? this.transactionPort.findByImportNaturalKeys(input.ownerUserId, naturalKeys)
+          : Promise.resolve(new Map<string, DuplicateCandidateTransactionDto>()),
+      ]);
     }
 
-    const candidatesById = new Map(candidates.map((c) => [c.id, c]));
+    const candidatesById = new Map<string, DuplicateCandidateTransactionDto>(candidates.map((c) => [c.id, c]));
+    for (const exact of exactByNaturalKey.values()) {
+      candidatesById.set(exact.id, exact);
+    }
     const itemNow = this.clock.now();
 
     const itemEntities = validated.items.map((item, index) => {
@@ -202,7 +217,8 @@ export class CreateImportBatchUseCase {
         financialAccountId: defaultFinancialAccountId,
         creditCardId: item.type === 'income' ? null : defaultCreditCardId,
       };
-      const matchedCandidate = findBestDuplicateCandidate(item, candidates, itemDestination);
+      const exactNaturalMatch = item.importNaturalKey ? (exactByNaturalKey.get(item.importNaturalKey) ?? null) : null;
+      const matchedCandidate = exactNaturalMatch ?? findBestDuplicateCandidate(item, candidates, itemDestination);
 
       return ImportBatchItem.create({
         importBatchId: batch.id,
@@ -216,6 +232,8 @@ export class CreateImportBatchUseCase {
         creditCardId: itemDestination.creditCardId,
         possibleDuplicate: Boolean(matchedCandidate),
         candidateTransactionId: matchedCandidate?.id ?? null,
+        importNaturalKey: item.importNaturalKey ?? null,
+        action: exactNaturalMatch ? 'ignore' : 'import',
         now: itemNow,
       });
     });
@@ -392,29 +410,40 @@ export class UpdateImportBatchItemUseCase {
     let nextCandidateTransactionId = existing.candidateTransactionId;
 
     if (matchingFieldsChanged) {
-      const candidates = await this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
-        minOccurredOn: addDaysIso(nextOccurredOn, -DUPLICATE_DATE_WINDOW_DAYS),
-        maxOccurredOn: addDaysIso(nextOccurredOn, DUPLICATE_DATE_WINDOW_DAYS),
-        amountCentsList: [nextAmountCents],
-      });
-      const matched = findBestDuplicateCandidate(
-        {
-          type: nextType,
-          description: nextDescription,
-          amountCents: nextAmountCents,
-          occurredOn: nextOccurredOn,
-        },
-        candidates,
-        resolveEffectiveDestination(
-          { financialAccountId: nextFinancialAccountId, creditCardId: nextCreditCardId },
+      const exactNaturalMatch = existing.importNaturalKey
+        ? ((await this.transactionPort.findByImportNaturalKeys(input.ownerUserId, [existing.importNaturalKey])).get(
+            existing.importNaturalKey,
+          ) ?? null)
+        : null;
+
+      if (exactNaturalMatch) {
+        nextPossibleDuplicate = true;
+        nextCandidateTransactionId = exactNaturalMatch.id;
+      } else {
+        const candidates = await this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
+          minOccurredOn: addDaysIso(nextOccurredOn, -DUPLICATE_DATE_WINDOW_DAYS),
+          maxOccurredOn: addDaysIso(nextOccurredOn, DUPLICATE_DATE_WINDOW_DAYS),
+          amountCentsList: [nextAmountCents],
+        });
+        const matched = findBestDuplicateCandidate(
           {
-            financialAccountId: batch.defaultFinancialAccountId,
-            creditCardId: batch.defaultCreditCardId,
+            type: nextType,
+            description: nextDescription,
+            amountCents: nextAmountCents,
+            occurredOn: nextOccurredOn,
           },
-        ),
-      );
-      nextPossibleDuplicate = Boolean(matched);
-      nextCandidateTransactionId = matched?.id ?? null;
+          candidates,
+          resolveEffectiveDestination(
+            { financialAccountId: nextFinancialAccountId, creditCardId: nextCreditCardId },
+            {
+              financialAccountId: batch.defaultFinancialAccountId,
+              creditCardId: batch.defaultCreditCardId,
+            },
+          ),
+        );
+        nextPossibleDuplicate = Boolean(matched);
+        nextCandidateTransactionId = matched?.id ?? null;
+      }
     }
 
     let nextLinkedTransactionId =
@@ -558,6 +587,7 @@ export class ConfirmImportBatchUseCase {
             ownerUserId,
             targetTxId,
             batch.importedDocumentId,
+            item.importNaturalKey,
           );
           await this.auditLogPort.record({
             entityType: 'transaction',
@@ -602,6 +632,7 @@ export class ConfirmImportBatchUseCase {
           creditCardId: effectiveDest.creditCardId,
           categoryId: item.categoryId,
           importedDocumentId: batch.importedDocumentId,
+          importNaturalKey: item.importNaturalKey,
         });
 
         await this.itemRepository.setCreatedTransactionId(item.id, createdTx.id, this.clock.now());

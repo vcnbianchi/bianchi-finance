@@ -47,6 +47,8 @@ describe('Transaction shares, settlements, and dashboard contracts', () => {
     ).toBe(false);
 
     expect(updateSharedFieldsBodySchema.safeParse({}).success).toBe(false);
+    expect(updateSharedFieldsBodySchema.safeParse({ expectedVersion: 2 }).success).toBe(false);
+    expect(updateSharedFieldsBodySchema.safeParse({ description: 'Jantar 2', expectedVersion: 2 }).success).toBe(true);
     expect(updateMyShareBodySchema.safeParse({}).success).toBe(false);
   });
 
@@ -98,6 +100,7 @@ describe('Transaction shares, settlements, and dashboard contracts', () => {
       ],
       cancelledAt: null,
       cancellationReason: null,
+      version: 1,
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO,
     });
@@ -125,6 +128,7 @@ describe('Transaction shares, settlements, and dashboard contracts', () => {
       },
       cancelledAt: null,
       cancellationReason: null,
+      version: 1,
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO,
     });

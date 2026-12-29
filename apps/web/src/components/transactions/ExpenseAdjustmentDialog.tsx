@@ -31,8 +31,12 @@ import {
   makeStyles,
   mergeClasses,
 } from '@fluentui/react-components';
-import { useEffect, useMemo, useState } from 'react';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  resolveApiErrorMessage,
+  resolveIdempotencyKeyForPayload,
+  type PayloadIdempotencySlot,
+} from '../../services/httpClient.js';
 import { createExpenseAdjustment, listExpenseAdjustments } from '../../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -88,6 +92,7 @@ export function ExpenseAdjustmentDialog({
 }: ExpenseAdjustmentDialogProps) {
   const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
+  const idempotencySlotRef = useRef<PayloadIdempotencySlot | null>(null);
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.archivedAt), [accounts]);
   const activeCards = useMemo(() => creditCards.filter((c) => !c.archivedAt), [creditCards]);
@@ -105,6 +110,7 @@ export function ExpenseAdjustmentDialog({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    idempotencySlotRef.current = null;
     if (!transaction) {
       setAdjustments([]);
       setLoadError(null);
@@ -219,19 +225,21 @@ export function ExpenseAdjustmentDialog({
     setIsSaving(true);
     setError(null);
     try {
-      const created = await createExpenseAdjustment(
-        transaction.id,
-        {
-          kind,
-          description: trimmedDesc,
-          amountCents: parsedCents,
-          occurredOn,
-          financialAccountId,
-          creditCardId,
-          statementId,
-        },
-        csrfToken,
-      );
+      const payload = {
+        kind,
+        description: trimmedDesc,
+        amountCents: parsedCents,
+        occurredOn,
+        financialAccountId,
+        creditCardId,
+        statementId,
+      };
+      const idempotencyKey = resolveIdempotencyKeyForPayload(idempotencySlotRef, {
+        transactionId: transaction.id,
+        ...payload,
+      });
+      const created = await createExpenseAdjustment(transaction.id, payload, csrfToken, idempotencyKey);
+      idempotencySlotRef.current = null;
       const affectedCards: string[] = [];
       if (transaction.creditCardId) affectedCards.push(transaction.creditCardId);
       if (created.creditCardId && !affectedCards.includes(created.creditCardId)) {

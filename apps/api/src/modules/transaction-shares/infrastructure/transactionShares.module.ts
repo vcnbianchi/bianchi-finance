@@ -256,13 +256,14 @@ import {
     },
     {
       provide: ApplySharedExpenseAdjustmentUseCase,
-      inject: [TRANSACTION_SHARE_REPOSITORY, USER_DIRECTORY_PORT, AUDIT_LOG_PORT, CLOCK],
+      inject: [TRANSACTION_SHARE_REPOSITORY, TRANSACTION_PORT, USER_DIRECTORY_PORT, AUDIT_LOG_PORT, CLOCK],
       useFactory: (
         shareRepo: TransactionShareRepository,
+        txPort: TransactionPort,
         userDirectory: UserDirectoryPort,
         auditLog: AuditLogPort,
         clock: Clock,
-      ) => new ApplySharedExpenseAdjustmentUseCase(shareRepo, userDirectory, auditLog, clock),
+      ) => new ApplySharedExpenseAdjustmentUseCase(shareRepo, txPort, userDirectory, auditLog, clock),
     },
     {
       provide: AnonymizeUserSharesOnAccountDeletionUseCase,

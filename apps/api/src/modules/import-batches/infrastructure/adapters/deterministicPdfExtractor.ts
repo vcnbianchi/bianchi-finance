@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import {
   getTodayIsoBrt,
   isValidIsoCalendarDate,
   parseBrlInputToCents,
+  type BankCode,
   type ImportBatchItemType,
   type ImportedDocumentType,
 } from '@bianchi-finance/shared';
@@ -43,8 +45,59 @@ const SUMMARY_LINE_PATTERNS = [
 const INCOME_KEYWORDS_REGEX =
   /\b(sal[aá]rio|pix\s+recebido|ted\s+recebid[ao]|doc\s+recebid[ao]|cr[eé]dito|dep[oó]sito|rendimento|reembolso|estorno)\b/i;
 
+const ITAU_IDENTIFIER_REGEX = /\b(itau|itaucard|unibanco)\b/i;
+
 function normalizeSpaces(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
+}
+
+function stripDiacritics(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function normalizeDescriptionForNaturalKey(value: string): string {
+  return stripDiacritics(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detectSourceBank(rawText: string, fallbackBank?: BankCode | null): string {
+  if (ITAU_IDENTIFIER_REGEX.test(stripDiacritics(rawText))) {
+    return 'itau';
+  }
+  return fallbackBank ?? 'unknown';
+}
+
+function hashImportItemNaturalKeyFromNormalized(input: {
+  bank: string;
+  occurredOn: string;
+  type: ImportBatchItemType;
+  amountCents: number;
+  normalizedDescription: string;
+  occurrenceIndex: number;
+}): string {
+  const canonical = `v1|${input.bank}|${input.occurredOn}|${input.type}|${input.amountCents}|${input.normalizedDescription}|${input.occurrenceIndex}`;
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+export function buildImportItemNaturalKey(input: {
+  bank: string;
+  occurredOn: string;
+  type: ImportBatchItemType;
+  amountCents: number;
+  description: string;
+  occurrenceIndex: number;
+}): string {
+  return hashImportItemNaturalKeyFromNormalized({
+    bank: input.bank,
+    occurredOn: input.occurredOn,
+    type: input.type,
+    amountCents: input.amountCents,
+    normalizedDescription: normalizeDescriptionForNaturalKey(input.description),
+    occurrenceIndex: input.occurrenceIndex,
+  });
 }
 
 function pad2(n: number): string {
@@ -201,9 +254,11 @@ export function parseFinancialLinesFromText(
   rawText: string,
   documentType: ImportedDocumentType,
   fallbackIsoDate: string = getTodayIsoBrt(),
+  sourceBank?: BankCode | null,
 ): DocumentExtractionOutput {
   const fallbackYear = Number(fallbackIsoDate.slice(0, 4)) || 2026;
   const referenceYear = detectDocumentYear(rawText, fallbackYear);
+  const resolvedBank = detectSourceBank(rawText, sourceBank);
   const lines = rawText
     .split(/\r?\n/)
     .map(normalizeSpaces)
@@ -239,14 +294,34 @@ export function parseFinancialLinesFromText(
     items.push(...receiptItems);
   }
 
+  const dailyOccurrenceCounts = new Map<string, number>();
+  const keyedItems: ExtractedCandidateItem[] = items.map((item) => {
+    const normalizedDescription = normalizeDescriptionForNaturalKey(item.description);
+    const bucketKey = `${resolvedBank}|${item.occurredOn}|${item.type}|${item.amountCents}|${normalizedDescription}`;
+    const occurrenceIndex = (dailyOccurrenceCounts.get(bucketKey) ?? 0) + 1;
+    dailyOccurrenceCounts.set(bucketKey, occurrenceIndex);
+
+    return {
+      ...item,
+      importNaturalKey: hashImportItemNaturalKeyFromNormalized({
+        bank: resolvedBank,
+        occurredOn: item.occurredOn,
+        type: item.type,
+        amountCents: item.amountCents,
+        normalizedDescription,
+        occurrenceIndex,
+      }),
+    };
+  });
+
   const warnings: string[] = [];
-  if (items.length === 0) {
+  if (keyedItems.length === 0) {
     warnings.push(
       'Nenhum lançamento foi identificado automaticamente neste PDF. Verifique se o documento possui texto selecionável.',
     );
   }
 
-  return { items, warnings };
+  return { items: keyedItems, warnings };
 }
 
 export interface DeterministicPdfExtractorOptions {
@@ -327,7 +402,7 @@ export class DeterministicPdfExtractor implements DocumentExtractorPort {
         const mergedText = pageTexts.join('\n');
         const fallbackIsoDate = input.referenceYear ? `${input.referenceYear}-01-01` : getTodayIsoBrt();
 
-        return parseFinancialLinesFromText(mergedText, input.documentType, fallbackIsoDate);
+        return parseFinancialLinesFromText(mergedText, input.documentType, fallbackIsoDate, input.sourceBank);
       })();
 
       void workPromise.catch(() => undefined);

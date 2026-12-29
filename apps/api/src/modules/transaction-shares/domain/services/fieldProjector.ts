@@ -58,6 +58,7 @@ export interface SharedTransactionProjectionSource {
   installmentPurchaseId: string | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
+  version: number;
   createdAt: Date;
   updatedAt: Date;
   shares: ShareRecordWithUser[];
@@ -194,6 +195,7 @@ export function projectSharedTransaction(
       participants: projectParticipantSummaries(source.shares, true),
       cancelledAt,
       cancellationReason,
+      version: source.version,
       createdAt: source.createdAt.toISOString(),
       updatedAt: source.updatedAt.toISOString(),
     };
@@ -223,6 +225,7 @@ export function projectSharedTransaction(
       },
       cancelledAt,
       cancellationReason,
+      version: source.version,
       createdAt: source.createdAt.toISOString(),
       updatedAt: source.updatedAt.toISOString(),
     };
@@ -255,6 +258,7 @@ export function projectSharedTransaction(
     participants: projectParticipantSummaries(source.shares, false),
     cancelledAt,
     cancellationReason,
+    version: source.version,
     createdAt: source.createdAt.toISOString(),
     updatedAt: source.updatedAt.toISOString(),
   };

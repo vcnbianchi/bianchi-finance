@@ -37,6 +37,8 @@ describe('Transactions, installment purchases, and expense adjustments contracts
     ).toBe(false);
 
     expect(updateTransactionBodySchema.safeParse({}).success).toBe(false);
+    expect(updateTransactionBodySchema.safeParse({ expectedVersion: 1 }).success).toBe(false);
+    expect(updateTransactionBodySchema.safeParse({ description: 'Novo', expectedVersion: 2 }).success).toBe(true);
 
     const parsedQuery = listTransactionsQuerySchema.parse({
       categoryId: 'uncategorized',
@@ -71,6 +73,7 @@ describe('Transactions, installment purchases, and expense adjustments contracts
           totalInstallments: null,
           importedDocumentId: null,
           splitRule: null,
+          version: 1,
           createdAt: NOW_ISO,
           updatedAt: NOW_ISO,
         },

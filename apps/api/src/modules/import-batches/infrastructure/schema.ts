@@ -65,6 +65,7 @@ export const importBatchItems = pgTable(
     categoryId: uuid('category_id'),
     possibleDuplicate: boolean('possible_duplicate').notNull().default(false),
     candidateTransactionId: uuid('candidate_transaction_id'),
+    importNaturalKey: text('import_natural_key'),
     action: text('action').notNull().default('import'),
     linkedTransactionId: uuid('linked_transaction_id'),
     createdTransactionId: uuid('created_transaction_id'),

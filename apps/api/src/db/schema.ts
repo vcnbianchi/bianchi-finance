@@ -1,4 +1,5 @@
 // Central Drizzle schema barrel aggregating all domain modules' schemas.
+export * from '../shared/infrastructure/idempotency/schema.js';
 export * from '../modules/audit/infrastructure/schema.js';
 export * from '../modules/auth/infrastructure/schema.js';
 export * from '../modules/accounts/infrastructure/schema.js';

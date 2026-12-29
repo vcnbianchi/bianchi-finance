@@ -36,6 +36,7 @@ function toTransactionDto(tx: Transaction, creditCardId: string | null): Transac
     totalInstallments: tx.totalInstallments,
     importedDocumentId: tx.importedDocumentId,
     splitRule: tx.splitRule,
+    version: tx.version,
     createdAt: tx.createdAt.toISOString(),
     updatedAt: tx.updatedAt.toISOString(),
   };
@@ -269,6 +270,7 @@ export interface UpdateTransactionInput {
   creditCardId?: string | null;
   statementId?: string | null;
   categoryId?: string | null;
+  expectedVersion?: number;
 }
 
 export class UpdateTransactionUseCase {
@@ -301,6 +303,7 @@ export class UpdateTransactionUseCase {
         : null;
       const existing = existingRaw.withCreditCardId(existingCreditCardId);
 
+      existing.assertExpectedVersion(input.expectedVersion);
       existing.assertCanBeUpdated(input);
 
       const nextType = input.type ?? existing.type;
@@ -345,10 +348,15 @@ export class UpdateTransactionUseCase {
       }
 
       const now = this.clock.now();
-      const saved = await this.transactionRepository.updateFields(existing.id, input.ownerUserId, {
-        ...resolved.fields,
-        updatedAt: now,
-      });
+      const saved = await this.transactionRepository.updateFields(
+        existing.id,
+        input.ownerUserId,
+        {
+          ...resolved.fields,
+          updatedAt: now,
+        },
+        input.expectedVersion,
+      );
 
       if (existing.isShared() && resolved.fields.categoryId !== existing.categoryId) {
         const event: TransactionCategoryUpdatedEvent = {

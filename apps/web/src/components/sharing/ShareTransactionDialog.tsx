@@ -36,8 +36,12 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import { AddRegular, DeleteRegular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  resolveApiErrorMessage,
+  resolveIdempotencyKeyForPayload,
+  type PayloadIdempotencySlot,
+} from '../../services/httpClient.js';
 import { shareTransaction } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -90,6 +94,7 @@ interface ShareTransactionDialogProps {
 export function ShareTransactionDialog({ transaction, csrfToken, onClose, onShared }: ShareTransactionDialogProps) {
   const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
+  const idempotencySlotRef = useRef<PayloadIdempotencySlot | null>(null);
 
   const [splitRule, setSplitRule] = useState<SplitRule>('equal');
   const [remainderIndex, setRemainderIndex] = useState(0);
@@ -102,6 +107,7 @@ export function ShareTransactionDialog({ transaction, csrfToken, onClose, onShar
   const isAmountTooSmall = transaction !== null && transaction.amountCents < 2;
 
   useEffect(() => {
+    idempotencySlotRef.current = null;
     if (!transaction) return;
     setSplitRule('equal');
     setRemainderIndex(0);
@@ -222,22 +228,24 @@ export function ShareTransactionDialog({ transaction, csrfToken, onClose, onShar
     setIsSaving(true);
     setError(null);
     try {
-      await shareTransaction(
-        transaction.id,
-        {
-          splitRule,
-          ownerShareAmountCents: computedShares.cents[0]!,
-          ownerSharePercentageBps: computedShares.bps[0] ?? null,
-          participants: participants.map((p, index) => ({
-            email: p.email.trim(),
-            role: p.role,
-            visibilityScope: p.role === 'editor' ? 'full' : p.visibilityScope,
-            shareAmountCents: computedShares.cents[index + 1]!,
-            sharePercentageBps: computedShares.bps[index + 1] ?? null,
-          })),
-        },
-        csrfToken,
-      );
+      const payload = {
+        splitRule,
+        ownerShareAmountCents: computedShares.cents[0]!,
+        ownerSharePercentageBps: computedShares.bps[0] ?? null,
+        participants: participants.map((p, index) => ({
+          email: p.email.trim(),
+          role: p.role,
+          visibilityScope: p.role === 'editor' ? 'full' : p.visibilityScope,
+          shareAmountCents: computedShares.cents[index + 1]!,
+          sharePercentageBps: computedShares.bps[index + 1] ?? null,
+        })),
+      };
+      const idempotencyKey = resolveIdempotencyKeyForPayload(idempotencySlotRef, {
+        transactionId: transaction.id,
+        ...payload,
+      });
+      await shareTransaction(transaction.id, payload, csrfToken, idempotencyKey);
+      idempotencySlotRef.current = null;
       onShared();
       onClose();
     } catch (err) {

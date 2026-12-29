@@ -10,6 +10,8 @@ import {
 } from './modules/auth/index.js';
 import { CleanupAbandonedImportBatchesUseCase } from './modules/import-batches/index.js';
 import { FILE_STORAGE_PORT, type FileStoragePort } from './modules/imported-documents/index.js';
+import type { IdempotencyExecutor } from './shared/application/services/idempotencyExecutor.js';
+import { IDEMPOTENCY_EXECUTOR } from './shared/infrastructure/database/databaseTokens.js';
 import {
   checkSystemDependencies,
   DependencyHealthMonitor,
@@ -64,6 +66,7 @@ async function bootstrap(): Promise<void> {
 
   const cleanupAbandoned = app.get(CleanupAbandonedImportBatchesUseCase);
   const cleanupAuthData = app.get(CleanupExpiredAuthDataUseCase);
+  const idempotencyExecutor = app.get<IdempotencyExecutor>(IDEMPOTENCY_EXECUTOR);
   const fileStorage = app.get<FileStoragePort>(FILE_STORAGE_PORT);
 
   const healthMonitor = new DependencyHealthMonitor({
@@ -87,6 +90,9 @@ async function bootstrap(): Promise<void> {
   const runAuthCleanup = () => {
     void cleanupAuthData.execute().catch((error) => {
       app.log.warn({ err: error }, 'Expired auth data cleanup failed');
+    });
+    void idempotencyExecutor.cleanupExpired().catch((error) => {
+      app.log.warn({ err: error }, 'Expired idempotency keys cleanup failed');
     });
   };
 
