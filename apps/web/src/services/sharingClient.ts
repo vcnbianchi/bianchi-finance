@@ -111,12 +111,13 @@ export async function listSharedTransactionAuditEntries(
 export async function reconfirmSharedTransaction(
   transactionId: string,
   csrfTokenOverride?: string | null,
+  expectedVersion?: number,
 ): Promise<SharedTransactionViewDto> {
   const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
     `/shared-transactions/${transactionId}/reconfirm`,
     {
       method: 'POST',
-      body: {},
+      body: expectedVersion !== undefined ? { expectedVersion } : {},
       csrfTokenOverride,
     },
   );

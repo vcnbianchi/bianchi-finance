@@ -410,29 +410,40 @@ export class UpdateImportBatchItemUseCase {
     let nextCandidateTransactionId = existing.candidateTransactionId;
 
     if (matchingFieldsChanged) {
-      const candidates = await this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
-        minOccurredOn: addDaysIso(nextOccurredOn, -DUPLICATE_DATE_WINDOW_DAYS),
-        maxOccurredOn: addDaysIso(nextOccurredOn, DUPLICATE_DATE_WINDOW_DAYS),
-        amountCentsList: [nextAmountCents],
-      });
-      const matched = findBestDuplicateCandidate(
-        {
-          type: nextType,
-          description: nextDescription,
-          amountCents: nextAmountCents,
-          occurredOn: nextOccurredOn,
-        },
-        candidates,
-        resolveEffectiveDestination(
-          { financialAccountId: nextFinancialAccountId, creditCardId: nextCreditCardId },
+      const exactNaturalMatch = existing.importNaturalKey
+        ? ((await this.transactionPort.findByImportNaturalKeys(input.ownerUserId, [existing.importNaturalKey])).get(
+            existing.importNaturalKey,
+          ) ?? null)
+        : null;
+
+      if (exactNaturalMatch) {
+        nextPossibleDuplicate = true;
+        nextCandidateTransactionId = exactNaturalMatch.id;
+      } else {
+        const candidates = await this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
+          minOccurredOn: addDaysIso(nextOccurredOn, -DUPLICATE_DATE_WINDOW_DAYS),
+          maxOccurredOn: addDaysIso(nextOccurredOn, DUPLICATE_DATE_WINDOW_DAYS),
+          amountCentsList: [nextAmountCents],
+        });
+        const matched = findBestDuplicateCandidate(
           {
-            financialAccountId: batch.defaultFinancialAccountId,
-            creditCardId: batch.defaultCreditCardId,
+            type: nextType,
+            description: nextDescription,
+            amountCents: nextAmountCents,
+            occurredOn: nextOccurredOn,
           },
-        ),
-      );
-      nextPossibleDuplicate = Boolean(matched);
-      nextCandidateTransactionId = matched?.id ?? null;
+          candidates,
+          resolveEffectiveDestination(
+            { financialAccountId: nextFinancialAccountId, creditCardId: nextCreditCardId },
+            {
+              financialAccountId: batch.defaultFinancialAccountId,
+              creditCardId: batch.defaultCreditCardId,
+            },
+          ),
+        );
+        nextPossibleDuplicate = Boolean(matched);
+        nextCandidateTransactionId = matched?.id ?? null;
+      }
     }
 
     let nextLinkedTransactionId =

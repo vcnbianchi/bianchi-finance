@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import type {
   IdempotencyStore,
   SaveIdempotencyRecordInput,
@@ -66,5 +66,14 @@ export class DrizzleIdempotencyStore implements IdempotencyStore {
   public async deleteById(id: string): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db.delete(idempotencyKeys).where(eq(idempotencyKeys.id, id));
+  }
+
+  public async deleteExpired(cutoff: Date): Promise<number> {
+    const db = this.unitOfWork.getExecutor();
+    const deleted = await db
+      .delete(idempotencyKeys)
+      .where(lt(idempotencyKeys.expiresAt, cutoff))
+      .returning({ id: idempotencyKeys.id });
+    return deleted.length;
   }
 }

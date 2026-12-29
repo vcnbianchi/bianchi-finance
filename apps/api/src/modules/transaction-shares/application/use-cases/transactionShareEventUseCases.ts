@@ -60,6 +60,7 @@ export class ReassignShareCategoryUseCase {
 export class ApplySharedExpenseAdjustmentUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
+    private readonly transactionPort: TransactionPort,
     private readonly userDirectoryPort: UserDirectoryPort,
     private readonly auditLogPort: AuditLogPort,
     private readonly clock: Clock,
@@ -201,6 +202,8 @@ export class ApplySharedExpenseAdjustmentUseCase {
 
     const prevNetTotal = payload.grossAmountCents - payload.existingRefundsCents;
     const nextNetTotal = Math.max(0, prevNetTotal - payload.amountCents);
+
+    await this.transactionPort.bumpVersion(payload.transactionId, now);
 
     await this.auditLogPort.record({
       entityType: 'transaction',

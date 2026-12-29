@@ -15,6 +15,7 @@ import {
 } from '../../application/use-cases/manageSharedTransactionUseCases.js';
 import {
   cancelSharedBodySchema,
+  reconfirmSharedBodySchema,
   removeParticipantBodySchema,
   updateMyShareBodySchema,
   updateSharedFieldsBodySchema,
@@ -84,9 +85,18 @@ export class SharedTransactionsController {
   @Post(':id/reconfirm')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async reconfirm(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+  public async reconfirm(
+    @Req() request: AuthenticatedFastifyRequest,
+    @Param('id') rawId: string,
+    @Body(new ZodValidationPipe(reconfirmSharedBodySchema))
+    body: z.infer<typeof reconfirmSharedBodySchema>,
+  ) {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
-    const transaction = await this.reconfirmSharedTransactionUseCase.execute(request.authUser!.id, transactionId);
+    const transaction = await this.reconfirmSharedTransactionUseCase.execute(
+      request.authUser!.id,
+      transactionId,
+      body?.expectedVersion,
+    );
     return { transaction };
   }
 

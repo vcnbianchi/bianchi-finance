@@ -9,6 +9,8 @@ import {
   type EmailSenderPort,
 } from './modules/auth/index.js';
 import { CleanupAbandonedImportBatchesUseCase } from './modules/import-batches/index.js';
+import type { IdempotencyExecutor } from './shared/application/services/idempotencyExecutor.js';
+import { IDEMPOTENCY_EXECUTOR } from './shared/infrastructure/database/databaseTokens.js';
 
 const ABANDONED_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours (DP-03)
 const AUTH_CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // 1 hour (ADR-0010)
@@ -48,6 +50,7 @@ async function bootstrap(): Promise<void> {
 
   const cleanupAbandoned = app.get(CleanupAbandonedImportBatchesUseCase);
   const cleanupAuthData = app.get(CleanupExpiredAuthDataUseCase);
+  const idempotencyExecutor = app.get<IdempotencyExecutor>(IDEMPOTENCY_EXECUTOR);
 
   const runAbandonedCleanup = () => {
     void cleanupAbandoned.execute().catch((error) => {
@@ -58,6 +61,9 @@ async function bootstrap(): Promise<void> {
   const runAuthCleanup = () => {
     void cleanupAuthData.execute().catch((error) => {
       app.log.warn({ err: error }, 'Expired auth data cleanup failed');
+    });
+    void idempotencyExecutor.cleanupExpired().catch((error) => {
+      app.log.warn({ err: error }, 'Expired idempotency keys cleanup failed');
     });
   };
 

@@ -30,4 +30,5 @@ export interface IdempotencyStore {
   findByKey(ownerUserId: string, scope: string, idempotencyKey: string): Promise<StoredIdempotencyRecord | null>;
   save(input: SaveIdempotencyRecordInput): Promise<void>;
   deleteById(id: string): Promise<void>;
+  deleteExpired(cutoff: Date): Promise<number>;
 }

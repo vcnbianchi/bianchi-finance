@@ -18,6 +18,26 @@ function escapeIlikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
+function rethrowIfDuplicateImportNaturalKey(error: unknown): never {
+  if (
+    getPgErrorCode(error) === '23505' &&
+    getPgErrorConstraint(error) === 'transactions_owner_import_natural_key_uidx'
+  ) {
+    throw new ConflictError(
+      'Este lançamento já foi importado anteriormente. Marque o item como Ignorar ou Vincular para evitar duplicidade.',
+      API_ERROR_CODES.IMPORT_ITEM_ALREADY_IMPORTED,
+    );
+  }
+  throw error;
+}
+
+function throwVersionConflict(): never {
+  throw new ConflictError(
+    'Esta transação foi alterada recentemente. Recarregue os dados antes de salvar novamente.',
+    API_ERROR_CODES.VERSION_CONFLICT,
+  );
+}
+
 export class DrizzleTransactionRepository implements TransactionRepository {
   constructor(private readonly unitOfWork: DrizzleUnitOfWork) {}
 
@@ -215,16 +235,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
 
       return TransactionMapper.toDomain(inserted!, transaction.creditCardId);
     } catch (error) {
-      if (
-        getPgErrorCode(error) === '23505' &&
-        getPgErrorConstraint(error) === 'transactions_owner_import_natural_key_uidx'
-      ) {
-        throw new ConflictError(
-          'Este lançamento já foi importado anteriormente. Marque o item como Ignorar ou Vincular para evitar duplicidade.',
-          API_ERROR_CODES.IMPORT_ITEM_ALREADY_IMPORTED,
-        );
-      }
-      throw error;
+      rethrowIfDuplicateImportNaturalKey(error);
     }
   }
 
@@ -280,10 +291,10 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .returning();
 
     if (!saved) {
-      throw new ConflictError(
-        'Esta transação foi alterada recentemente. Recarregue os dados antes de salvar novamente.',
-        API_ERROR_CODES.VERSION_CONFLICT,
-      );
+      if (expectedVersion !== undefined) {
+        throwVersionConflict();
+      }
+      throw new Error(`Expected transaction ${id} to exist during update.`);
     }
 
     return TransactionMapper.toDomain(saved);
@@ -312,11 +323,23 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .returning({ id: transactions.id });
 
     if (updated.length === 0 && expectedVersion !== undefined) {
-      throw new ConflictError(
-        'Esta transação foi alterada recentemente. Recarregue os dados antes de salvar novamente.',
-        API_ERROR_CODES.VERSION_CONFLICT,
-      );
+      throwVersionConflict();
     }
+  }
+
+  public async updateOwnerPrivateMetadata(
+    id: string,
+    fields: { categoryId?: string | null; privateNotes?: string | null },
+    updatedAt: Date,
+  ): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db
+      .update(transactions)
+      .set({
+        ...fields,
+        updatedAt,
+      })
+      .where(eq(transactions.id, id));
   }
 
   public async cancelTransaction(
@@ -345,10 +368,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .returning({ id: transactions.id });
 
     if (updated.length === 0 && expectedVersion !== undefined) {
-      throw new ConflictError(
-        'Esta transação foi alterada recentemente. Recarregue os dados antes de salvar novamente.',
-        API_ERROR_CODES.VERSION_CONFLICT,
-      );
+      throwVersionConflict();
     }
   }
 
@@ -382,6 +402,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
         installmentNumber: null,
         totalInstallments: null,
         importedDocumentId: null,
+        importNaturalKey: null,
         privateNotes: null,
         cancelledByUserId: sql`CASE WHEN ${transactions.cancelledByUserId} = ${ownerUserId} THEN NULL ELSE ${transactions.cancelledByUserId} END`,
         updatedAt,
@@ -614,16 +635,20 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     importNaturalKey?: string | null,
   ): Promise<void> {
     const db = this.unitOfWork.getExecutor();
-    await db
-      .update(transactions)
-      .set({
-        importedDocumentId,
-        ...(importNaturalKey
-          ? { importNaturalKey: sql`COALESCE(${transactions.importNaturalKey}, ${importNaturalKey})` }
-          : {}),
-        updatedAt,
-      })
-      .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)));
+    try {
+      await db
+        .update(transactions)
+        .set({
+          importedDocumentId,
+          ...(importNaturalKey
+            ? { importNaturalKey: sql`COALESCE(${transactions.importNaturalKey}, ${importNaturalKey})` }
+            : {}),
+          updatedAt,
+        })
+        .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)));
+    } catch (error) {
+      rethrowIfDuplicateImportNaturalKey(error);
+    }
   }
 
   public async deleteAllByOwner(ownerUserId: string): Promise<void> {

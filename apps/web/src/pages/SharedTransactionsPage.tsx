@@ -244,7 +244,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     setReconfirmingId(tx.id);
     setFeedback(null);
     try {
-      const updated = await reconfirmSharedTransaction(tx.id, csrfToken);
+      const updated = await reconfirmSharedTransaction(tx.id, csrfToken, tx.version);
       setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       setFeedback({
         intent: 'success',
@@ -252,6 +252,9 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       });
       void loadData();
     } catch (err) {
+      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.VERSION_CONFLICT)) {
+        void loadData();
+      }
       setFeedback({
         intent: 'error',
         message: resolveApiErrorMessage(err, 'Não foi possível reconfirmar a alteração.'),

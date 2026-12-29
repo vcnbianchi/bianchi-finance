@@ -103,8 +103,6 @@ export interface VersionConflictErrorDetails {
   currentVersion: number;
 }
 
-export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key' as const;
-
 export interface ApiErrorBody {
   error: string;
   code: ErrorCode;

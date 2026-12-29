@@ -1,6 +1,10 @@
 import { TRANSACTION_TYPES, UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
 import { z } from 'zod';
-import { isoDateSchema, optionalUuidOrNull } from '../../../../shared/presentation/schemas/commonSchemas.js';
+import {
+  isoDateSchema,
+  optionalExpectedVersionSchema,
+  optionalUuidOrNull,
+} from '../../../../shared/presentation/schemas/commonSchemas.js';
 
 export const createTransactionSchema = z.object({
   type: z.enum(TRANSACTION_TYPES, { error: 'Tipo de transação inválido.' }),
@@ -35,11 +39,7 @@ export const updateTransactionSchema = z
     creditCardId: optionalUuidOrNull,
     statementId: optionalUuidOrNull,
     categoryId: optionalUuidOrNull,
-    expectedVersion: z
-      .number({ error: 'Versão esperada inválida.' })
-      .int('Versão esperada deve ser um inteiro positivo.')
-      .positive('Versão esperada deve ser um inteiro positivo.')
-      .optional(),
+    expectedVersion: optionalExpectedVersionSchema,
   })
   .refine(({ expectedVersion: _expectedVersion, ...fields }) => Object.keys(fields).length > 0, {
     message: 'Informe ao menos um campo para atualizar.',

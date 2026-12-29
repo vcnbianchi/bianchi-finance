@@ -854,6 +854,153 @@ describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (I
     expect(freshRemoveRes.statusCode).toBe(200);
     expect((freshRemoveRes.json().transaction as SharedTransactionViewDto & { version?: number }).version).toBe(6);
 
+    // Owner editing private metadata via /my-share does NOT bump shared version
+    const ownerMyShareRes = await app.inject({
+      method: 'PATCH',
+      url: `/shared-transactions/${tx.id}/my-share`,
+      headers: alice.mutationHeaders,
+      payload: { privateNotes: 'Nota estritamente privada' },
+    });
+    expect(ownerMyShareRes.statusCode).toBe(200);
+    expect((ownerMyShareRes.json().transaction as SharedTransactionViewDto).version).toBe(6);
+
+    // Second shared transaction to verify: Viewer gets 403 before 409, reconfirm checks expectedVersion, and refund bumps version
+    const carol = await registerTestUser(app, 'Carol Viewer Lock', 'carol-lock@example.com');
+    const tx2 = (
+      await app.inject({
+        method: 'POST',
+        url: '/transactions',
+        headers: alice.mutationHeaders,
+        payload: {
+          type: 'expense',
+          description: 'Jantar Reconfirmacao',
+          amountCents: 10000,
+          occurredOn: '2026-06-11',
+          financialAccountId: aliceAcc.id,
+        },
+      })
+    ).json().transaction as TransactionDto;
+
+    const share2Res = await app.inject({
+      method: 'POST',
+      url: `/transactions/${tx2.id}/share`,
+      headers: alice.mutationHeaders,
+      payload: {
+        splitRule: 'equal',
+        ownerShareAmountCents: 5000,
+        participants: [{ email: 'carol-lock@example.com', role: 'viewer', shareAmountCents: 5000 }],
+      },
+    });
+    expect(share2Res.statusCode).toBe(201);
+    const carolInvites = (
+      await app.inject({
+        method: 'GET',
+        url: '/share-invitations',
+        headers: { cookie: carol.cookie },
+      })
+    ).json().invitations as ShareInvitationDto[];
+    const carolAccept = (
+      await app.inject({
+        method: 'POST',
+        url: `/share-invitations/${carolInvites[0]!.shareId}/accept`,
+        headers: carol.mutationHeaders,
+      })
+    ).json().transaction as SharedTransactionViewDto;
+    expect(carolAccept.version).toBe(3);
+
+    // Unauthorized Viewer sending stale expectedVersion gets 403 (never leaks currentVersion via 409)
+    const viewerEditRes = await app.inject({
+      method: 'PATCH',
+      url: `/shared-transactions/${tx2.id}`,
+      headers: carol.mutationHeaders,
+      payload: { description: 'Tentativa Viewer', expectedVersion: 1 },
+    });
+    expect(viewerEditRes.statusCode).toBe(403);
+    expect(viewerEditRes.json().code).toBe('SHARED_EDIT_FORBIDDEN');
+
+    // Proportional refund bumps shared version (3 -> 4)
+    const refundRes = await app.inject({
+      method: 'POST',
+      url: `/transactions/${tx2.id}/adjustments`,
+      headers: alice.mutationHeaders,
+      payload: {
+        kind: 'refund',
+        description: 'Estorno parcial compartilhado',
+        amountCents: 2000,
+        occurredOn: '2026-06-12',
+        financialAccountId: aliceAcc.id,
+      },
+    });
+    expect(refundRes.statusCode).toBe(201);
+
+    const staleAfterRefund = await app.inject({
+      method: 'PATCH',
+      url: `/shared-transactions/${tx2.id}`,
+      headers: alice.mutationHeaders,
+      payload: { description: 'Apos estorno sem recarregar', expectedVersion: 3 },
+    });
+    expect(staleAfterRefund.statusCode).toBe(409);
+    expect(staleAfterRefund.json().code).toBe('VERSION_CONFLICT');
+    expect(staleAfterRefund.json().details).toEqual({ expectedVersion: 3, currentVersion: 4 });
+
+    // Owner changes split (version 4 -> 5) putting Carol in pending_reconfirmation; then changes description (5 -> 6)
+    const ownerView4 = (
+      await app.inject({
+        method: 'GET',
+        url: `/shared-transactions/${tx2.id}`,
+        headers: { cookie: alice.cookie },
+      })
+    ).json().transaction as SharedTransactionViewDto;
+    expect(ownerView4.version).toBe(4);
+    if (ownerView4.viewerRole !== 'owner') throw new Error('Expected owner view');
+    const ownerShareId = ownerView4.participants.find((p) => p.role === 'owner')!.shareId;
+    const carolShareId = ownerView4.participants.find((p) => p.role === 'viewer')!.shareId;
+
+    const splitChangeRes = await app.inject({
+      method: 'PATCH',
+      url: `/shared-transactions/${tx2.id}`,
+      headers: alice.mutationHeaders,
+      payload: {
+        splitRule: 'fixed_amount',
+        shares: [
+          { shareId: ownerShareId, shareAmountCents: 4000 },
+          { shareId: carolShareId, shareAmountCents: 6000 },
+        ],
+        expectedVersion: 4,
+      },
+    });
+    expect(splitChangeRes.statusCode).toBe(200);
+    expect((splitChangeRes.json().transaction as SharedTransactionViewDto).version).toBe(5);
+
+    const secondEditRes = await app.inject({
+      method: 'PATCH',
+      url: `/shared-transactions/${tx2.id}`,
+      headers: alice.mutationHeaders,
+      payload: { description: 'Jantar Alterado Novamente', expectedVersion: 5 },
+    });
+    expect(secondEditRes.statusCode).toBe(200);
+    expect((secondEditRes.json().transaction as SharedTransactionViewDto).version).toBe(6);
+
+    // Carol tries to reconfirm with stale version 5 -> 409 VERSION_CONFLICT
+    const staleReconfirmRes = await app.inject({
+      method: 'POST',
+      url: `/shared-transactions/${tx2.id}/reconfirm`,
+      headers: carol.mutationHeaders,
+      payload: { expectedVersion: 5 },
+    });
+    expect(staleReconfirmRes.statusCode).toBe(409);
+    expect(staleReconfirmRes.json().code).toBe('VERSION_CONFLICT');
+
+    // Carol reconfirms with fresh version 6 -> succeeds (version becomes 7)
+    const freshReconfirmRes = await app.inject({
+      method: 'POST',
+      url: `/shared-transactions/${tx2.id}/reconfirm`,
+      headers: carol.mutationHeaders,
+      payload: { expectedVersion: 6 },
+    });
+    expect(freshReconfirmRes.statusCode).toBe(200);
+    expect((freshReconfirmRes.json().transaction as SharedTransactionViewDto).version).toBe(7);
+
     await app.close();
   });
 });

@@ -29,6 +29,10 @@ function canonicalizeValue(value: unknown): unknown {
     return value;
   }
 
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
   if (Array.isArray(value)) {
     return value.map((item) => canonicalizeValue(item));
   }
@@ -109,5 +113,9 @@ export class IdempotencyExecutor {
 
       return result;
     });
+  }
+
+  public async cleanupExpired(): Promise<number> {
+    return this.store.deleteExpired(this.clock.now());
   }
 }

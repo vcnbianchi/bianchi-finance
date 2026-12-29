@@ -155,8 +155,6 @@ export class UpdateSharedTransactionUseCase {
     return this.unitOfWork.runInTransaction(async () => {
       const { source, access } = await this.loader.lockAndAuthorize(input.actorUserId, input.transactionId);
 
-      assertExpectedSharedVersion(source.version, input.expectedVersion);
-
       if (source.cancelledAt !== null) {
         throw new ConflictError(
           'Não é possível editar uma transação compartilhada cancelada.',
@@ -176,6 +174,8 @@ export class UpdateSharedTransactionUseCase {
           'SHARED_EDIT_FORBIDDEN',
         );
       }
+
+      assertExpectedSharedVersion(source.version, input.expectedVersion);
 
       const nextTotalAmountCents = input.totalAmountCents ?? source.amountCents;
       const totalChanged = nextTotalAmountCents !== source.amountCents;
@@ -398,7 +398,11 @@ export class ReconfirmSharedTransactionUseCase {
     private readonly clock: Clock,
   ) {}
 
-  public async execute(actorUserId: string, transactionId: string): Promise<SharedTransactionViewDto> {
+  public async execute(
+    actorUserId: string,
+    transactionId: string,
+    expectedVersion?: number,
+  ): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
       const lockedTx = await this.transactionPort.lockByIdForUpdate(transactionId);
       if (!lockedTx) {
@@ -423,6 +427,8 @@ export class ReconfirmSharedTransactionUseCase {
           'RECONFIRMATION_NOT_PENDING',
         );
       }
+
+      assertExpectedSharedVersion(lockedTx.version, expectedVersion);
 
       const actorUser = await this.userDirectoryPort.findById(actorUserId);
       const previousConfirmedCents =
@@ -500,8 +506,6 @@ export class RemoveSharedParticipantUseCase {
     return this.unitOfWork.runInTransaction(async () => {
       const { source, access } = await this.loader.lockAndAuthorize(input.actorUserId, input.transactionId);
 
-      assertExpectedSharedVersion(source.version, input.expectedVersion);
-
       if (!access.canManageParticipants) {
         throw new ForbiddenError(
           'Apenas o proprietário pode remover participantes da transação compartilhada.',
@@ -515,6 +519,8 @@ export class RemoveSharedParticipantUseCase {
           'SHARED_TRANSACTION_CANCELLED',
         );
       }
+
+      assertExpectedSharedVersion(source.version, input.expectedVersion);
 
       const targetShare = source.shares.find((s) => s.id === input.targetShareId);
       if (!targetShare) {
@@ -751,8 +757,6 @@ export class CancelSharedTransactionUseCase {
     return this.unitOfWork.runInTransaction(async () => {
       const { source, access } = await this.loader.lockAndAuthorize(actorUserId, transactionId);
 
-      assertExpectedSharedVersion(source.version, expectedVersion);
-
       if (!access.canManageParticipants) {
         throw new ForbiddenError(
           'Apenas o proprietário pode cancelar a transação compartilhada.',
@@ -766,6 +770,8 @@ export class CancelSharedTransactionUseCase {
           'SHARED_TRANSACTION_ALREADY_CANCELLED',
         );
       }
+
+      assertExpectedSharedVersion(source.version, expectedVersion);
 
       const normalizedReason = reason?.trim() ? reason.trim() : null;
       const now = this.clock.now();
@@ -862,7 +868,7 @@ export class UpdateMyShareMetadataUseCase {
           ownerPrivateChanges.privateNotesChanged = true;
         }
 
-        await this.transactionPort.updateSharedFields(
+        await this.transactionPort.updateOwnerPrivateMetadata(
           source.id,
           {
             categoryId: nextCategoryId,

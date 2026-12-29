@@ -79,6 +79,11 @@ export interface TransactionRepository {
     updatedAt: Date,
     expectedVersion?: number,
   ): Promise<void>;
+  updateOwnerPrivateMetadata(
+    id: string,
+    fields: { categoryId?: string | null; privateNotes?: string | null },
+    updatedAt: Date,
+  ): Promise<void>;
   cancelTransaction(
     id: string,
     cancelledByUserId: string,

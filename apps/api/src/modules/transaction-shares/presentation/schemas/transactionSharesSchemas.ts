@@ -1,5 +1,6 @@
 import { INVITABLE_PARTICIPANT_ROLES, SPLIT_RULES, VISIBILITY_SCOPES } from '@bianchi-finance/shared';
 import { z } from 'zod';
+import { optionalExpectedVersionSchema } from '../../../../shared/presentation/schemas/commonSchemas.js';
 
 const positiveCentsSchema = z
   .number({ error: 'Informe um valor inteiro positivo em centavos.' })
@@ -13,12 +14,6 @@ const optionalBpsSchema = z
   .min(1, 'Percentual mínimo é 0,01%.')
   .max(9999, 'Percentual máximo é 99,99%.')
   .nullable()
-  .optional();
-
-const optionalExpectedVersionSchema = z
-  .number({ error: 'Versão esperada inválida.' })
-  .int('Versão esperada deve ser um inteiro positivo.')
-  .positive('Versão esperada deve ser um inteiro positivo.')
   .optional();
 
 export const shareTransactionBodySchema = z.object({
@@ -106,6 +101,12 @@ export const cancelSharedBodySchema = z
       .max(500, 'O motivo do cancelamento pode ter no máximo 500 caracteres.')
       .nullable()
       .optional(),
+    expectedVersion: optionalExpectedVersionSchema,
+  })
+  .optional();
+
+export const reconfirmSharedBodySchema = z
+  .object({
     expectedVersion: optionalExpectedVersionSchema,
   })
   .optional();

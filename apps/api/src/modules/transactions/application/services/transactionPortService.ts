@@ -177,6 +177,14 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     await this.transactionRepository.updateSharedFields(transactionId, patch, now, expectedVersion);
   }
 
+  public async updateOwnerPrivateMetadata(
+    transactionId: string,
+    patch: { categoryId?: string | null; privateNotes?: string | null },
+    now: Date,
+  ): Promise<void> {
+    await this.transactionRepository.updateOwnerPrivateMetadata(transactionId, patch, now);
+  }
+
   public async cancelSharedTransaction(
     transactionId: string,
     cancelledByUserId: string,

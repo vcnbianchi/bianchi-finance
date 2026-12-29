@@ -127,5 +127,19 @@ describe('ImportBatches Module — Pure Domain Services & Extractor (unit)', () 
     expect((overlappingPeriod.items[2] as { importNaturalKey?: string }).importNaturalKey).toBe(
       (firstPeriod.items[2] as { importNaturalKey?: string }).importNaturalKey,
     );
+
+    // Accented "Itaú" without "Unibanco" must still resolve bank='itau' (matching unaccented "Itau")
+    const accentedItau = parseFinancialLinesFromText(
+      ['Banco Itaú S.A. - Fatura 2026', '05/06/2026 UBER TRIP 25,00'].join('\n'),
+      'statement',
+      '2026-06-15',
+    );
+    const plainItau = parseFinancialLinesFromText(
+      ['Banco Itau - Fatura 2026', '05/06/2026 UBER TRIP 25,00'].join('\n'),
+      'statement',
+      '2026-06-15',
+    );
+    expect(accentedItau.items[0]?.importNaturalKey).toBe(plainItau.items[0]?.importNaturalKey);
+    expect(accentedItau.items[0]?.importNaturalKey).toBe(firstUber1);
   });
 });

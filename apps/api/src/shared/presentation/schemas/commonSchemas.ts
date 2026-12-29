@@ -17,3 +17,9 @@ export const isoDateSchema = z
   .refine(isValidIsoCalendarDate, { message: 'Data inválida. Use o formato AAAA-MM-DD.' });
 
 export const optionalUuidOrNull = z.string().uuid('Identificador inválido.').nullable().optional();
+
+export const optionalExpectedVersionSchema = z
+  .number({ error: 'Versão esperada inválida.' })
+  .int('Versão esperada deve ser um inteiro positivo.')
+  .positive('Versão esperada deve ser um inteiro positivo.')
+  .optional();

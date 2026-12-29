@@ -96,6 +96,11 @@ export interface TransactionPort {
     now: Date,
     expectedVersion?: number,
   ): Promise<void>;
+  updateOwnerPrivateMetadata(
+    transactionId: string,
+    patch: { categoryId?: string | null; privateNotes?: string | null },
+    now: Date,
+  ): Promise<void>;
   cancelSharedTransaction(
     transactionId: string,
     cancelledByUserId: string,

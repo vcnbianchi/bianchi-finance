@@ -45,16 +45,18 @@ const SUMMARY_LINE_PATTERNS = [
 const INCOME_KEYWORDS_REGEX =
   /\b(sal[aá]rio|pix\s+recebido|ted\s+recebid[ao]|doc\s+recebid[ao]|cr[eé]dito|dep[oó]sito|rendimento|reembolso|estorno)\b/i;
 
-const ITAU_IDENTIFIER_REGEX = /\b(ita[uú]|itaucard|unibanco)\b/i;
+const ITAU_IDENTIFIER_REGEX = /\b(itau|itaucard|unibanco)\b/i;
 
 function normalizeSpaces(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
 }
 
+function stripDiacritics(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function normalizeDescriptionForNaturalKey(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  return stripDiacritics(value)
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -62,10 +64,22 @@ function normalizeDescriptionForNaturalKey(value: string): string {
 }
 
 function detectSourceBank(rawText: string, fallbackBank?: BankCode | null): string {
-  if (ITAU_IDENTIFIER_REGEX.test(rawText)) {
+  if (ITAU_IDENTIFIER_REGEX.test(stripDiacritics(rawText))) {
     return 'itau';
   }
   return fallbackBank ?? 'unknown';
+}
+
+function hashImportItemNaturalKeyFromNormalized(input: {
+  bank: string;
+  occurredOn: string;
+  type: ImportBatchItemType;
+  amountCents: number;
+  normalizedDescription: string;
+  occurrenceIndex: number;
+}): string {
+  const canonical = `v1|${input.bank}|${input.occurredOn}|${input.type}|${input.amountCents}|${input.normalizedDescription}|${input.occurrenceIndex}`;
+  return createHash('sha256').update(canonical).digest('hex');
 }
 
 export function buildImportItemNaturalKey(input: {
@@ -76,9 +90,14 @@ export function buildImportItemNaturalKey(input: {
   description: string;
   occurrenceIndex: number;
 }): string {
-  const normalizedDescription = normalizeDescriptionForNaturalKey(input.description);
-  const canonical = `v1|${input.bank}|${input.occurredOn}|${input.type}|${input.amountCents}|${normalizedDescription}|${input.occurrenceIndex}`;
-  return createHash('sha256').update(canonical).digest('hex');
+  return hashImportItemNaturalKeyFromNormalized({
+    bank: input.bank,
+    occurredOn: input.occurredOn,
+    type: input.type,
+    amountCents: input.amountCents,
+    normalizedDescription: normalizeDescriptionForNaturalKey(input.description),
+    occurrenceIndex: input.occurrenceIndex,
+  });
 }
 
 function pad2(n: number): string {
@@ -284,12 +303,12 @@ export function parseFinancialLinesFromText(
 
     return {
       ...item,
-      importNaturalKey: buildImportItemNaturalKey({
+      importNaturalKey: hashImportItemNaturalKeyFromNormalized({
         bank: resolvedBank,
         occurredOn: item.occurredOn,
         type: item.type,
         amountCents: item.amountCents,
-        description: item.description,
+        normalizedDescription,
         occurrenceIndex,
       }),
     };

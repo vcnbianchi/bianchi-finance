@@ -39,7 +39,7 @@ Todas as regras de negócio, validações e cálculos financeiros (incluindo **E
 - **Unicidade e prevenção de duplicidade:** índices únicos parciais (`UNIQUE ... WHERE ...`) para idempotência de confirmação de `Import Batch`, unicidade de faturas por mês/cartão e unicidade de `Transaction Share` por participante.
 - **Triggers de imutabilidade:** proteção em nível de banco na tabela `audit` contra `UPDATE`/`DELETE` indevido (permitindo apenas anonimização controlada via LGPD).
 - **Transações ACID (`UnitOfWork` via `AsyncLocalStorage`):** operações compostas executadas atomicamente entre múltiplos repositórios e subscribers de eventos in-process.
-- **Nomenclatura canônica das tabelas (`ADR-0007`, migrations `0021`–`0022`):** `users`, `sessions`, `auth_action_tokens`, `audit`, `accounts`, `cards`, `categories`, `statements`, `transactions`, `installment_purchases`, `expense_adjustments`, `imported_documents`, `import_batches`, `import_batch_items`, `transaction_shares` e `settlements`.
+- **Nomenclatura canônica das tabelas (`ADR-0007`, `ADR-0011`, migrations `0021`–`0023`):** `users`, `sessions`, `auth_action_tokens`, `idempotency_keys`, `audit`, `accounts`, `cards`, `categories`, `statements`, `transactions`, `installment_purchases`, `expense_adjustments`, `imported_documents`, `import_batches`, `import_batch_items`, `transaction_shares` e `settlements`.
 
 ---
 

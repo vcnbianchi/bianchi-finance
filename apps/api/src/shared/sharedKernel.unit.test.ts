@@ -227,6 +227,16 @@ describe('Shared Kernel — IdempotencyExecutor (unit)', () => {
           if (v.id === id) records.delete(k);
         }
       },
+      async deleteExpired(cutoff) {
+        let count = 0;
+        for (const [k, v] of records.entries()) {
+          if (v.expiresAt.getTime() < cutoff.getTime()) {
+            records.delete(k);
+            count += 1;
+          }
+        }
+        return count;
+      },
     };
 
     const unitOfWork: UnitOfWork = {
@@ -277,6 +287,9 @@ describe('Shared Kernel — IdempotencyExecutor (unit)', () => {
     expect(calls).toBe(1);
 
     expect(hashCanonicalRequestPayload({ a: 1, b: 2 })).toBe(hashCanonicalRequestPayload({ b: 2, a: 1 }));
+    expect(hashCanonicalRequestPayload({ at: new Date('2026-06-10T00:00:00.000Z') })).not.toBe(
+      hashCanonicalRequestPayload({ at: new Date('2026-06-11T00:00:00.000Z') }),
+    );
 
     await expect(
       executor.execute({
@@ -312,6 +325,8 @@ describe('Shared Kernel — IdempotencyExecutor (unit)', () => {
     expect(first).toEqual({ id: 'tx-1' });
 
     advanceMs(IDEMPOTENCY_KEY_TTL_MS + 1_000);
+
+    expect(await executor.cleanupExpired()).toBe(1);
 
     const afterExpiry = await executor.execute({
       ownerUserId: 'user-1',
