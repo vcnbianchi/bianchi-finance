@@ -9,14 +9,23 @@ import {
   UNIT_OF_WORK,
 } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import type { EmailSenderPort } from '../application/ports/emailSenderPort.js';
 import type { PasswordHasherPort } from '../application/ports/passwordHasherPort.js';
 import type { TokenServicePort } from '../application/ports/tokenServicePort.js';
 import { UserDirectoryService } from '../application/services/userDirectoryService.js';
+import { AdminResetPasswordUseCase } from '../application/use-cases/adminResetPasswordUseCase.js';
 import { AuthenticateSessionUseCase } from '../application/use-cases/authenticateSessionUseCase.js';
+import { BootstrapUserUseCase } from '../application/use-cases/bootstrapUserUseCase.js';
+import { CleanupExpiredAuthDataUseCase } from '../application/use-cases/cleanupExpiredAuthDataUseCase.js';
 import { DeleteAccountUseCase } from '../application/use-cases/deleteAccountUseCase.js';
 import { LoginUserUseCase } from '../application/use-cases/loginUserUseCase.js';
 import { LogoutUserUseCase } from '../application/use-cases/logoutUserUseCase.js';
 import { RegisterUserUseCase } from '../application/use-cases/registerUserUseCase.js';
+import { RequestPasswordResetUseCase } from '../application/use-cases/requestPasswordResetUseCase.js';
+import { ResendVerificationEmailUseCase } from '../application/use-cases/resendVerificationEmailUseCase.js';
+import { ResetPasswordUseCase } from '../application/use-cases/resetPasswordUseCase.js';
+import { VerifyEmailUseCase } from '../application/use-cases/verifyEmailUseCase.js';
+import type { AuthActionTokenRepository } from '../domain/repositories/authActionTokenRepository.js';
 import type { SessionRepository } from '../domain/repositories/sessionRepository.js';
 import type { UserRepository } from '../domain/repositories/userRepository.js';
 import { AuthController } from '../presentation/controllers/auth.controller.js';
@@ -25,15 +34,19 @@ import { AuthRateLimitGuard } from '../presentation/guards/authRateLimitGuard.js
 import { CsrfGuard } from '../presentation/guards/csrfGuard.js';
 import { Argon2PasswordHasher } from './adapters/argon2PasswordHasher.js';
 import { CryptoTokenService } from './adapters/cryptoTokenService.js';
+import { NoopEmailSender } from './adapters/noopEmailSender.js';
 import {
+  AUTH_ACTION_TOKEN_REPOSITORY,
   AUTH_CONFIG,
   type AuthModuleConfig,
+  EMAIL_SENDER_PORT,
   PASSWORD_HASHER_PORT,
   SESSION_REPOSITORY,
   TOKEN_SERVICE_PORT,
   USER_DIRECTORY_PORT,
   USER_REPOSITORY,
 } from './authTokens.js';
+import { DrizzleAuthActionTokenRepository } from './repositories/drizzleAuthActionTokenRepository.js';
 import { DrizzleSessionRepository } from './repositories/drizzleSessionRepository.js';
 import { DrizzleUserRepository } from './repositories/drizzleUserRepository.js';
 
@@ -41,6 +54,8 @@ import { DrizzleUserRepository } from './repositories/drizzleUserRepository.js';
 @Module({})
 export class AuthModule {
   public static forRoot(config: AuthModuleConfig): DynamicModule {
+    const emailSender = config.emailSender ?? new NoopEmailSender();
+
     return {
       module: AuthModule,
       controllers: [AuthController],
@@ -48,6 +63,7 @@ export class AuthModule {
         { provide: AUTH_CONFIG, useValue: config },
         { provide: PASSWORD_HASHER_PORT, useClass: Argon2PasswordHasher },
         { provide: TOKEN_SERVICE_PORT, useClass: CryptoTokenService },
+        { provide: EMAIL_SENDER_PORT, useValue: emailSender },
         {
           provide: USER_REPOSITORY,
           inject: [DRIZZLE_UNIT_OF_WORK],
@@ -59,11 +75,44 @@ export class AuthModule {
           useFactory: (uow: DrizzleUnitOfWork) => new DrizzleSessionRepository(uow),
         },
         {
+          provide: AUTH_ACTION_TOKEN_REPOSITORY,
+          inject: [DRIZZLE_UNIT_OF_WORK],
+          useFactory: (uow: DrizzleUnitOfWork) => new DrizzleAuthActionTokenRepository(uow),
+        },
+        {
           provide: RegisterUserUseCase,
           inject: [
             USER_REPOSITORY,
-            SESSION_REPOSITORY,
+            AUTH_ACTION_TOKEN_REPOSITORY,
             PASSWORD_HASHER_PORT,
+            TOKEN_SERVICE_PORT,
+            EMAIL_SENDER_PORT,
+            UNIT_OF_WORK,
+            DOMAIN_EVENT_BUS,
+            CLOCK,
+            AUTH_CONFIG,
+          ],
+          useFactory: (
+            userRepo: UserRepository,
+            tokenRepo: AuthActionTokenRepository,
+            hasher: PasswordHasherPort,
+            tokenService: TokenServicePort,
+            sender: EmailSenderPort,
+            uow: UnitOfWork,
+            eventBus: DomainEventBus,
+            clock: Clock,
+            authConfig: AuthModuleConfig,
+          ) =>
+            new RegisterUserUseCase(userRepo, tokenRepo, hasher, tokenService, sender, uow, eventBus, clock, {
+              registrationEnabled: authConfig.registrationEnabled,
+              appPublicUrl: authConfig.appPublicUrl,
+            }),
+        },
+        {
+          provide: VerifyEmailUseCase,
+          inject: [
+            USER_REPOSITORY,
+            AUTH_ACTION_TOKEN_REPOSITORY,
             TOKEN_SERVICE_PORT,
             UNIT_OF_WORK,
             DOMAIN_EVENT_BUS,
@@ -71,13 +120,93 @@ export class AuthModule {
           ],
           useFactory: (
             userRepo: UserRepository,
-            sessionRepo: SessionRepository,
-            hasher: PasswordHasherPort,
+            tokenRepo: AuthActionTokenRepository,
             tokenService: TokenServicePort,
             uow: UnitOfWork,
             eventBus: DomainEventBus,
             clock: Clock,
-          ) => new RegisterUserUseCase(userRepo, sessionRepo, hasher, tokenService, uow, eventBus, clock),
+          ) => new VerifyEmailUseCase(userRepo, tokenRepo, tokenService, uow, eventBus, clock),
+        },
+        {
+          provide: ResendVerificationEmailUseCase,
+          inject: [
+            USER_REPOSITORY,
+            AUTH_ACTION_TOKEN_REPOSITORY,
+            TOKEN_SERVICE_PORT,
+            EMAIL_SENDER_PORT,
+            UNIT_OF_WORK,
+            CLOCK,
+            AUTH_CONFIG,
+          ],
+          useFactory: (
+            userRepo: UserRepository,
+            tokenRepo: AuthActionTokenRepository,
+            tokenService: TokenServicePort,
+            sender: EmailSenderPort,
+            uow: UnitOfWork,
+            clock: Clock,
+            authConfig: AuthModuleConfig,
+          ) =>
+            new ResendVerificationEmailUseCase(
+              userRepo,
+              tokenRepo,
+              tokenService,
+              sender,
+              uow,
+              clock,
+              authConfig.appPublicUrl,
+            ),
+        },
+        {
+          provide: RequestPasswordResetUseCase,
+          inject: [
+            USER_REPOSITORY,
+            AUTH_ACTION_TOKEN_REPOSITORY,
+            TOKEN_SERVICE_PORT,
+            EMAIL_SENDER_PORT,
+            UNIT_OF_WORK,
+            CLOCK,
+            AUTH_CONFIG,
+          ],
+          useFactory: (
+            userRepo: UserRepository,
+            tokenRepo: AuthActionTokenRepository,
+            tokenService: TokenServicePort,
+            sender: EmailSenderPort,
+            uow: UnitOfWork,
+            clock: Clock,
+            authConfig: AuthModuleConfig,
+          ) =>
+            new RequestPasswordResetUseCase(
+              userRepo,
+              tokenRepo,
+              tokenService,
+              sender,
+              uow,
+              clock,
+              authConfig.appPublicUrl,
+            ),
+        },
+        {
+          provide: ResetPasswordUseCase,
+          inject: [
+            USER_REPOSITORY,
+            SESSION_REPOSITORY,
+            AUTH_ACTION_TOKEN_REPOSITORY,
+            PASSWORD_HASHER_PORT,
+            TOKEN_SERVICE_PORT,
+            UNIT_OF_WORK,
+            CLOCK,
+          ],
+          useFactory: (
+            userRepo: UserRepository,
+            sessionRepo: SessionRepository,
+            tokenRepo: AuthActionTokenRepository,
+            hasher: PasswordHasherPort,
+            tokenService: TokenServicePort,
+            uow: UnitOfWork,
+            clock: Clock,
+          ) => new ResetPasswordUseCase(userRepo, sessionRepo, tokenRepo, hasher, tokenService, uow, clock),
         },
         {
           provide: LoginUserUseCase,
@@ -118,6 +247,42 @@ export class AuthModule {
           ) => new DeleteAccountUseCase(userRepo, sessionRepo, hasher, uow, eventBus, clock),
         },
         {
+          provide: CleanupExpiredAuthDataUseCase,
+          inject: [SESSION_REPOSITORY, AUTH_ACTION_TOKEN_REPOSITORY, CLOCK],
+          useFactory: (sessionRepo: SessionRepository, tokenRepo: AuthActionTokenRepository, clock: Clock) =>
+            new CleanupExpiredAuthDataUseCase(sessionRepo, tokenRepo, clock),
+        },
+        {
+          provide: BootstrapUserUseCase,
+          inject: [USER_REPOSITORY, PASSWORD_HASHER_PORT, UNIT_OF_WORK, DOMAIN_EVENT_BUS, CLOCK],
+          useFactory: (
+            userRepo: UserRepository,
+            hasher: PasswordHasherPort,
+            uow: UnitOfWork,
+            eventBus: DomainEventBus,
+            clock: Clock,
+          ) => new BootstrapUserUseCase(userRepo, hasher, uow, eventBus, clock),
+        },
+        {
+          provide: AdminResetPasswordUseCase,
+          inject: [
+            USER_REPOSITORY,
+            SESSION_REPOSITORY,
+            AUTH_ACTION_TOKEN_REPOSITORY,
+            PASSWORD_HASHER_PORT,
+            UNIT_OF_WORK,
+            CLOCK,
+          ],
+          useFactory: (
+            userRepo: UserRepository,
+            sessionRepo: SessionRepository,
+            tokenRepo: AuthActionTokenRepository,
+            hasher: PasswordHasherPort,
+            uow: UnitOfWork,
+            clock: Clock,
+          ) => new AdminResetPasswordUseCase(userRepo, sessionRepo, tokenRepo, hasher, uow, clock),
+        },
+        {
           provide: UserDirectoryService,
           inject: [USER_REPOSITORY],
           useFactory: (userRepo: UserRepository) => new UserDirectoryService(userRepo),
@@ -130,7 +295,18 @@ export class AuthModule {
         CsrfGuard,
         AuthRateLimitGuard,
       ],
-      exports: [AUTH_CONFIG, TOKEN_SERVICE_PORT, USER_DIRECTORY_PORT, AuthenticateSessionUseCase, AuthGuard, CsrfGuard],
+      exports: [
+        AUTH_CONFIG,
+        TOKEN_SERVICE_PORT,
+        EMAIL_SENDER_PORT,
+        USER_DIRECTORY_PORT,
+        AuthenticateSessionUseCase,
+        CleanupExpiredAuthDataUseCase,
+        BootstrapUserUseCase,
+        AdminResetPasswordUseCase,
+        AuthGuard,
+        CsrfGuard,
+      ],
     };
   }
 }

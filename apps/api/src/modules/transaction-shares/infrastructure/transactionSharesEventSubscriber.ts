@@ -3,9 +3,9 @@ import type { DomainEventBus } from '../../../shared/domain/events/domainEvent.j
 import { DOMAIN_EVENT_BUS } from '../../../shared/infrastructure/database/databaseTokens.js';
 import {
   ACCOUNT_DELETION_REQUESTED_EVENT,
-  USER_REGISTERED_EVENT,
+  EMAIL_VERIFIED_EVENT,
   type AccountDeletionRequestedEvent,
-  type UserRegisteredEvent,
+  type EmailVerifiedEvent,
 } from '../../auth/index.js';
 import {
   CATEGORY_DELETED_EVENT,
@@ -63,7 +63,8 @@ export class TransactionSharesEventSubscriber implements OnModuleInit {
     this.categoryUsageRegistry.register(this.categoryUsageAdapter);
     this.txDeletionGuardRegistry.register(this.txDeletionGuardAdapter);
 
-    this.eventBus.subscribe<UserRegisteredEvent>(USER_REGISTERED_EVENT, async (event) => {
+    // Link pending Share Invitations ONLY after the user's e-mail has been verified (ADR-0010).
+    this.eventBus.subscribe<EmailVerifiedEvent>(EMAIL_VERIFIED_EVENT, async (event) => {
       await this.linkPendingInvitations.execute(event.payload.userId, event.payload.emailNormalized);
     });
 

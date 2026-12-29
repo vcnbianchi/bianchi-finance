@@ -1,4 +1,4 @@
-import type { AuthSessionResponse, AuthUser } from '@bianchi-finance/shared';
+import type { AuthConfigResponse, AuthSessionResponse, AuthUser } from '@bianchi-finance/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell, type AppRoutePath } from './components/AppShell';
 import { AccountsPage } from './pages/AccountsPage';
@@ -6,14 +6,17 @@ import { CategoriesPage } from './pages/CategoriesPage';
 import { CreditCardsPage } from './pages/CreditCardsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DocumentsPage } from './pages/DocumentsPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { HealthStatusPage } from './pages/HealthStatusPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SharedTransactionsPage } from './pages/SharedTransactionsPage';
 import { SupportPage } from './pages/SupportPage';
 import { TransactionsPage } from './pages/TransactionsPage';
-import { fetchCurrentUser, logoutSession } from './services/authClient';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
+import { fetchAuthConfig, fetchCurrentUser, logoutSession } from './services/authClient';
 import { onSessionExpired, resolveApiErrorMessage } from './services/httpClient';
 
 const AUTH_PATHS = new Set<AppRoutePath>([
@@ -28,49 +31,66 @@ const AUTH_PATHS = new Set<AppRoutePath>([
   '/settings',
 ]);
 
+const PUBLIC_PATHS = new Set([
+  '/health',
+  '/login',
+  '/register',
+  '/verify-email',
+  '/forgot-password',
+  '/reset-password',
+]);
+
 function normalizePath(pathname: string): string {
-  if (
-    pathname === '/health' ||
-    pathname === '/login' ||
-    pathname === '/register' ||
-    AUTH_PATHS.has(pathname as AppRoutePath)
-  ) {
+  if (PUBLIC_PATHS.has(pathname) || AUTH_PATHS.has(pathname as AppRoutePath)) {
     return pathname;
   }
   return '/';
 }
 
+function readTokenQueryParam(): string {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('token') ?? '';
+}
+
 export function App() {
   const [path, setPath] = useState<string>(() => normalizePath(window.location.pathname));
+  const [queryToken, setQueryToken] = useState<string>(() => readTokenQueryParam());
   const [user, setUser] = useState<AuthUser | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [authConfig, setAuthConfig] = useState<AuthConfigResponse>({
+    registrationEnabled: true,
+    emailDeliveryConfigured: true,
+  });
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   const navigate = useCallback((nextPath: string) => {
     const normalized = normalizePath(nextPath);
-    if (window.location.pathname !== normalized) {
+    if (window.location.pathname !== normalized || window.location.search !== '') {
       window.history.pushState({}, '', normalized);
     }
+    setQueryToken('');
     setPath(normalized);
   }, []);
 
   useEffect(() => {
-    const onPopState = () => setPath(normalizePath(window.location.pathname));
+    const onPopState = () => {
+      setPath(normalizePath(window.location.pathname));
+      setQueryToken(readTokenQueryParam());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
     let active = true;
-    fetchCurrentUser()
-      .then((currentUser) => {
+    Promise.all([fetchCurrentUser().catch(() => null), fetchAuthConfig().catch(() => null)])
+      .then(([currentUser, config]) => {
         if (!active) return;
         setUser(currentUser);
-      })
-      .catch(() => {
-        if (!active) return;
-        setUser(null);
+        if (config) {
+          setAuthConfig(config);
+        }
       })
       .finally(() => {
         if (!active) return;
@@ -120,6 +140,30 @@ export function App() {
 
   if (isCheckingSession) {
     return null;
+  }
+
+  if (path === '/verify-email') {
+    return (
+      <VerifyEmailPage
+        initialToken={queryToken}
+        onNavigateLogin={() => {
+          setSessionNotice(null);
+          navigate('/login');
+        }}
+      />
+    );
+  }
+
+  if (path === '/reset-password') {
+    return (
+      <ResetPasswordPage
+        initialToken={queryToken}
+        onNavigateLogin={() => {
+          setSessionNotice(null);
+          navigate('/login');
+        }}
+      />
+    );
   }
 
   if (user) {
@@ -176,7 +220,19 @@ export function App() {
   if (path === '/register') {
     return (
       <RegisterPage
-        onSuccess={handleAuthSuccess}
+        registrationEnabled={authConfig.registrationEnabled}
+        onNavigateLogin={() => {
+          setSessionNotice(null);
+          navigate('/login');
+        }}
+      />
+    );
+  }
+
+  if (path === '/forgot-password') {
+    return (
+      <ForgotPasswordPage
+        emailDeliveryConfigured={authConfig.emailDeliveryConfigured}
         onNavigateLogin={() => {
           setSessionNotice(null);
           navigate('/login');
@@ -188,10 +244,16 @@ export function App() {
   return (
     <LoginPage
       sessionNotice={sessionNotice}
+      registrationEnabled={authConfig.registrationEnabled}
+      emailDeliveryConfigured={authConfig.emailDeliveryConfigured}
       onSuccess={handleAuthSuccess}
       onNavigateRegister={() => {
         setSessionNotice(null);
         navigate('/register');
+      }}
+      onNavigateForgotPassword={() => {
+        setSessionNotice(null);
+        navigate('/forgot-password');
       }}
     />
   );

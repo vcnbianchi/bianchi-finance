@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { readdir, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import { isPrivateInternalEndpoint } from '../config/networkUtils.js';
 
 export const BACKUP_ENCRYPTION_MAGIC = Buffer.from('BFBK01', 'ascii'); // 6 bytes
 export const STORAGE_BUNDLE_MAGIC = Buffer.from('BFSB01', 'ascii'); // 6 bytes
@@ -13,6 +14,7 @@ export const MANIFEST_FILENAME_PATTERN = /^manifest-.+\.json$/;
 export const BACKUP_TRACKED_TABLES = [
   'users',
   'sessions',
+  'auth_action_tokens',
   'accounts',
   'cards',
   'statements',
@@ -113,8 +115,10 @@ export function assertProductionBackupCredentials(params: {
     throw new Error('Production backups must not use local default DATABASE_URL credentials.');
   }
 
-  if (params.s3Endpoint && !params.s3Endpoint.startsWith('https://')) {
-    throw new Error('Production backups require HTTPS (TLS) for S3_ENDPOINT.');
+  if (params.s3Endpoint && !params.s3Endpoint.startsWith('https://') && !isPrivateInternalEndpoint(params.s3Endpoint)) {
+    throw new Error(
+      'Production backups require HTTPS (TLS) for S3_ENDPOINT unless pointing to a private/internal network endpoint.',
+    );
   }
 
   if (params.s3AccessKeyId === 'bianchi_minio') {
@@ -124,6 +128,50 @@ export function assertProductionBackupCredentials(params: {
   if (params.s3SecretAccessKey === 'change_me_local_minio_only') {
     throw new Error('Production backups must not use the local default S3_SECRET_ACCESS_KEY.');
   }
+}
+
+export interface OffsiteBackupConfig {
+  endpoint: string;
+  region: string;
+  bucket: string;
+  prefix: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+export function parseOffsiteBackupConfig(
+  source: NodeJS.ProcessEnv = process.env,
+  nodeEnv: string = source.NODE_ENV ?? 'development',
+): OffsiteBackupConfig | null {
+  const bucket = source.BACKUP_OFFSITE_BUCKET?.trim() ?? '';
+  if (!bucket) {
+    return null;
+  }
+
+  const endpoint = source.BACKUP_OFFSITE_ENDPOINT?.trim() ?? '';
+  const accessKeyId = source.BACKUP_OFFSITE_ACCESS_KEY_ID?.trim() ?? '';
+  const secretAccessKey = source.BACKUP_OFFSITE_SECRET_ACCESS_KEY?.trim() ?? '';
+  const region = source.BACKUP_OFFSITE_REGION?.trim() || 'us-east-1';
+  const prefix = (source.BACKUP_OFFSITE_PREFIX?.trim() || 'bianchi-finance').replace(/^\/+|\/+$/g, '');
+
+  if (!endpoint || !accessKeyId || !secretAccessKey) {
+    throw new Error(
+      'Off-site backup requires BACKUP_OFFSITE_ENDPOINT, BACKUP_OFFSITE_BUCKET, BACKUP_OFFSITE_ACCESS_KEY_ID, and BACKUP_OFFSITE_SECRET_ACCESS_KEY.',
+    );
+  }
+
+  if (nodeEnv === 'production' && !endpoint.startsWith('https://')) {
+    throw new Error('Production off-site backup destination (BACKUP_OFFSITE_ENDPOINT) must use HTTPS (TLS).');
+  }
+
+  return {
+    endpoint,
+    region,
+    bucket,
+    prefix,
+    accessKeyId,
+    secretAccessKey,
+  };
 }
 
 /**

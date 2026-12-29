@@ -4,6 +4,7 @@ import type { SessionRepository } from '../../domain/repositories/sessionReposit
 
 export class InMemorySessionRepository implements SessionRepository {
   private readonly sessions = new Map<string, Session>();
+  public touchCount = 0;
 
   public async create(session: Session): Promise<Session> {
     const persisted = Session.reconstitute({
@@ -31,6 +32,7 @@ export class InMemorySessionRepository implements SessionRepository {
   public async touchLastSeen(sessionId: string, seenAt: Date): Promise<void> {
     const existing = this.sessions.get(sessionId);
     if (!existing) return;
+    this.touchCount += 1;
     this.sessions.set(
       sessionId,
       Session.reconstitute({
@@ -63,6 +65,17 @@ export class InMemorySessionRepository implements SessionRepository {
         this.sessions.delete(id);
       }
     }
+  }
+
+  public async deleteExpired(now: Date, idleCutoff: Date): Promise<number> {
+    let deleted = 0;
+    for (const [id, session] of this.sessions.entries()) {
+      if (session.expiresAt.getTime() <= now.getTime() || session.lastSeenAt.getTime() < idleCutoff.getTime()) {
+        this.sessions.delete(id);
+        deleted += 1;
+      }
+    }
+    return deleted;
   }
 
   public count(): number {

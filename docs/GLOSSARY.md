@@ -75,7 +75,7 @@ O vínculo individual de um usuário participante a uma **Transaction** comparti
 _Avoid_: Copy, Duplicate Transaction, Split Copy
 
 **Share Invitation** (Convite de Compartilhamento):
-A solicitação enviada pelo **Owner** de uma **Transaction** para incluir outro usuário (já cadastrado ou por e-mail ainda não cadastrado) como participante, exigindo aceite explícito antes de afetar o financeiro do convidado.
+A solicitação enviada pelo **Owner** de uma **Transaction** para incluir outro usuário (já cadastrado ou por e-mail ainda não cadastrado) como participante, exigindo verificação de e-mail do convidado (quando ainda não cadastrado) e aceite explícito antes de afetar o financeiro dele.
 _Avoid_: Auto-share, Forced Split
 
 **Participant Role** (Papel do Participante):

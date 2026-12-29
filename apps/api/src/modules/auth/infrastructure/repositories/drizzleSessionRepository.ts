@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, lt, lte, or } from 'drizzle-orm';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import type { Session } from '../../domain/entities/session.js';
 import type { SessionRepository } from '../../domain/repositories/sessionRepository.js';
@@ -44,5 +44,14 @@ export class DrizzleSessionRepository implements SessionRepository {
   public async deleteAllByUserId(userId: string): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db.delete(sessions).where(eq(sessions.userId, userId));
+  }
+
+  public async deleteExpired(now: Date, idleCutoff: Date): Promise<number> {
+    const db = this.unitOfWork.getExecutor();
+    const deleted = await db
+      .delete(sessions)
+      .where(or(lte(sessions.expiresAt, now), lt(sessions.lastSeenAt, idleCutoff)))
+      .returning({ id: sessions.id });
+    return deleted.length;
   }
 }

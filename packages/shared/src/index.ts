@@ -408,6 +408,20 @@ export interface AuthSessionResponse {
   csrfToken: string;
 }
 
+export interface AuthConfigResponse {
+  registrationEnabled: boolean;
+  emailDeliveryConfigured: boolean;
+}
+
+export interface AuthMessageResponse {
+  message: string;
+}
+
+export interface RegisterAccountResponse {
+  message: string;
+  requiresEmailVerification: true;
+}
+
 export const FINANCIAL_ACCOUNT_TYPES = ['checking', 'savings', 'cash', 'digital_wallet'] as const;
 
 export type FinancialAccountType = (typeof FINANCIAL_ACCOUNT_TYPES)[number];

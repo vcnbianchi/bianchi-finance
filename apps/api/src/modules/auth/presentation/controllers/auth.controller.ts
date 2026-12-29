@@ -1,14 +1,24 @@
-import type { AuthSessionResponse } from '@bianchi-finance/shared';
+import type {
+  AuthConfigResponse,
+  AuthMessageResponse,
+  AuthSessionResponse,
+  RegisterAccountResponse,
+} from '@bianchi-finance/shared';
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { UnauthorizedError } from '../../../../shared/domain/errors/domainError.js';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
+import type { EmailSenderPort } from '../../application/ports/emailSenderPort.js';
 import { DeleteAccountUseCase } from '../../application/use-cases/deleteAccountUseCase.js';
 import { LoginUserUseCase } from '../../application/use-cases/loginUserUseCase.js';
 import { LogoutUserUseCase } from '../../application/use-cases/logoutUserUseCase.js';
 import { RegisterUserUseCase } from '../../application/use-cases/registerUserUseCase.js';
+import { RequestPasswordResetUseCase } from '../../application/use-cases/requestPasswordResetUseCase.js';
+import { ResendVerificationEmailUseCase } from '../../application/use-cases/resendVerificationEmailUseCase.js';
+import { ResetPasswordUseCase } from '../../application/use-cases/resetPasswordUseCase.js';
+import { VerifyEmailUseCase } from '../../application/use-cases/verifyEmailUseCase.js';
 import { SESSION_TTL_MS } from '../../domain/entities/session.js';
-import { AUTH_CONFIG, type AuthModuleConfig } from '../../infrastructure/authTokens.js';
+import { AUTH_CONFIG, type AuthModuleConfig, EMAIL_SENDER_PORT } from '../../infrastructure/authTokens.js';
 import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME } from '../constants/cookieNames.js';
 import { AuthGuard, type AuthenticatedFastifyRequest } from '../guards/authGuard.js';
 import { AuthRateLimitGuard } from '../guards/authRateLimitGuard.js';
@@ -16,35 +26,88 @@ import { CsrfGuard } from '../guards/csrfGuard.js';
 import {
   deleteAccountBodySchema,
   type DeleteAccountBodyDto,
+  forgotPasswordBodySchema,
+  type ForgotPasswordBodyDto,
   loginBodySchema,
   registerBodySchema,
   type RegisterBodyDto,
+  resendVerificationBodySchema,
+  type ResendVerificationBodyDto,
+  resetPasswordBodySchema,
+  type ResetPasswordBodyDto,
+  verifyEmailBodySchema,
+  type VerifyEmailBodyDto,
 } from '../schemas/authSchemas.js';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     @Inject(AUTH_CONFIG) private readonly config: AuthModuleConfig,
+    @Inject(EMAIL_SENDER_PORT) private readonly emailSender: EmailSenderPort,
     @Inject(RegisterUserUseCase) private readonly registerUserUseCase: RegisterUserUseCase,
+    @Inject(VerifyEmailUseCase) private readonly verifyEmailUseCase: VerifyEmailUseCase,
+    @Inject(ResendVerificationEmailUseCase) private readonly resendVerificationUseCase: ResendVerificationEmailUseCase,
     @Inject(LoginUserUseCase) private readonly loginUserUseCase: LoginUserUseCase,
+    @Inject(RequestPasswordResetUseCase) private readonly requestPasswordResetUseCase: RequestPasswordResetUseCase,
+    @Inject(ResetPasswordUseCase) private readonly resetPasswordUseCase: ResetPasswordUseCase,
     @Inject(LogoutUserUseCase) private readonly logoutUserUseCase: LogoutUserUseCase,
     @Inject(DeleteAccountUseCase) private readonly deleteAccountUseCase: DeleteAccountUseCase,
   ) {}
+
+  @Get('config')
+  public getConfig(): AuthConfigResponse {
+    return {
+      registrationEnabled: this.config.registrationEnabled,
+      emailDeliveryConfigured: this.emailSender.isConfigured(),
+    };
+  }
 
   @Post('register')
   @HttpCode(201)
   @UseGuards(AuthRateLimitGuard)
   public async register(
     @Body(new ZodValidationPipe(registerBodySchema)) body: RegisterBodyDto,
-    @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<AuthSessionResponse> {
-    const result = await this.registerUserUseCase.execute(body);
-    this.setAuthCookies(reply, result.sessionToken, result.csrfToken);
+  ): Promise<RegisterAccountResponse> {
+    return this.registerUserUseCase.execute(body);
+  }
 
-    return {
-      user: result.user,
-      csrfToken: result.csrfToken,
-    };
+  @Post('verify-email')
+  @HttpCode(200)
+  @UseGuards(AuthRateLimitGuard)
+  public async verifyEmail(
+    @Body(new ZodValidationPipe(verifyEmailBodySchema)) body: VerifyEmailBodyDto,
+  ): Promise<AuthMessageResponse> {
+    return this.verifyEmailUseCase.execute(body);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(200)
+  @UseGuards(AuthRateLimitGuard)
+  public async resendVerification(
+    @Body(new ZodValidationPipe(resendVerificationBodySchema)) body: ResendVerificationBodyDto,
+  ): Promise<AuthMessageResponse> {
+    return this.resendVerificationUseCase.execute(body);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(200)
+  @UseGuards(AuthRateLimitGuard)
+  public async forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordBodySchema)) body: ForgotPasswordBodyDto,
+  ): Promise<AuthMessageResponse> {
+    return this.requestPasswordResetUseCase.execute(body);
+  }
+
+  @Post('reset-password')
+  @HttpCode(200)
+  @UseGuards(AuthRateLimitGuard)
+  public async resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordBodySchema)) body: ResetPasswordBodyDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<AuthMessageResponse> {
+    const result = await this.resetPasswordUseCase.execute(body);
+    this.clearAuthCookies(reply);
+    return result;
   }
 
   @Post('login')

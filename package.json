@@ -2,6 +2,10 @@
   "name": "bianchi-finance",
   "private": true,
   "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": "26.15.0",
+    "pnpm": "12.30.1"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -14,6 +18,8 @@
     "test:e2e": "playwright test",
     "backup": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/backup.ts",
     "backup:verify": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/restoreVerify.ts",
+    "user:create": "pnpm --filter @bianchi-finance/api user:create",
+    "user:reset-password": "pnpm --filter @bianchi-finance/api user:reset-password",
     "db:generate": "pnpm --filter @bianchi-finance/api db:generate",
     "db:migrate": "pnpm --filter @bianchi-finance/api db:migrate"
   },

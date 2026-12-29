@@ -1,17 +1,24 @@
-import { PASSWORD_MIN_LENGTH } from '@bianchi-finance/shared';
+import { PASSWORD_MIN_LENGTH, type RegisterAccountResponse } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import { ConflictError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
+import {
+  ConflictError,
+  ExternalServiceError,
+  ForbiddenError,
+  PUBLIC_DOMAIN_ERROR_CODES,
+  ValidationError,
+} from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
 import { Email } from '../../../../shared/domain/value-objects/email.js';
-import { Session } from '../../domain/entities/session.js';
+import { AuthActionToken } from '../../domain/entities/authActionToken.js';
 import { User } from '../../domain/entities/user.js';
 import { USER_REGISTERED_EVENT, type UserRegisteredEvent } from '../../domain/events/authEvents.js';
-import type { SessionRepository } from '../../domain/repositories/sessionRepository.js';
+import type { AuthActionTokenRepository } from '../../domain/repositories/authActionTokenRepository.js';
 import type { UserRepository } from '../../domain/repositories/userRepository.js';
-import type { AuthSessionResult } from '../dto/authDto.js';
+import type { EmailSenderPort } from '../ports/emailSenderPort.js';
 import type { PasswordHasherPort } from '../ports/passwordHasherPort.js';
 import type { TokenServicePort } from '../ports/tokenServicePort.js';
+import { buildVerificationEmailMessage } from './authEmailTemplates.js';
 
 export interface RegisterUserInput {
   name: string;
@@ -19,20 +26,43 @@ export interface RegisterUserInput {
   password: string;
 }
 
-const NEUTRAL_REGISTRATION_ERROR = 'Não foi possível concluir o cadastro com os dados informados.';
+export interface RegisterUserPolicy {
+  registrationEnabled: boolean;
+  appPublicUrl: string;
+}
+
+export const NEUTRAL_REGISTRATION_MESSAGE =
+  'Cadastro recebido. Se o endereço informado for elegível, enviaremos um link de verificação por e-mail para ativar sua conta.';
 
 export class RegisterUserUseCase {
   constructor(
     private readonly userRepository: UserRepository,
-    private readonly sessionRepository: SessionRepository,
+    private readonly authActionTokenRepository: AuthActionTokenRepository,
     private readonly passwordHasher: PasswordHasherPort,
     private readonly tokenService: TokenServicePort,
+    private readonly emailSender: EmailSenderPort,
     private readonly unitOfWork: UnitOfWork,
     private readonly eventBus: DomainEventBus,
     private readonly clock: Clock,
+    private readonly policy: RegisterUserPolicy,
   ) {}
 
-  public async execute(input: RegisterUserInput): Promise<AuthSessionResult> {
+  public async execute(input: RegisterUserInput): Promise<RegisterAccountResponse> {
+    if (!this.policy.registrationEnabled) {
+      throw new ForbiddenError(
+        'O cadastro de novas contas está desabilitado nesta instância.',
+        PUBLIC_DOMAIN_ERROR_CODES.REGISTRATION_CLOSED,
+      );
+    }
+
+    if (!this.emailSender.isConfigured()) {
+      throw new ExternalServiceError(
+        'O envio de e-mails não está configurado nesta instância.',
+        PUBLIC_DOMAIN_ERROR_CODES.EMAIL_DELIVERY_NOT_CONFIGURED,
+        503,
+      );
+    }
+
     if (input.password.length < PASSWORD_MIN_LENGTH || input.password.length > 128) {
       throw new ValidationError(
         `A senha deve ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`,
@@ -47,13 +77,26 @@ export class RegisterUserUseCase {
       name: input.name,
       email,
       passwordHash,
+      emailVerifiedAt: null,
       now,
     });
 
-    let createdUser: User;
+    const rawVerificationToken = this.tokenService.generateOpaqueToken();
+    const tokenHash = this.tokenService.sha256Hex(rawVerificationToken);
+
+    let createdUser: User | null = null;
     try {
       createdUser = await this.unitOfWork.runInTransaction(async () => {
         const persisted = await this.userRepository.create(candidateUser);
+
+        await this.authActionTokenRepository.create(
+          AuthActionToken.create({
+            userId: persisted.id,
+            purpose: 'email_verification',
+            tokenHash,
+            now,
+          }),
+        );
 
         const event: UserRegisteredEvent = {
           name: USER_REGISTERED_EVENT,
@@ -69,33 +112,27 @@ export class RegisterUserUseCase {
       });
     } catch (error) {
       if (error instanceof ConflictError) {
-        // Neutral anti-enumeration message when e-mail already exists.
-        throw new ValidationError(NEUTRAL_REGISTRATION_ERROR, 'REGISTRATION_FAILED');
+        // Anti-enumeration (T-06): return identical neutral response when e-mail already exists.
+        return {
+          message: NEUTRAL_REGISTRATION_MESSAGE,
+          requiresEmailVerification: true,
+        };
       }
       throw error;
     }
 
-    const sessionToken = this.tokenService.generateOpaqueToken();
-    const csrfToken = this.tokenService.generateOpaqueToken();
-    const session = await this.sessionRepository.create(
-      Session.create({
-        userId: createdUser.id,
-        tokenHash: this.tokenService.sha256Hex(sessionToken),
-        csrfTokenHash: this.tokenService.sha256Hex(csrfToken),
-        now: this.clock.now(),
+    await this.emailSender.send(
+      buildVerificationEmailMessage({
+        to: createdUser.email.toString(),
+        recipientName: createdUser.name,
+        appPublicUrl: this.policy.appPublicUrl,
+        rawToken: rawVerificationToken,
       }),
     );
 
     return {
-      user: {
-        id: createdUser.id,
-        name: createdUser.name,
-        email: createdUser.email.toString(),
-      },
-      sessionId: session.id,
-      sessionToken,
-      csrfToken,
-      expiresAt: session.expiresAt,
+      message: NEUTRAL_REGISTRATION_MESSAGE,
+      requiresEmailVerification: true,
     };
   }
 }

@@ -8,6 +8,7 @@ export const users = pgTable(
     name: text('name').notNull(),
     emailNormalized: text('email_normalized').notNull(),
     passwordHash: text('password_hash').notNull(),
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -45,5 +46,29 @@ export const sessions = pgTable(
   ],
 );
 
+export const authActionTokens = pgTable(
+  'auth_action_tokens',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: text('purpose').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('auth_action_tokens_token_hash_uidx').on(table.tokenHash),
+    index('auth_action_tokens_user_purpose_idx').on(table.userId, table.purpose),
+    index('auth_action_tokens_expires_at_idx').on(table.expiresAt),
+    check('auth_action_tokens_purpose_valid', sql`${table.purpose} IN ('email_verification', 'password_reset')`),
+    check('auth_action_tokens_token_hash_sha256_len', sql`length(${table.tokenHash}) = 64`),
+    check('auth_action_tokens_expires_after_created', sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
+
 export type UserRecord = typeof users.$inferSelect;
 export type SessionRecord = typeof sessions.$inferSelect;
+export type AuthActionTokenRecord = typeof authActionTokens.$inferSelect;

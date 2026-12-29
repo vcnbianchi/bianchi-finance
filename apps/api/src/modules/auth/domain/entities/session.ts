@@ -2,6 +2,7 @@ import { ValidationError } from '../../../../shared/domain/errors/domainError.js
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days absolute
 export const SESSION_IDLE_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24 hours inactivity
+export const SESSION_LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes write throttle
 
 export interface SessionProps {
   id?: string;
@@ -59,5 +60,9 @@ export class Session {
 
   public isIdleExpired(now: Date): boolean {
     return now.getTime() - this.lastSeenAt.getTime() > SESSION_IDLE_TIMEOUT_MS;
+  }
+
+  public shouldTouchLastSeen(now: Date): boolean {
+    return now.getTime() - this.lastSeenAt.getTime() >= SESSION_LAST_SEEN_THROTTLE_MS;
   }
 }

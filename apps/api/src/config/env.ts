@@ -1,9 +1,25 @@
 import { z } from 'zod';
+import { isPrivateInternalEndpoint, parseTrustProxyConfig, type FastifyTrustProxyValue } from './networkUtils.js';
+
+const optionalTrimmedString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().trim().min(1).optional(),
+);
 
 const optionalSseSchema = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
   z.enum(['AES256', 'aws:kms']).optional(),
 );
+
+const optionalBooleanSchema = z.preprocess((value) => {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === '') return undefined;
+  if (normalized === 'true' || normalized === '1') return true;
+  if (normalized === 'false' || normalized === '0') return false;
+  return value;
+}, z.boolean().optional());
 
 const envSchema = z
   .object({
@@ -11,7 +27,21 @@ const envSchema = z
     API_PORT: z.coerce.number().int().positive().default(3333),
     API_HOST: z.string().min(1).default('0.0.0.0'),
     WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+    APP_PUBLIC_URL: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().url().optional(),
+    ),
+    TRUST_PROXY: optionalTrimmedString,
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    AUTH_REGISTRATION_ENABLED: optionalBooleanSchema,
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().max(1000).optional(),
+    AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().max(3_600_000).optional(),
+    SMTP_HOST: optionalTrimmedString,
+    SMTP_PORT: z.coerce.number().int().positive().max(65535).default(1025),
+    SMTP_SECURE: optionalBooleanSchema,
+    SMTP_USER: optionalTrimmedString,
+    SMTP_PASS: optionalTrimmedString,
+    MAIL_FROM: z.string().trim().min(3).default('no-reply@bianchi-finance.local'),
     DATABASE_URL: z.string().min(1).default('postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance'),
     S3_ENDPOINT: z.string().url().default('http://localhost:9000'),
     S3_REGION: z.string().min(1).default('us-east-1'),
@@ -21,8 +51,29 @@ const envSchema = z
     S3_SERVER_SIDE_ENCRYPTION: optionalSseSchema,
   })
   .superRefine((env, ctx) => {
-    if (env.NODE_ENV !== 'production') {
+    const isProduction = env.NODE_ENV === 'production';
+
+    try {
+      parseTrustProxyConfig(env.TRUST_PROXY, isProduction);
+    } catch (error) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TRUST_PROXY'],
+        message: error instanceof Error ? error.message : 'Invalid TRUST_PROXY value.',
+      });
+    }
+
+    if (!isProduction) {
       return;
+    }
+
+    const registrationEnabled = env.AUTH_REGISTRATION_ENABLED ?? false;
+    if (registrationEnabled && !env.SMTP_HOST) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_HOST'],
+        message: 'SMTP_HOST is required when NODE_ENV=production and AUTH_REGISTRATION_ENABLED=true.',
+      });
     }
 
     if (env.DATABASE_URL.includes('change_me_local_only') || env.DATABASE_URL.includes('@localhost')) {
@@ -33,11 +84,12 @@ const envSchema = z
       });
     }
 
-    if (!env.S3_ENDPOINT.startsWith('https://')) {
+    if (!env.S3_ENDPOINT.startsWith('https://') && !isPrivateInternalEndpoint(env.S3_ENDPOINT)) {
       ctx.addIssue({
         code: 'custom',
         path: ['S3_ENDPOINT'],
-        message: 'S3_ENDPOINT must use HTTPS (TLS) when NODE_ENV=production.',
+        message:
+          'S3_ENDPOINT must use HTTPS (TLS) in production unless pointing to a private/internal network endpoint.',
       });
     }
 
@@ -58,8 +110,24 @@ const envSchema = z
     }
   });
 
-export type AppEnv = z.infer<typeof envSchema>;
+export type RawAppEnv = z.infer<typeof envSchema>;
+
+export interface AppEnv extends RawAppEnv {
+  registrationEnabled: boolean;
+  appPublicUrl: string;
+  trustProxy: FastifyTrustProxyValue;
+  smtpSecure: boolean;
+}
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
-  return envSchema.parse(source);
+  const parsed = envSchema.parse(source);
+  const isProduction = parsed.NODE_ENV === 'production';
+
+  return {
+    ...parsed,
+    registrationEnabled: parsed.AUTH_REGISTRATION_ENABLED ?? !isProduction,
+    appPublicUrl: parsed.APP_PUBLIC_URL ?? parsed.WEB_ORIGIN,
+    trustProxy: parseTrustProxyConfig(parsed.TRUST_PROXY, isProduction),
+    smtpSecure: parsed.SMTP_SECURE ?? parsed.SMTP_PORT === 465,
+  };
 }

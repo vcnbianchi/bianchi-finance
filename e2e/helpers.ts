@@ -2,23 +2,85 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export { createSyntheticTextPdf } from '../apps/api/src/test/syntheticPdf.js';
 
 export const E2E_PASSWORD = 'SenhaSuperSegura123!';
+const MAILPIT_API_URL = process.env.MAILPIT_API_URL ?? 'http://127.0.0.1:8025';
 
 export function makeUniqueEmail(prefix: string): string {
   const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   return `${prefix}.${nonce}@bianchi.test`;
 }
 
+interface MailpitMessageSummary {
+  ID: string;
+  To: Array<{ Address: string }>;
+  Subject: string;
+}
+
+interface MailpitMessageDetail {
+  ID: string;
+  Text: string;
+  HTML: string;
+}
+
+export async function waitForMailpitLink(
+  recipientEmail: string,
+  pathSegment: 'verify-email' | 'reset-password',
+  timeoutMs: number = 15_000,
+): Promise<string> {
+  const targetEmail = recipientEmail.trim().toLowerCase();
+  const deadline = Date.now() + timeoutMs;
+  const linkPattern = new RegExp(`https?://[^\\s"'<>]+/${pathSegment}\\?token=[^\\s"'<>]+`);
+
+  while (Date.now() < deadline) {
+    const listRes = await fetch(`${MAILPIT_API_URL}/api/v1/messages?limit=50`);
+    if (listRes.ok) {
+      const data = (await listRes.json()) as { messages?: MailpitMessageSummary[] };
+      const matching = (data.messages ?? []).filter((msg) =>
+        (msg.To ?? []).some((to) => to.Address.trim().toLowerCase() === targetEmail),
+      );
+
+      for (const summary of matching) {
+        const detailRes = await fetch(`${MAILPIT_API_URL}/api/v1/message/${encodeURIComponent(summary.ID)}`);
+        if (!detailRes.ok) continue;
+        const detail = (await detailRes.json()) as MailpitMessageDetail;
+        const match = detail.Text.match(linkPattern) ?? detail.HTML.match(linkPattern);
+        if (match?.[0]) {
+          return match[0].replaceAll('&amp;', '&');
+        }
+      }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  throw new Error(`Timed out waiting for Mailpit ${pathSegment} link for ${recipientEmail}`);
+}
+
 export async function registerUserViaUi(
   page: Page,
   user: { name: string; email: string; password?: string },
 ): Promise<void> {
+  const password = user.password ?? E2E_PASSWORD;
+
   await page.goto('/register');
   await expect(page.getByRole('heading', { name: 'Criar conta' })).toBeVisible();
 
   await page.locator('#register-name').fill(user.name);
   await page.locator('#register-email').fill(user.email);
-  await page.locator('#register-password').fill(user.password ?? E2E_PASSWORD);
+  await page.locator('#register-password').fill(password);
   await page.getByRole('button', { name: 'Criar conta' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Verifique seu e-mail' })).toBeVisible();
+
+  const verificationLink = await waitForMailpitLink(user.email, 'verify-email');
+  await page.goto(verificationLink);
+  await expect(page.getByText(/E-mail confirmado com sucesso/i)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ir para o login' }).click();
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+
+  await page.locator('#login-email').fill(user.email);
+  await page.locator('#login-password').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
 
   await expect(page.getByRole('heading', { name: `Olá, ${user.name}` })).toBeVisible();
 }

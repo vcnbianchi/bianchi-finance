@@ -1,7 +1,7 @@
-import { Button, Input, Link, makeStyles } from '@fluentui/react-components';
-import { PASSWORD_MIN_LENGTH, type AuthSessionResponse } from '@bianchi-finance/shared';
+import { Button, Input, Link, MessageBar, MessageBarBody, makeStyles } from '@fluentui/react-components';
+import { PASSWORD_MIN_LENGTH } from '@bianchi-finance/shared';
 import { type FormEvent, useState } from 'react';
-import { registerAccount } from '../services/authClient';
+import { registerAccount, resendVerificationEmail } from '../services/authClient';
 import { resolveApiErrorMessage } from '../services/httpClient';
 
 const useStyles = makeStyles({
@@ -120,32 +120,116 @@ const useStyles = makeStyles({
 });
 
 export interface RegisterPageProps {
-  onSuccess: (session: AuthSessionResponse) => void;
+  registrationEnabled: boolean;
   onNavigateLogin: () => void;
 }
 
-export function RegisterPage({ onSuccess, onNavigateLogin }: RegisterPageProps) {
+export function RegisterPage({ registrationEnabled, onNavigateLogin }: RegisterPageProps) {
   const styles = useStyles();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setErrorMessage(null);
+    setResendFeedback(null);
     setIsSubmitting(true);
 
     try {
-      const session = await registerAccount(name, email, password);
-      onSuccess(session);
+      const response = await registerAccount(name, email, password);
+      setVerificationMessage(response.message);
     } catch (error) {
       setErrorMessage(resolveApiErrorMessage(error, 'Não foi possível concluir o cadastro com os dados informados.'));
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const handleResend = async () => {
+    setIsResending(true);
+    setErrorMessage(null);
+    setResendFeedback(null);
+    try {
+      const result = await resendVerificationEmail(email);
+      setResendFeedback(result.message);
+    } catch (error) {
+      setErrorMessage(resolveApiErrorMessage(error, 'Não foi possível reenviar o e-mail de verificação.'));
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  if (!registrationEnabled) {
+    return (
+      <div className={styles.page}>
+        <main className={styles.main}>
+          <section className={styles.card} aria-label="Cadastro desabilitado">
+            <div className={styles.header}>
+              <h1 className={styles.title}>Cadastro fechado</h1>
+              <span className={styles.subtitle}>O cadastro público está desabilitado nesta instância.</span>
+            </div>
+            <MessageBar intent="info">
+              <MessageBarBody>Novas contas precisam ser criadas pelo administrador da instância.</MessageBarBody>
+            </MessageBar>
+            <Button appearance="primary" className={styles.submitButton} onClick={onNavigateLogin}>
+              Voltar para o login
+            </Button>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  if (verificationMessage) {
+    return (
+      <div className={styles.page}>
+        <main className={styles.main}>
+          <section className={styles.card} aria-label="Verifique seu e-mail">
+            <div className={styles.header}>
+              <h1 className={styles.title}>Verifique seu e-mail</h1>
+              <span className={styles.subtitle}>Confirme seu endereço antes de entrar</span>
+            </div>
+
+            <MessageBar intent="success">
+              <MessageBarBody>{verificationMessage}</MessageBarBody>
+            </MessageBar>
+
+            {resendFeedback ? (
+              <MessageBar intent="info">
+                <MessageBarBody>{resendFeedback}</MessageBarBody>
+              </MessageBar>
+            ) : null}
+
+            {errorMessage ? (
+              <div className={styles.errorBanner} role="alert">
+                {errorMessage}
+              </div>
+            ) : null}
+
+            <Button appearance="primary" className={styles.submitButton} onClick={onNavigateLogin}>
+              Ir para o login
+            </Button>
+
+            <Button
+              type="button"
+              appearance="secondary"
+              className={styles.submitButton}
+              disabled={isResending}
+              onClick={() => void handleResend()}
+            >
+              {isResending ? 'Reenviando...' : 'Reenviar e-mail de verificação'}
+            </Button>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.page}>

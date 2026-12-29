@@ -1,5 +1,5 @@
 import type { BianchiApiApp } from '../app.js';
-import { SESSION_COOKIE_NAME } from '../modules/auth/index.js';
+import { EMAIL_SENDER_PORT, InMemoryEmailSender, SESSION_COOKIE_NAME } from '../modules/auth/index.js';
 
 export const TEST_ORIGIN = 'http://localhost:5173';
 
@@ -26,19 +26,49 @@ export async function registerTestUser(
   name: string,
   email: string,
   origin: string = TEST_ORIGIN,
+  password: string = 'SenhaSuperSegura123!',
 ): Promise<TestActor> {
-  const res = await app.inject({
+  const regRes = await app.inject({
     method: 'POST',
     url: '/auth/register',
-    payload: { name, email, password: 'SenhaSuperSegura123!' },
+    payload: { name, email, password },
   });
-  if (res.statusCode !== 201) {
-    throw new Error(`Failed to register ${email}: ${res.statusCode} ${res.body}`);
+  if (regRes.statusCode !== 201) {
+    throw new Error(`Failed to register ${email}: ${regRes.statusCode} ${regRes.body}`);
   }
-  const cookie = `${SESSION_COOKIE_NAME}=${extractCookieValue(res.headers['set-cookie'], SESSION_COOKIE_NAME)}`;
-  const csrfToken = res.json().csrfToken as string;
+
+  const emailSender = app.get<unknown>(EMAIL_SENDER_PORT);
+  if (!(emailSender instanceof InMemoryEmailSender)) {
+    throw new Error('registerTestUser requires InMemoryEmailSender to complete e-mail verification.');
+  }
+
+  const verificationToken = emailSender.extractLastTokenFor(email, 'verify-email');
+  if (!verificationToken) {
+    throw new Error(`Verification e-mail token not captured for ${email}`);
+  }
+
+  const verifyRes = await app.inject({
+    method: 'POST',
+    url: '/auth/verify-email',
+    payload: { token: verificationToken },
+  });
+  if (verifyRes.statusCode !== 200) {
+    throw new Error(`Failed to verify ${email}: ${verifyRes.statusCode} ${verifyRes.body}`);
+  }
+
+  const loginRes = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email, password },
+  });
+  if (loginRes.statusCode !== 200) {
+    throw new Error(`Failed to login ${email}: ${loginRes.statusCode} ${loginRes.body}`);
+  }
+
+  const cookie = `${SESSION_COOKIE_NAME}=${extractCookieValue(loginRes.headers['set-cookie'], SESSION_COOKIE_NAME)}`;
+  const csrfToken = loginRes.json().csrfToken as string;
   return {
-    user: res.json().user as { id: string; name: string; email: string },
+    user: loginRes.json().user as { id: string; name: string; email: string },
     cookie,
     csrfToken,
     mutationHeaders: {

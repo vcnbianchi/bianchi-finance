@@ -9,6 +9,7 @@ export class UserMapper {
       name: row.name,
       email: Email.reconstitute(row.emailNormalized),
       passwordHash: row.passwordHash,
+      emailVerifiedAt: row.emailVerifiedAt ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     });
@@ -19,6 +20,7 @@ export class UserMapper {
       name: user.name,
       emailNormalized: user.email.toString(),
       passwordHash: user.passwordHash,
+      emailVerifiedAt: user.emailVerifiedAt,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };

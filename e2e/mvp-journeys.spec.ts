@@ -9,6 +9,7 @@ import {
   navigateSidebar,
   registerUserViaUi,
   selectDropdownOption,
+  waitForMailpitLink,
 } from './helpers.js';
 
 test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
@@ -492,5 +493,45 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await ownerCtx.close();
       await peerCtx.close();
     }
+  });
+
+  test('Journey 5 (#11): password recovery via /forgot-password + Mailpit email + /reset-password revokes old credentials', async ({
+    page,
+  }) => {
+    const email = makeUniqueEmail('journey5-reset');
+    await registerUserViaUi(page, { name: 'Helena Reset', email });
+
+    // Logout to reach /login
+    await page.getByRole('button', { name: 'Menu do perfil de Helena Reset' }).click();
+    await page.getByRole('menuitem', { name: 'Sair' }).click();
+    await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+
+    // Request password reset
+    await page.getByRole('link', { name: 'Esqueci minha senha' }).click();
+    await expect(page.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible();
+    await page.locator('#forgot-email').fill(email);
+    await page.getByRole('button', { name: 'Enviar link de recuperação' }).click();
+    await expect(page.getByText(/enviaremos instruções para redefinir sua senha/i)).toBeVisible();
+
+    // Open real reset link delivered to Mailpit
+    const resetLink = await waitForMailpitLink(email, 'reset-password');
+    const newPassword = 'NovaSenhaSuperSegura456!';
+    await page.goto(resetLink);
+    await expect(page.getByRole('heading', { name: 'Redefinir senha' })).toBeVisible();
+    await page.locator('#reset-password').fill(newPassword);
+    await page.locator('#reset-password-confirm').fill(newPassword);
+    await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+    await expect(page.getByText(/Senha redefinida com sucesso/i)).toBeVisible();
+
+    // Old password rejected, new password accepted
+    await page.getByRole('button', { name: 'Ir para o login' }).click();
+    await page.locator('#login-email').fill(email);
+    await page.locator('#login-password').fill(E2E_PASSWORD);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByRole('alert')).toContainText('E-mail ou senha inválidos.');
+
+    await page.locator('#login-password').fill(newPassword);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByRole('heading', { name: 'Olá, Helena Reset' })).toBeVisible();
   });
 });

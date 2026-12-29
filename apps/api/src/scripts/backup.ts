@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Pool } from 'pg';
 import {
   DEFAULT_BACKUP_RETENTION_DAYS,
@@ -9,11 +9,13 @@ import {
   encodeStorageBackupBundle,
   encryptBackupBuffer,
   parseBackupEncryptionKey,
+  parseOffsiteBackupConfig,
   pruneExpiredBackups,
   resolveBackupDir,
   retentionDaysSchema,
   sha256Hex,
   type BackupManifest,
+  type OffsiteBackupConfig,
   type StorageBackupBundle,
 } from './backupCrypto.js';
 import { dumpPostgresSql, queryAllTrackedTableCounts } from './pgCli.js';
@@ -40,12 +42,27 @@ async function exportPrivateS3Bucket(params: {
     let continuationToken: string | undefined;
 
     do {
-      const listRes = await client.send(
-        new ListObjectsV2Command({
-          Bucket: params.bucket,
-          ContinuationToken: continuationToken,
-        }),
-      );
+      let listRes;
+      try {
+        listRes = await client.send(
+          new ListObjectsV2Command({
+            Bucket: params.bucket,
+            ContinuationToken: continuationToken,
+          }),
+        );
+      } catch (error) {
+        const err = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+        if (err?.name === 'NoSuchBucket' || err?.Code === 'NoSuchBucket' || err?.$metadata?.httpStatusCode === 404) {
+          // Clean installation before the first PDF upload creates the bucket lazily.
+          return {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            bucket: params.bucket,
+            objects: [],
+          };
+        }
+        throw error;
+      }
 
       for (const item of listRes.Contents ?? []) {
         if (!item.Key) continue;
@@ -79,11 +96,46 @@ async function exportPrivateS3Bucket(params: {
   }
 }
 
+async function uploadEncryptedArtifactsOffsite(
+  config: OffsiteBackupConfig,
+  artifacts: Array<{ filename: string; body: Buffer; contentType: string }>,
+): Promise<string[]> {
+  const client = new S3Client({
+    region: config.region,
+    endpoint: config.endpoint,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+  });
+
+  try {
+    const uploadedKeys: string[] = [];
+    for (const artifact of artifacts) {
+      const key = config.prefix ? `${config.prefix}/${artifact.filename}` : artifact.filename;
+      await client.send(
+        new PutObjectCommand({
+          Bucket: config.bucket,
+          Key: key,
+          Body: artifact.body,
+          ContentType: artifact.contentType,
+        }),
+      );
+      uploadedKeys.push(key);
+    }
+    return uploadedKeys;
+  } finally {
+    client.destroy();
+  }
+}
+
 async function main() {
   // Validate all inputs up front before executing dump or writing files.
   const nodeEnv = process.env.NODE_ENV ?? 'development';
   const key = parseBackupEncryptionKey(process.env.BACKUP_ENCRYPTION_KEY);
   const retentionDays = retentionDaysSchema.parse(process.env.BACKUP_RETENTION_DAYS ?? DEFAULT_BACKUP_RETENTION_DAYS);
+  const offsiteConfig = parseOffsiteBackupConfig(process.env, nodeEnv);
 
   const databaseUrl =
     process.env.BACKUP_DATABASE_URL ??
@@ -161,7 +213,17 @@ async function main() {
 
   const manifestFilename = `manifest-${stamp}.json`;
   const manifestPath = path.join(backupDir, manifestFilename);
-  await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+  const manifestBuffer = Buffer.from(JSON.stringify(manifest, null, 2), 'utf8');
+  await writeFile(manifestPath, manifestBuffer);
+
+  let offsiteUploadedKeys: string[] = [];
+  if (offsiteConfig) {
+    offsiteUploadedKeys = await uploadEncryptedArtifactsOffsite(offsiteConfig, [
+      { filename: pgFilename, body: pgEncrypted, contentType: 'application/octet-stream' },
+      { filename: s3Filename, body: s3Encrypted, contentType: 'application/octet-stream' },
+      { filename: manifestFilename, body: manifestBuffer, contentType: 'application/json' },
+    ]);
+  }
 
   const pruned = await pruneExpiredBackups(backupDir, retentionDays, now);
 
@@ -177,6 +239,8 @@ async function main() {
         sourceTableCounts: tableCounts,
         storageObjectCount: manifest.storage.objectCount,
         storageEncryptedBytes: manifest.storage.encryptedBytes,
+        offsiteUploaded: offsiteUploadedKeys.length > 0,
+        offsiteUploadedKeys,
         prunedManifestsCount: pruned.prunedManifests.length,
       },
       null,

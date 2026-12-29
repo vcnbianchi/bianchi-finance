@@ -1,8 +1,8 @@
 import { Button, Input, Link, MessageBar, MessageBarBody, makeStyles } from '@fluentui/react-components';
-import type { AuthSessionResponse } from '@bianchi-finance/shared';
+import { API_ERROR_CODES, type AuthSessionResponse } from '@bianchi-finance/shared';
 import { type FormEvent, useState } from 'react';
-import { loginWithPassword } from '../services/authClient';
-import { resolveApiErrorMessage } from '../services/httpClient';
+import { loginWithPassword, resendVerificationEmail } from '../services/authClient';
+import { ApiError, resolveApiErrorMessage } from '../services/httpClient';
 
 const useStyles = makeStyles({
   page: {
@@ -70,6 +70,12 @@ const useStyles = makeStyles({
     gap: '6px',
     width: '100%',
   },
+  labelRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+  },
   label: {
     color: '#242424',
     fontSize: '14px',
@@ -90,6 +96,9 @@ const useStyles = makeStyles({
     paddingBottom: '10px',
     paddingLeft: '12px',
     paddingRight: '12px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
   },
   submitButton: {
     width: '100%',
@@ -116,29 +125,60 @@ const useStyles = makeStyles({
 
 export interface LoginPageProps {
   sessionNotice?: string | null;
+  registrationEnabled: boolean;
+  emailDeliveryConfigured: boolean;
   onSuccess: (session: AuthSessionResponse) => void;
   onNavigateRegister: () => void;
+  onNavigateForgotPassword: () => void;
 }
 
-export function LoginPage({ sessionNotice, onSuccess, onNavigateRegister }: LoginPageProps) {
+export function LoginPage({
+  sessionNotice,
+  registrationEnabled,
+  emailDeliveryConfigured,
+  onSuccess,
+  onNavigateRegister,
+  onNavigateForgotPassword,
+}: LoginPageProps) {
   const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendStatus, setResendStatus] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setErrorMessage(null);
+    setResendStatus(null);
+    setNeedsVerification(false);
     setIsSubmitting(true);
 
     try {
       const session = await loginWithPassword(email, password);
       onSuccess(session);
     } catch (error) {
+      if (error instanceof ApiError && error.isCode(API_ERROR_CODES.EMAIL_NOT_VERIFIED)) {
+        setNeedsVerification(true);
+      }
       setErrorMessage(resolveApiErrorMessage(error, 'Não foi possível entrar agora. Tente novamente.'));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setIsResending(true);
+    setResendStatus(null);
+    try {
+      const result = await resendVerificationEmail(email);
+      setResendStatus(result.message);
+    } catch (error) {
+      setErrorMessage(resolveApiErrorMessage(error, 'Não foi possível reenviar o e-mail de verificação.'));
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -154,6 +194,12 @@ export function LoginPage({ sessionNotice, onSuccess, onNavigateRegister }: Logi
           {sessionNotice && (
             <MessageBar intent="warning">
               <MessageBarBody>{sessionNotice}</MessageBarBody>
+            </MessageBar>
+          )}
+
+          {resendStatus && (
+            <MessageBar intent="success">
+              <MessageBarBody>{resendStatus}</MessageBarBody>
             </MessageBar>
           )}
 
@@ -176,9 +222,22 @@ export function LoginPage({ sessionNotice, onSuccess, onNavigateRegister }: Logi
               </div>
 
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="login-password">
-                  Senha
-                </label>
+                <div className={styles.labelRow}>
+                  <label className={styles.label} htmlFor="login-password">
+                    Senha
+                  </label>
+                  {emailDeliveryConfigured ? (
+                    <Link
+                      href="/forgot-password"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        onNavigateForgotPassword();
+                      }}
+                    >
+                      Esqueci minha senha
+                    </Link>
+                  ) : null}
+                </div>
                 <Input
                   id="login-password"
                   type="password"
@@ -194,7 +253,18 @@ export function LoginPage({ sessionNotice, onSuccess, onNavigateRegister }: Logi
 
             {errorMessage ? (
               <div className={styles.errorBanner} role="alert">
-                {errorMessage}
+                <span>{errorMessage}</span>
+                {needsVerification && emailDeliveryConfigured ? (
+                  <Button
+                    type="button"
+                    appearance="secondary"
+                    size="small"
+                    disabled={isResending}
+                    onClick={() => void handleResendVerification()}
+                  >
+                    {isResending ? 'Reenviando...' : 'Reenviar e-mail de verificação'}
+                  </Button>
+                ) : null}
               </div>
             ) : null}
 
@@ -203,20 +273,24 @@ export function LoginPage({ sessionNotice, onSuccess, onNavigateRegister }: Logi
             </Button>
           </form>
 
-          <div className={styles.divider} />
+          {registrationEnabled ? (
+            <>
+              <div className={styles.divider} />
 
-          <div className={styles.footer}>
-            <span>Ainda não tem conta?</span>
-            <Link
-              href="/register"
-              onClick={(event) => {
-                event.preventDefault();
-                onNavigateRegister();
-              }}
-            >
-              Criar conta
-            </Link>
-          </div>
+              <div className={styles.footer}>
+                <span>Ainda não tem conta?</span>
+                <Link
+                  href="/register"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onNavigateRegister();
+                  }}
+                >
+                  Criar conta
+                </Link>
+              </div>
+            </>
+          ) : null}
         </section>
       </main>
     </div>

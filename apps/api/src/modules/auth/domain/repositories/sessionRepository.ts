@@ -7,4 +7,5 @@ export interface SessionRepository {
   deleteById(sessionId: string): Promise<void>;
   deleteByTokenHash(tokenHash: string): Promise<void>;
   deleteAllByUserId(userId: string): Promise<void>;
+  deleteExpired(now: Date, idleCutoff: Date): Promise<number>;
 }

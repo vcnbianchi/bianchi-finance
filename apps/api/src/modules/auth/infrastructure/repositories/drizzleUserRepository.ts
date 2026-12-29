@@ -64,6 +64,16 @@ export class DrizzleUserRepository implements UserRepository {
     return row ? UserMapper.toDomain(row) : null;
   }
 
+  public async markEmailVerified(userId: string, verifiedAt: Date): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db.update(users).set({ emailVerifiedAt: verifiedAt, updatedAt: verifiedAt }).where(eq(users.id, userId));
+  }
+
+  public async updatePasswordHash(userId: string, passwordHash: string, updatedAt: Date): Promise<void> {
+    const db = this.unitOfWork.getExecutor();
+    await db.update(users).set({ passwordHash, updatedAt }).where(eq(users.id, userId));
+  }
+
   public async deleteById(userId: string): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db.delete(users).where(eq(users.id, userId));

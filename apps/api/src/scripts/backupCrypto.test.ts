@@ -11,6 +11,7 @@ import {
   encodeStorageBackupBundle,
   encryptBackupBuffer,
   parseBackupEncryptionKey,
+  parseOffsiteBackupConfig,
   pruneExpiredBackups,
   retentionDaysSchema,
   sha256Hex,
@@ -91,9 +92,54 @@ describe('Backup Encryption, Binary S3 Bundle & DP-05 Retention (TASK-014)', () 
       assertProductionBackupCredentials({
         nodeEnv: 'production',
         databaseUrl: 'postgresql://prod:strongpass@db.internal:5432/bianchi_finance',
-        s3Endpoint: 'http://s3.internal:9000',
+        s3Endpoint: 'http://s3.public.example.com:9000',
       }),
     ).toThrow(/HTTPS/);
+
+    // Internal Docker Compose MinIO endpoint over HTTP is allowed in production (ADR-0009)
+    expect(() =>
+      assertProductionBackupCredentials({
+        nodeEnv: 'production',
+        databaseUrl: 'postgresql://prod:strongpass@postgres:5432/bianchi_finance',
+        s3Endpoint: 'http://minio:9000',
+        s3AccessKeyId: 'prod_minio_user',
+        s3SecretAccessKey: 'StrongMinioSecret123!',
+      }),
+    ).not.toThrow();
+
+    // Off-site backup configuration validation
+    expect(parseOffsiteBackupConfig({}, 'production')).toBeNull();
+    expect(() =>
+      parseOffsiteBackupConfig(
+        {
+          BACKUP_OFFSITE_BUCKET: 'offsite-bucket',
+          BACKUP_OFFSITE_ENDPOINT: 'http://offsite.example.com',
+          BACKUP_OFFSITE_ACCESS_KEY_ID: 'key',
+          BACKUP_OFFSITE_SECRET_ACCESS_KEY: 'secret',
+        },
+        'production',
+      ),
+    ).toThrow(/HTTPS/);
+    expect(
+      parseOffsiteBackupConfig(
+        {
+          BACKUP_OFFSITE_BUCKET: 'offsite-bucket',
+          BACKUP_OFFSITE_ENDPOINT: 'https://r2.example.com',
+          BACKUP_OFFSITE_REGION: 'auto',
+          BACKUP_OFFSITE_PREFIX: '/prod/',
+          BACKUP_OFFSITE_ACCESS_KEY_ID: 'key',
+          BACKUP_OFFSITE_SECRET_ACCESS_KEY: 'secret',
+        },
+        'production',
+      ),
+    ).toEqual({
+      bucket: 'offsite-bucket',
+      endpoint: 'https://r2.example.com',
+      region: 'auto',
+      prefix: 'prod',
+      accessKeyId: 'key',
+      secretAccessKey: 'secret',
+    });
   });
 
   it('prunes backups older than 30 days while preserving backups inside the retention window (DP-05)', async () => {

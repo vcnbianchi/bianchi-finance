@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { MAX_IMPORTED_DOCUMENT_SIZE_BYTES } from '@bianchi-finance/shared';
 import fastifyCookie from '@fastify/cookie';
+import fastifyHelmet from '@fastify/helmet';
 import fastifyMultipart from '@fastify/multipart';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -9,7 +10,9 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Pool } from 'pg';
 import { AppModule } from './app.module.js';
 import { createLoggerOptions } from './config/logger.js';
+import type { FastifyTrustProxyValue } from './config/networkUtils.js';
 import * as schema from './db/schema.js';
+import { InMemoryEmailSender, type EmailSenderPort } from './modules/auth/index.js';
 import type { DocumentExtractorPort } from './modules/import-batches/index.js';
 import type { FileStoragePort } from './modules/imported-documents/index.js';
 import { GlobalExceptionFilter } from './shared/presentation/filters/globalExceptionFilter.js';
@@ -18,10 +21,14 @@ export interface BuildAppOptions {
   pool: Pool;
   fileStorage?: FileStoragePort;
   documentExtractor?: DocumentExtractorPort;
+  emailSender?: EmailSenderPort;
   logLevel?: string;
   logStream?: NodeJS.WritableStream;
   isProduction?: boolean;
   allowedOrigin?: string;
+  appPublicUrl?: string;
+  registrationEnabled?: boolean;
+  trustProxy?: FastifyTrustProxyValue;
   authRateLimitMax?: number;
   authRateLimitWindowMs?: number;
 }
@@ -32,9 +39,13 @@ export type BianchiApiApp = NestFastifyApplication & {
 
 export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp> {
   const db = drizzle(options.pool, { schema });
+  const isProduction = options.isProduction ?? false;
+  const allowedOrigin = options.allowedOrigin ?? 'http://localhost:5173';
+  const emailSender = options.emailSender ?? new InMemoryEmailSender();
 
   const fastifyAdapter = new FastifyAdapter({
     logger: createLoggerOptions(options.logLevel ?? 'info', options.logStream),
+    trustProxy: options.trustProxy ?? false,
   });
 
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -42,10 +53,13 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
       pool: options.pool,
       db,
       auth: {
-        isProduction: options.isProduction ?? false,
-        allowedOrigin: options.allowedOrigin ?? 'http://localhost:5173',
+        isProduction,
+        allowedOrigin,
+        appPublicUrl: options.appPublicUrl ?? allowedOrigin,
+        registrationEnabled: options.registrationEnabled ?? !isProduction,
         authRateLimitMax: options.authRateLimitMax ?? 10,
         authRateLimitWindowMs: options.authRateLimitWindowMs ?? 60_000,
+        emailSender,
       },
       importedDocuments: {
         fileStorage: options.fileStorage,
@@ -57,6 +71,26 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
     fastifyAdapter,
     { logger: false },
   );
+
+  await app.register(fastifyHelmet, {
+    global: true,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+      },
+    },
+    frameguard: { action: 'deny' },
+    hsts: isProduction
+      ? {
+          maxAge: 31_536_000,
+          includeSubDomains: true,
+        }
+      : false,
+    referrerPolicy: { policy: 'no-referrer' },
+  });
 
   await app.register(fastifyCookie);
   await app.register(fastifyMultipart, {

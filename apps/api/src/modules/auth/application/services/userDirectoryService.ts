@@ -31,6 +31,10 @@ export class UserDirectoryService implements UserDirectoryPort {
     const users = await this.userRepository.findByEmails(emailsNormalized);
     const map = new Map<string, UserDirectoryEntry>();
     for (const user of users) {
+      // Only verified accounts can be linked to Share Invitations by e-mail (ADR-0010).
+      if (!user.isEmailVerified()) {
+        continue;
+      }
       const emailNormalized = user.email.toString();
       map.set(emailNormalized, {
         id: user.id,

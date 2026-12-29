@@ -7,5 +7,7 @@ export interface UserRepository {
   findById(userId: string): Promise<User | null>;
   findByIds(userIds: readonly string[]): Promise<User[]>;
   findByIdForUpdate(userId: string): Promise<User | null>;
+  markEmailVerified(userId: string, verifiedAt: Date): Promise<void>;
+  updatePasswordHash(userId: string, passwordHash: string, updatedAt: Date): Promise<void>;
   deleteById(userId: string): Promise<void>;
 }

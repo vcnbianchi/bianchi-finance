@@ -89,6 +89,30 @@ describe('Frontend API Error handling (#15)', () => {
     });
     expect(resolveApiErrorMessage(csrfError, 'fallback')).toContain('Recarregue a página');
 
+    const regClosed = new ApiError({
+      status: 403,
+      code: API_ERROR_CODES.REGISTRATION_CLOSED,
+      message: 'raw closed',
+      requestId: 'req-closed',
+    });
+    expect(resolveApiErrorMessage(regClosed, 'fallback')).toContain('desabilitado');
+
+    const unverified = new ApiError({
+      status: 403,
+      code: API_ERROR_CODES.EMAIL_NOT_VERIFIED,
+      message: 'raw unverified',
+      requestId: 'req-unverified',
+    });
+    expect(resolveApiErrorMessage(unverified, 'fallback')).toContain('Confirme seu e-mail');
+
+    const expiredToken = new ApiError({
+      status: 400,
+      code: API_ERROR_CODES.INVALID_OR_EXPIRED_TOKEN,
+      message: 'raw token',
+      requestId: 'req-tok',
+    });
+    expect(resolveApiErrorMessage(expiredToken, 'fallback')).toContain('inválido ou já expirou');
+
     const encryptedPdf = new ApiError({
       status: 400,
       code: API_ERROR_CODES.ENCRYPTED_PDF_UNSUPPORTED,

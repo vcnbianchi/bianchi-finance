@@ -34,12 +34,15 @@ Este documento analisa os riscos de segurança e privacidade da arquitetura apro
 ## 2. Análise Detalhada por Domínio de Segurança
 
 ### 2.1 Autenticação
-- Senhas armazenadas exclusivamente com **`Argon2id`** (parâmetros fortes compatíveis com OWASP) e política mínima de comprimento (ex.: ≥ 10 caracteres, sem truncamento silencioso).
-- Sessões persistidas no PostgreSQL armazenando apenas o **hash `SHA-256`** do token de sessão (nunca o token em texto puro).
-- Cookie de sessão com atributos `HttpOnly`, `Secure` (obrigatório fora de localhost HTTP de desenvolvimento), `SameSite=Lax` e expiração absoluta + por inatividade.
-- **Rotação do identificador de sessão** após login bem-sucedido e invalidação imediata no servidor em logout ou troca de senha.
-- **Rate limiting** progressivo por IP e conta em login, cadastro e recuperação de senha.
-- Proteção contra **CSRF** em todas as operações de escrita autenticadas por cookie (validação de `Origin`/`Referer` + token CSRF ou cabeçalho customizado verificado).
+- Senhas armazenadas exclusivamente com **`Argon2id`** (parâmetros fortes compatíveis com OWASP) e política mínima de comprimento (≥ 10 caracteres, sem truncamento silencioso).
+- **Cadastro fechável por flag (`ADR-0010`):** controlado por `AUTH_REGISTRATION_ENABLED`, **fechado por padrão em `NODE_ENV=production`** (`false`), com bootstrap administrativo via CLI (`user:create`) para operação pessoal/self-hosted sem expor cadastro público.
+- **Verificação obrigatória de e-mail e recuperação de senha (`ADR-0010`):** tokens opacos de uso único armazenados apenas como hash `SHA-256` em `auth_action_tokens` (24h para verificação de e-mail, 30 min para recuperação de senha), respostas neutras anti-enumeração, vínculo de `Share Invitation` pendentes somente após `auth.email_verified` e revogação imediata de todas as sessões ao redefinir senha.
+- Sessões persistidas no PostgreSQL armazenando apenas o **hash `SHA-256`** do token de sessão (nunca o token em texto puro), com throttle de 5 minutos nas escritas de `last_seen_at` e limpeza periódica de sessões/tokens expirados.
+- Cookie de sessão com atributos `HttpOnly`, `Secure` (obrigatório fora de localhost HTTP de desenvolvimento), `SameSite=Lax` e expiração absoluta (7 dias) + por inatividade (24 horas).
+- **Rotação do identificador de sessão** após login bem-sucedido e invalidação imediata no servidor em logout ou redefinição/troca de senha.
+- **Rate limiting atrás de proxy (`ADR-0010`):** `TRUST_PROXY` configurável explicitamente no Fastify (nunca `true` irrestrito em produção) + rate limiter limitado em memória por **IP e conta/e-mail** em login, cadastro, verificação, reenvio, recuperação/redefinição de senha e exclusão de conta.
+- **Headers de segurança (`ADR-0009`):** dupla camada com `@fastify/helmet` na API (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `HSTS` em produção, CSP restrita) e headers no Caddy (`HSTS`, `CSP`, `Permissions-Policy`, `X-Frame-Options`, remoção do header `Server`).
+- Proteção contra **CSRF** em todas as operações de escrita autenticadas por cookie (validação de `Origin`/`Referer` + token CSRF verificado via `timingSafeEqual`).
 
 ### 2.2 Autorização e Isolamento entre Usuários
 - Política **deny-by-default**: toda rota da API exige autenticação explícita, exceto endpoints públicos declarados (`/health`, login, cadastro).
@@ -59,7 +62,7 @@ Este documento analisa os riscos de segurança e privacidade da arquitetura apro
 - **Armazenamento (`FileStoragePort` / MinIO / S3):** chave gerada via UUID v4 (nunca usar o nome original do arquivo no caminho); nome original sanitizado apenas como metadado de exibição; bucket 100% privado; criptografia em repouso habilitada no storage; download sempre autenticado checando `document.owner_user_id === currentUser.id`.
 
 ### 2.5 Criptografia, Segredos e Credenciais
-- **Em trânsito:** HTTPS (TLS 1.2+) obrigatório em produção (com HSTS), além de conexões TLS entre backend, PostgreSQL e storage S3 em produção.
+- **Em trânsito:** HTTPS (TLS 1.2+) obrigatório na borda pública em produção via proxy reverso Caddy (com HSTS), conexões HTTPS obrigatórias para storages externos e isolamento em rede interna Docker sem exposição pública para PostgreSQL e MinIO (`ADR-0009`).
 - **Em repouso:** criptografia de volume/disco no PostgreSQL e criptografia server-side no bucket S3; hashes `Argon2id` para senhas e `SHA-256` para tokens de sessão/convite.
 - **Segredos:** armazenados exclusivamente em variáveis de ambiente / gerenciador de segredos em runtime; nunca versionados no Git (`.env` no `.gitignore`, `.env.example` apenas com valores fictícios); segredos distintos entre `dev`, `test` e `prod`.
 
@@ -155,7 +158,7 @@ Legenda: **S** = Permitido | **N** = Negado no servidor | **F** = Permitido com 
 
 Estes requisitos entram diretamente nos critérios de verificação das tarefas das Fatias M1–M4:
 
-- [x] **SEC-01 (Auth & Sessão):** Senhas usam `Argon2id`; banco armazena apenas hash `SHA-256` do token de sessão; cookie possui `HttpOnly` + `SameSite=Lax` (+ `Secure` em produção); logout invalida a sessão imediatamente no banco; login aplica rate limiting e rotaciona o session ID. *(Verificado em `apps/api/src/modules/auth/auth.test.ts`.)*
+- [x] **SEC-01 (Auth & Sessão):** Senhas usam `Argon2id`; banco armazena apenas hash `SHA-256` de sessões e tokens de verificação/reset; cookie possui `HttpOnly` + `SameSite=Lax` (+ `Secure` em produção); logout e redefinição de senha invalidam sessões imediatamente; login/cadastro/reset aplicam rate limiting proxy-aware por IP e conta; cadastro fechável por flag e verificação obrigatória de e-mail antes do login e antes do vínculo de `Share Invitation`. *(Verificado em `apps/api/src/modules/auth/auth.unit.test.ts`, `auth.integration.test.ts` e `e2e/mvp-journeys.spec.ts`.)*
 - [x] **SEC-02 (CSRF):** Mutações autenticadas por cookie sem proteção CSRF válida são rejeitadas no servidor. *(Verificado em `auth.test.ts`, `ledger.test.ts`, `transactions.test.ts`, `installments.test.ts`, `documents.test.ts`, `importBatches.test.ts`, `sharing.test.ts`, `settlements.test.ts`, `adjustments.test.ts` e `accountDeletion.test.ts`.)*
 - [x] **SEC-03 (Isolamento / Anti-IDOR):** Tentativas de acesso/alteração/exclusão de recursos privados de outro usuário retornam `404` em todas as rotas (`Financial Account`, `Credit Card`, `Statement`, `Category`, `Transaction`, `Import Batch`, `Imported Document`). *(Verificado em `ledger.test.ts`, `transactions.test.ts`, `installments.test.ts`, `reporting.test.ts`, `documents.test.ts`, `importBatches.test.ts`, `sharing.test.ts`, `settlements.test.ts` e `adjustments.test.ts`.)*
 - [x] **SEC-04 (Projeção Compartilhada):** Testes negativos automatizados comprovam que payloads e `Audit Entry` para `Editor` e `Viewer (restricted)` não contêm nenhuma chave proibida (conta, cartão, PDF, categoria/notas do `Owner`, nem valor total/outros participantes no modo restrito). *(Verificado em `fieldProjector.test.ts`, `sharing.test.ts`, `auditReconfirmationRemoval.test.ts`, `settlements.test.ts`, `adjustments.test.ts` e `e2e/mvp-journeys.spec.ts` Jornada 3.)*

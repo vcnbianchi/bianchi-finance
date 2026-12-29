@@ -18,6 +18,7 @@ export class InMemoryUserRepository implements UserRepository {
       name: user.name,
       email: user.email,
       passwordHash: user.passwordHash,
+      emailVerifiedAt: user.emailVerifiedAt,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     });
@@ -60,6 +61,40 @@ export class InMemoryUserRepository implements UserRepository {
 
   public async findByIdForUpdate(userId: string): Promise<User | null> {
     return this.findById(userId);
+  }
+
+  public async markEmailVerified(userId: string, verifiedAt: Date): Promise<void> {
+    const existing = this.users.get(userId);
+    if (!existing) return;
+    this.users.set(
+      userId,
+      User.reconstitute({
+        id: existing.id,
+        name: existing.name,
+        email: existing.email,
+        passwordHash: existing.passwordHash,
+        emailVerifiedAt: verifiedAt,
+        createdAt: existing.createdAt,
+        updatedAt: verifiedAt,
+      }),
+    );
+  }
+
+  public async updatePasswordHash(userId: string, passwordHash: string, updatedAt: Date): Promise<void> {
+    const existing = this.users.get(userId);
+    if (!existing) return;
+    this.users.set(
+      userId,
+      User.reconstitute({
+        id: existing.id,
+        name: existing.name,
+        email: existing.email,
+        passwordHash,
+        emailVerifiedAt: existing.emailVerifiedAt,
+        createdAt: existing.createdAt,
+        updatedAt,
+      }),
+    );
   }
 
   public async deleteById(userId: string): Promise<void> {

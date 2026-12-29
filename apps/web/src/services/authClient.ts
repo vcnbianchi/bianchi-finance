@@ -1,4 +1,11 @@
-import { isSessionExpiredErrorCode, type AuthSessionResponse, type AuthUser } from '@bianchi-finance/shared';
+import {
+  isSessionExpiredErrorCode,
+  type AuthConfigResponse,
+  type AuthMessageResponse,
+  type AuthSessionResponse,
+  type AuthUser,
+  type RegisterAccountResponse,
+} from '@bianchi-finance/shared';
 import {
   ApiError,
   buildCsrfHeaders,
@@ -8,6 +15,23 @@ import {
 } from './httpClient.js';
 
 export { ApiError, getCsrfTokenFromDocument, readCookieFromString };
+
+export async function fetchAuthConfig(): Promise<AuthConfigResponse> {
+  const response = await fetch('/auth/config', {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!response.ok) {
+    return {
+      registrationEnabled: false,
+      emailDeliveryConfigured: false,
+    };
+  }
+
+  return (await response.json()) as AuthConfigResponse;
+}
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   const response = await fetch('/auth/me', {
@@ -52,7 +76,7 @@ export async function loginWithPassword(email: string, password: string): Promis
   return (await response.json()) as AuthSessionResponse;
 }
 
-export async function registerAccount(name: string, email: string, password: string): Promise<AuthSessionResponse> {
+export async function registerAccount(name: string, email: string, password: string): Promise<RegisterAccountResponse> {
   const response = await fetch('/auth/register', {
     method: 'POST',
     credentials: 'include',
@@ -70,7 +94,91 @@ export async function registerAccount(name: string, email: string, password: str
     });
   }
 
-  return (await response.json()) as AuthSessionResponse;
+  return (await response.json()) as RegisterAccountResponse;
+}
+
+export async function verifyEmailToken(token: string): Promise<AuthMessageResponse> {
+  const response = await fetch('/auth/verify-email', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ token }),
+  });
+
+  if (!response.ok) {
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: 'Link de verificação inválido ou expirado.',
+      notifyOnSessionExpired: false,
+    });
+  }
+
+  return (await response.json()) as AuthMessageResponse;
+}
+
+export async function resendVerificationEmail(email: string): Promise<AuthMessageResponse> {
+  const response = await fetch('/auth/resend-verification', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!response.ok) {
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: 'Não foi possível reenviar o e-mail de verificação.',
+      notifyOnSessionExpired: false,
+    });
+  }
+
+  return (await response.json()) as AuthMessageResponse;
+}
+
+export async function requestPasswordReset(email: string): Promise<AuthMessageResponse> {
+  const response = await fetch('/auth/forgot-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!response.ok) {
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: 'Não foi possível solicitar a recuperação de senha.',
+      notifyOnSessionExpired: false,
+    });
+  }
+
+  return (await response.json()) as AuthMessageResponse;
+}
+
+export async function resetPasswordWithToken(token: string, newPassword: string): Promise<AuthMessageResponse> {
+  const response = await fetch('/auth/reset-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ token, newPassword }),
+  });
+
+  if (!response.ok) {
+    throw await parseApiErrorResponse(response, {
+      fallbackMessage: 'Não foi possível redefinir sua senha.',
+      notifyOnSessionExpired: false,
+    });
+  }
+
+  return (await response.json()) as AuthMessageResponse;
 }
 
 export async function logoutSession(csrfTokenOverride?: string | null): Promise<void> {

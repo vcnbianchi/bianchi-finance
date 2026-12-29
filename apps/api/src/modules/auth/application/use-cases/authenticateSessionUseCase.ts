@@ -36,7 +36,10 @@ export class AuthenticateSessionUseCase {
       return null;
     }
 
-    await this.sessionRepository.touchLastSeen(session.id, now);
+    // Throttle last_seen_at writes to avoid an UPDATE on every authenticated request (ADR-0010).
+    if (session.shouldTouchLastSeen(now)) {
+      await this.sessionRepository.touchLastSeen(session.id, now);
+    }
 
     return {
       sessionId: session.id,

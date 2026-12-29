@@ -1,5 +1,9 @@
 import type { Clock } from '../../../../shared/application/ports/clock.js';
-import { UnauthorizedError } from '../../../../shared/domain/errors/domainError.js';
+import {
+  ForbiddenError,
+  PUBLIC_DOMAIN_ERROR_CODES,
+  UnauthorizedError,
+} from '../../../../shared/domain/errors/domainError.js';
 import { Email } from '../../../../shared/domain/value-objects/email.js';
 import { Session } from '../../domain/entities/session.js';
 import type { SessionRepository } from '../../domain/repositories/sessionRepository.js';
@@ -31,18 +35,26 @@ export class LoginUserUseCase {
       normalizedEmail = Email.create(input.email).toString();
     } catch {
       await this.passwordHasher.verifyDummy(input.password);
-      throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE, 'INVALID_CREDENTIALS');
+      throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE, PUBLIC_DOMAIN_ERROR_CODES.INVALID_CREDENTIALS);
     }
 
     const user = await this.userRepository.findByEmail(normalizedEmail);
     if (!user) {
       await this.passwordHasher.verifyDummy(input.password);
-      throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE, 'INVALID_CREDENTIALS');
+      throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE, PUBLIC_DOMAIN_ERROR_CODES.INVALID_CREDENTIALS);
     }
 
     const validPassword = await this.passwordHasher.verify(user.passwordHash, input.password);
     if (!validPassword) {
-      throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE, 'INVALID_CREDENTIALS');
+      throw new UnauthorizedError(INVALID_CREDENTIALS_MESSAGE, PUBLIC_DOMAIN_ERROR_CODES.INVALID_CREDENTIALS);
+    }
+
+    // Check email verification ONLY after password verification to preserve anti-enumeration (T-06 / ADR-0010).
+    if (!user.isEmailVerified()) {
+      throw new ForbiddenError(
+        'Confirme seu e-mail antes de entrar. Você pode solicitar um novo link de verificação.',
+        PUBLIC_DOMAIN_ERROR_CODES.EMAIL_NOT_VERIFIED,
+      );
     }
 
     // Rotate any previous session cookie to prevent session fixation.

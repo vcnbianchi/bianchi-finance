@@ -98,6 +98,12 @@ const PUBLIC_ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   [API_ERROR_CODES.INVALID_ORIGIN]:
     'A origem desta requisição não foi autorizada. Recarregue a página e tente novamente.',
   [API_ERROR_CODES.REGISTRATION_FAILED]: 'Não foi possível concluir o cadastro com os dados informados.',
+  [API_ERROR_CODES.REGISTRATION_CLOSED]: 'O cadastro de novas contas está desabilitado nesta instância.',
+  [API_ERROR_CODES.EMAIL_NOT_VERIFIED]:
+    'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada ou solicite um novo link.',
+  [API_ERROR_CODES.INVALID_OR_EXPIRED_TOKEN]: 'Este link é inválido ou já expirou. Solicite um novo.',
+  [API_ERROR_CODES.EMAIL_DELIVERY_NOT_CONFIGURED]:
+    'O envio de e-mails não está configurado nesta instância. Contate o administrador.',
   [API_ERROR_CODES.RATE_LIMIT_EXCEEDED]: 'Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.',
   [API_ERROR_CODES.INVALID_JSON_BODY]: 'Os dados enviados estão em um formato inválido.',
   [API_ERROR_CODES.INVALID_UUID]: 'O identificador informado é inválido.',
