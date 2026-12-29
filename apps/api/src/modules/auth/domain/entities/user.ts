@@ -27,18 +27,10 @@ export class User {
     this.updatedAt = props.updatedAt;
   }
 
-  public static create(input: {
-    name: string;
-    email: Email;
-    passwordHash: string;
-    now: Date;
-  }): User {
+  public static create(input: { name: string; email: Email; passwordHash: string; now: Date }): User {
     const trimmedName = input.name.trim();
     if (trimmedName.length < 2 || trimmedName.length > 120) {
-      throw new ValidationError(
-        'Informe um nome com pelo menos 2 caracteres.',
-        'INVALID_USER_NAME',
-      );
+      throw new ValidationError('Informe um nome com pelo menos 2 caracteres.', 'INVALID_USER_NAME');
     }
     if (!input.passwordHash.startsWith('$argon2id$')) {
       throw new ValidationError('Hash de senha inválido.', 'INVALID_PASSWORD_HASH');

@@ -83,22 +83,13 @@ export interface TransactionPort {
     ownerUserId: string,
     forUpdate?: boolean,
   ): Promise<TransactionSnapshot[]>;
-  createInstallmentTransactions(
-    items: readonly CreateInstallmentTransactionItem[],
-  ): Promise<TransactionSnapshot[]>;
+  createInstallmentTransactions(items: readonly CreateInstallmentTransactionItem[]): Promise<TransactionSnapshot[]>;
   deleteByIdsAndOwner(ids: readonly string[], ownerUserId: string): Promise<void>;
   hasAcceptedGuestShares(transactionIds: readonly string[]): Promise<boolean>;
   getAdjustmentTotals(transactionId: string): Promise<TransactionAdjustmentTotals>;
-  findAdjustmentStatementIds(
-    ownerUserId: string,
-    transactionIds: readonly string[],
-  ): Promise<string[]>;
+  findAdjustmentStatementIds(ownerUserId: string, transactionIds: readonly string[]): Promise<string[]>;
   markAsShared(transactionId: string, splitRule: SplitRule, now: Date): Promise<void>;
-  updateSharedFields(
-    transactionId: string,
-    patch: SharedTransactionPatch,
-    now: Date,
-  ): Promise<void>;
+  updateSharedFields(transactionId: string, patch: SharedTransactionPatch, now: Date): Promise<void>;
   cancelSharedTransaction(
     transactionId: string,
     cancelledByUserId: string,
@@ -152,7 +143,5 @@ export interface TransactionQueryPort {
     referenceYear: number,
     referenceMonth: number,
   ): Promise<OwnedMonthlyTransactionInput[]>;
-  findMetadataByIds(
-    transactionIds: readonly string[],
-  ): Promise<Map<string, ReportingTransactionMetadata>>;
+  findMetadataByIds(transactionIds: readonly string[]): Promise<Map<string, ReportingTransactionMetadata>>;
 }

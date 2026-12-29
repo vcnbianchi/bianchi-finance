@@ -1,16 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  bigint,
-  char,
-  check,
-  date,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { bigint, char, check, date, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const installmentPurchases = pgTable(
   'installment_purchases',
@@ -30,15 +19,9 @@ export const installmentPurchases = pgTable(
   (table) => [
     index('installment_purchases_owner_date_idx').on(table.ownerUserId, table.purchaseDate),
     index('installment_purchases_owner_card_idx').on(table.ownerUserId, table.creditCardId),
-    check(
-      'installment_purchases_description_not_empty',
-      sql`length(btrim(${table.description})) >= 1`,
-    ),
+    check('installment_purchases_description_not_empty', sql`length(btrim(${table.description})) >= 1`),
     check('installment_purchases_total_installments_min', sql`${table.totalInstallments} >= 2`),
-    check(
-      'installment_purchases_total_amount_min',
-      sql`${table.totalAmountCents} >= ${table.totalInstallments}`,
-    ),
+    check('installment_purchases_total_amount_min', sql`${table.totalAmountCents} >= ${table.totalInstallments}`),
     check('installment_purchases_currency_brl', sql`${table.currencyCode} = 'BRL'`),
   ],
 );

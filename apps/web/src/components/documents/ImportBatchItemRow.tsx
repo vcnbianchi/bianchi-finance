@@ -103,12 +103,8 @@ export function ImportBatchItemRow({
   const currentDest = destinationFromIds(item.financialAccountId, item.creditCardId);
   const destKey = serializeDestinationChoice(currentDest);
   const destLabel =
-    currentDest.kind === 'none'
-      ? 'Selecionar...'
-      : (destinationLabelMap.get(destKey) ?? 'Selecionar...');
-  const catLabel = item.categoryId
-    ? (categoryLabelMap.get(item.categoryId) ?? 'Sem categoria')
-    : 'Sem categoria';
+    currentDest.kind === 'none' ? 'Selecionar...' : (destinationLabelMap.get(destKey) ?? 'Selecionar...');
+  const catLabel = item.categoryId ? (categoryLabelMap.get(item.categoryId) ?? 'Sem categoria') : 'Sem categoria';
 
   const linkOptions = [
     ...(item.candidateTransaction
@@ -128,8 +124,7 @@ export function ImportBatchItemRow({
   ];
 
   const selectedLinkLabel =
-    linkOptions.find((opt) => opt.id === item.linkedTransactionId)?.label ??
-    'Selecionar transação existente...';
+    linkOptions.find((opt) => opt.id === item.linkedTransactionId)?.label ?? 'Selecionar transação existente...';
 
   const handleDescriptionBlur = () => {
     if (draftDescription === null) return;
@@ -166,13 +161,7 @@ export function ImportBatchItemRow({
   };
 
   return (
-    <div
-      className={
-        item.possibleDuplicate
-          ? `${styles.itemCard} ${styles.itemCardDuplicate}`
-          : styles.itemCard
-      }
-    >
+    <div className={item.possibleDuplicate ? `${styles.itemCard} ${styles.itemCardDuplicate}` : styles.itemCard}>
       <div className={styles.itemHeader}>
         <span className={sharedStyles.rowMeta}>
           Item #{item.lineOrder} {isSaving ? '• Salvando...' : ''}
@@ -186,8 +175,7 @@ export function ImportBatchItemRow({
 
       {item.candidateTransaction && (
         <div className={styles.candidateNote}>
-          <strong>Transação semelhante já existente:</strong>{' '}
-          {item.candidateTransaction.description} —{' '}
+          <strong>Transação semelhante já existente:</strong> {item.candidateTransaction.description} —{' '}
           {formatCentsBrl(item.candidateTransaction.amountCents)} em{' '}
           {formatIsoDateBr(item.candidateTransaction.occurredOn)}
         </div>
@@ -260,19 +248,13 @@ export function ImportBatchItemRow({
             }}
           >
             {activeAccounts.map((acc) => (
-              <Option
-                key={acc.id}
-                value={serializeDestinationChoice({ kind: 'account', id: acc.id })}
-              >
+              <Option key={acc.id} value={serializeDestinationChoice({ kind: 'account', id: acc.id })}>
                 {`Conta: ${acc.name}`}
               </Option>
             ))}
             {item.type === 'expense' &&
               activeCards.map((card) => (
-                <Option
-                  key={card.id}
-                  value={serializeDestinationChoice({ kind: 'card', id: card.id })}
-                >
+                <Option key={card.id} value={serializeDestinationChoice({ kind: 'card', id: card.id })}>
                   {`Cartão: ${card.name}`}
                 </Option>
               ))}
@@ -311,14 +293,9 @@ export function ImportBatchItemRow({
               if (!nextAction || nextAction === item.action) return;
               if (nextAction === 'link') {
                 const defaultLinkId =
-                  item.linkedTransactionId ??
-                  item.candidateTransactionId ??
-                  linkOptions[0]?.id ??
-                  null;
+                  item.linkedTransactionId ?? item.candidateTransactionId ?? linkOptions[0]?.id ?? null;
                 if (!defaultLinkId) {
-                  onValidationError(
-                    'Não há transações existentes disponíveis para vincular este item.',
-                  );
+                  onValidationError('Não há transações existentes disponíveis para vincular este item.');
                   return;
                 }
                 void onPatch(item.id, {

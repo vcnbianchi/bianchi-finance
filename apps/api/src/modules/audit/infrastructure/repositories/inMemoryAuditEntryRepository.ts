@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AuditEntry } from '../../domain/entities/auditEntry.js';
-import type {
-  AuditEntryRepository,
-  ScrubAuditUserPiiInput,
-} from '../../domain/repositories/auditEntryRepository.js';
+import type { AuditEntryRepository, ScrubAuditUserPiiInput } from '../../domain/repositories/auditEntryRepository.js';
 import { anonymizeAuditChanges } from '../../domain/services/auditAnonymizer.js';
 
 export class InMemoryAuditEntryRepository implements AuditEntryRepository {
@@ -38,12 +35,10 @@ export class InMemoryAuditEntryRepository implements AuditEntryRepository {
     for (let i = 0; i < this.entries.length; i += 1) {
       const entry = this.entries[i]!;
       const matches =
-        entry.actorUserId === input.userId ||
-        (entry.transactionId !== null && candidateSet.has(entry.transactionId));
+        entry.actorUserId === input.userId || (entry.transactionId !== null && candidateSet.has(entry.transactionId));
       if (!matches) continue;
 
-      const stripOwnerPrivate =
-        entry.transactionId !== null && preservedOwnedSet.has(entry.transactionId);
+      const stripOwnerPrivate = entry.transactionId !== null && preservedOwnedSet.has(entry.transactionId);
       const { changed, next } = anonymizeAuditChanges(
         entry.changes,
         input.userId,

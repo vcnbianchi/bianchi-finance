@@ -21,10 +21,7 @@ export const accounts = pgTable(
   (table) => [
     index('financial_accounts_owner_idx').on(table.ownerUserId),
     check('financial_accounts_name_not_empty', sql`length(btrim(${table.name})) >= 1`),
-    check(
-      'financial_accounts_type_valid',
-      sql`${table.type} IN ('checking', 'savings', 'cash', 'digital_wallet')`,
-    ),
+    check('financial_accounts_type_valid', sql`${table.type} IN ('checking', 'savings', 'cash', 'digital_wallet')`),
     check(
       'financial_accounts_bank_code_valid',
       sql`${table.bankCode} IN ('nubank', 'itau', 'bradesco', 'bb', 'santander', 'caixa', 'inter', 'btg', 'c6', 'cash', 'other')`,

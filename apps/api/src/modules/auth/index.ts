@@ -6,10 +6,7 @@ export {
   type AccountDeletionRequestedEvent,
   type AccountDeletionRequestedPayload,
 } from './domain/events/authEvents.js';
-export type {
-  UserDirectoryEntry,
-  UserDirectoryPort,
-} from './application/ports/userDirectoryPort.js';
+export type { UserDirectoryEntry, UserDirectoryPort } from './application/ports/userDirectoryPort.js';
 export { AuthModule } from './infrastructure/auth.module.js';
 export { USER_DIRECTORY_PORT, type AuthModuleConfig } from './infrastructure/authTokens.js';
 export { users, sessions, type UserRecord, type SessionRecord } from './infrastructure/schema.js';

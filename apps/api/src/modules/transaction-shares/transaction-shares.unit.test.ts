@@ -9,10 +9,7 @@ import {
   type ShareRecordWithUser,
   type SharedTransactionProjectionSource,
 } from './domain/services/fieldProjector.js';
-import {
-  computeAutomaticRemainingSplit,
-  validateSplitShares,
-} from './domain/services/splitPolicy.js';
+import { computeAutomaticRemainingSplit, validateSplitShares } from './domain/services/splitPolicy.js';
 import { PercentageBps } from './domain/value-objects/percentageBps.js';
 import { SplitAllocation } from './domain/value-objects/splitAllocation.js';
 
@@ -211,10 +208,7 @@ describe('TransactionShares Domain — Authorizer & FieldProjector (SEC-04)', ()
     expect('sharePercentageBps' in restrictedView.myShare).toBe(false);
     expect(restrictedView.myShare.shareAmountCents).toBe(1000);
 
-    const restrictedInvite = projectShareInvitation(
-      { ...source.shares[2]!, invitationStatus: 'pending' },
-      source,
-    );
+    const restrictedInvite = projectShareInvitation({ ...source.shares[2]!, invitationStatus: 'pending' }, source);
     expect('totalAmountCents' in restrictedInvite).toBe(false);
     expect('participants' in restrictedInvite).toBe(false);
     expect(restrictedInvite.myShareAmountCents).toBe(1000);

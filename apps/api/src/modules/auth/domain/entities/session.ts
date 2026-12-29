@@ -32,12 +32,7 @@ export class Session {
     this.createdAt = props.createdAt;
   }
 
-  public static create(input: {
-    userId: string;
-    tokenHash: string;
-    csrfTokenHash: string;
-    now: Date;
-  }): Session {
+  public static create(input: { userId: string; tokenHash: string; csrfTokenHash: string; now: Date }): Session {
     if (input.tokenHash.length !== 64 || input.csrfTokenHash.length !== 64) {
       throw new ValidationError('Hash de token de sessão inválido.', 'INVALID_SESSION_TOKEN_HASH');
     }

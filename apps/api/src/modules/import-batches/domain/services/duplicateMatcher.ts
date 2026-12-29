@@ -80,20 +80,15 @@ export function findBestDuplicateCandidate(
     if (dayDiff > DUPLICATE_DATE_WINDOW_DAYS) continue;
 
     const sameAccount =
-      destination.financialAccountId !== null &&
-      candidate.financialAccountId === destination.financialAccountId;
-    const sameCard =
-      destination.creditCardId !== null && candidate.creditCardId === destination.creditCardId;
+      destination.financialAccountId !== null && candidate.financialAccountId === destination.financialAccountId;
+    const sameCard = destination.creditCardId !== null && candidate.creditCardId === destination.creditCardId;
     const similarDesc = isDescriptionSimilar(item.description, candidate.description);
 
     if (!sameAccount && !sameCard && !similarDesc) {
       continue;
     }
 
-    const score =
-      (similarDesc ? 10 : 0) +
-      (sameAccount || sameCard ? 5 : 0) +
-      (DUPLICATE_DATE_WINDOW_DAYS - dayDiff);
+    const score = (similarDesc ? 10 : 0) + (sameAccount || sameCard ? 5 : 0) + (DUPLICATE_DATE_WINDOW_DAYS - dayDiff);
 
     if (score > bestScore) {
       bestScore = score;
@@ -104,10 +99,7 @@ export function findBestDuplicateCandidate(
   return best;
 }
 
-export function resolveEffectiveDestination(
-  item: DestinationRef,
-  batchDefaults: DestinationRef,
-): DestinationRef {
+export function resolveEffectiveDestination(item: DestinationRef, batchDefaults: DestinationRef): DestinationRef {
   if (item.financialAccountId !== null || item.creditCardId !== null) {
     return item;
   }

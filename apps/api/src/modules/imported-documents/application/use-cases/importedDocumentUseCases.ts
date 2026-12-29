@@ -58,9 +58,7 @@ export class UploadImportedDocumentUseCase {
     private readonly clock: Clock,
   ) {}
 
-  public async execute(
-    input: UploadImportedDocumentInput,
-  ): Promise<UploadImportedDocumentResponse> {
+  public async execute(input: UploadImportedDocumentInput): Promise<UploadImportedDocumentResponse> {
     validatePdfMimeType(input.mimeType);
     const sanitizedFilename = validateAndSanitizeFilename(input.filename);
     const validatedPdf = validatePdfBuffer(input.buffer);
@@ -115,10 +113,7 @@ export class DownloadImportedDocumentUseCase {
     private readonly fileStorage: FileStoragePort,
   ) {}
 
-  public async execute(
-    ownerUserId: string,
-    documentId: string,
-  ): Promise<DownloadedDocumentResult> {
+  public async execute(ownerUserId: string, documentId: string): Promise<DownloadedDocumentResult> {
     const record = await this.documentRepository.findActiveByIdAndOwner(documentId, ownerUserId);
     if (!record) {
       throw new NotFoundError('Documento não encontrado.', 'DOCUMENT_NOT_FOUND');

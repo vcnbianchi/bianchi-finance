@@ -29,8 +29,7 @@ export function mergePatchTransactionLinks(
     const sentAccount = patch.financialAccountId !== undefined && patch.financialAccountId !== null;
     const sentCard = patch.creditCardId !== undefined && patch.creditCardId !== null;
     const sentStatement = patch.statementId !== undefined && patch.statementId !== null;
-    const occurredOnChanged =
-      patch.occurredOn !== undefined && patch.occurredOn !== existing.occurredOn;
+    const occurredOnChanged = patch.occurredOn !== undefined && patch.occurredOn !== existing.occurredOn;
 
     const categoryId = patch.categoryId !== undefined ? patch.categoryId : existing.categoryId;
     const destinationFinancialAccountId = patch.destinationFinancialAccountId ?? null;
@@ -50,18 +49,13 @@ export function mergePatchTransactionLinks(
         financialAccountId: null,
         destinationFinancialAccountId,
         creditCardId:
-          patch.creditCardId !== undefined
-            ? patch.creditCardId
-            : sentStatement
-              ? null
-              : existing.creditCardId,
+          patch.creditCardId !== undefined ? patch.creditCardId : sentStatement ? null : existing.creditCardId,
         statementId: sentStatement ? patch.statementId! : null,
         categoryId,
       };
     }
 
-    const nextCreditCardId =
-      patch.creditCardId !== undefined ? patch.creditCardId : existing.creditCardId;
+    const nextCreditCardId = patch.creditCardId !== undefined ? patch.creditCardId : existing.creditCardId;
     const nextStatementId =
       patch.statementId !== undefined
         ? patch.statementId
@@ -71,9 +65,7 @@ export function mergePatchTransactionLinks(
 
     return {
       financialAccountId:
-        patch.financialAccountId !== undefined
-          ? patch.financialAccountId
-          : existing.financialAccountId,
+        patch.financialAccountId !== undefined ? patch.financialAccountId : existing.financialAccountId,
       destinationFinancialAccountId,
       creditCardId: nextCreditCardId,
       statementId: nextStatementId,
@@ -81,8 +73,7 @@ export function mergePatchTransactionLinks(
     };
   }
 
-  const nextStatementId =
-    patch.statementId !== undefined ? patch.statementId : existing.statementId;
+  const nextStatementId = patch.statementId !== undefined ? patch.statementId : existing.statementId;
   const nextCreditCardId =
     patch.creditCardId !== undefined
       ? patch.creditCardId
@@ -91,10 +82,7 @@ export function mergePatchTransactionLinks(
         : existing.creditCardId;
 
   return {
-    financialAccountId:
-      patch.financialAccountId !== undefined
-        ? patch.financialAccountId
-        : existing.financialAccountId,
+    financialAccountId: patch.financialAccountId !== undefined ? patch.financialAccountId : existing.financialAccountId,
     destinationFinancialAccountId:
       patch.destinationFinancialAccountId !== undefined
         ? patch.destinationFinancialAccountId

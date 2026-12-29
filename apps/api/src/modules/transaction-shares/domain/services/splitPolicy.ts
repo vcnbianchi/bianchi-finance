@@ -26,16 +26,10 @@ export function getAuditShareDisplayName(share: {
   participantName: string | null;
   invitedEmailNormalized: string;
 }): string {
-  if (
-    share.participantUserId === null &&
-    isAnonymizedPlaceholderEmail(share.invitedEmailNormalized)
-  ) {
+  if (share.participantUserId === null && isAnonymizedPlaceholderEmail(share.invitedEmailNormalized)) {
     return ANONYMIZED_USER_LABEL;
   }
-  if (
-    share.invitationStatus === 'accepted' ||
-    share.invitationStatus === 'pending_reconfirmation'
-  ) {
+  if (share.invitationStatus === 'accepted' || share.invitationStatus === 'pending_reconfirmation') {
     return share.participantName ?? ANONYMIZED_USER_LABEL;
   }
   return share.invitedEmailNormalized;
@@ -88,9 +82,7 @@ export function computeAutomaticRemainingSplit(
   if (splitRule === 'percentage') {
     const rawWeights = remainingShares.map((s) => Math.max(1, s.sharePercentageBps ?? 1));
     const weightSum = rawWeights.reduce((acc, w) => acc + w, 0);
-    const scaledBps = rawWeights.map((w) =>
-      Math.max(1, Math.floor((w * FULL_PERCENTAGE_BPS) / weightSum)),
-    );
+    const scaledBps = rawWeights.map((w) => Math.max(1, Math.floor((w * FULL_PERCENTAGE_BPS) / weightSum)));
     const bpsDiff = FULL_PERCENTAGE_BPS - scaledBps.reduce((acc, b) => acc + b, 0);
 
     if (bpsDiff > 0) {
@@ -124,8 +116,7 @@ export function computeAutomaticRemainingSplit(
 
   return remainingShares.map((s, idx) => ({
     shareId: s.id,
-    shareAmountCents:
-      idx === ownerIndex ? s.shareAmountCents + removedShare.shareAmountCents : s.shareAmountCents,
+    shareAmountCents: idx === ownerIndex ? s.shareAmountCents + removedShare.shareAmountCents : s.shareAmountCents,
     sharePercentageBps: null,
   }));
 }

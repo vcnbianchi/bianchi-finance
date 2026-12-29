@@ -1,8 +1,4 @@
-import {
-  IMPORT_BATCH_ITEM_TYPES,
-  isValidIsoCalendarDate,
-  type ImportBatchItemType,
-} from '@bianchi-finance/shared';
+import { IMPORT_BATCH_ITEM_TYPES, isValidIsoCalendarDate, type ImportBatchItemType } from '@bianchi-finance/shared';
 import { z } from 'zod';
 import { UnprocessableEntityError } from '../../../../shared/domain/errors/domainError.js';
 
@@ -25,10 +21,7 @@ export class DocumentExtractionError extends UnprocessableEntityError {
   }
 }
 
-export function sanitizeExtractedText(
-  raw: string,
-  maxLength: number = MAX_DESCRIPTION_LENGTH,
-): string {
+export function sanitizeExtractedText(raw: string, maxLength: number = MAX_DESCRIPTION_LENGTH): string {
   const withoutScripts = raw
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
@@ -68,9 +61,7 @@ export interface ValidatedExtractionResult {
 export function validateExtractionOutput(rawOutput: unknown): ValidatedExtractionResult {
   const envelope = rawExtractionEnvelopeSchema.safeParse(rawOutput);
   if (!envelope.success) {
-    throw new DocumentExtractionError(
-      'O extrator retornou uma estrutura inválida para este documento.',
-    );
+    throw new DocumentExtractionError('O extrator retornou uma estrutura inválida para este documento.');
   }
 
   const warnings: string[] = [];

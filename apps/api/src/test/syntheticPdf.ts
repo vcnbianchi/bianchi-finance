@@ -23,9 +23,7 @@ export function createSyntheticTextPdf(pagesLines: string[][]): Buffer {
   objects.push(
     `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageCount} >>\nendobj\n`,
   );
-  objects.push(
-    `${fontObjId} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`,
-  );
+  objects.push(`${fontObjId} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`);
 
   for (let i = 0; i < pageCount; i += 1) {
     const pageId = 4 + i * 2;
@@ -36,9 +34,7 @@ export function createSyntheticTextPdf(pagesLines: string[][]): Buffer {
       '/F1 11 Tf',
       '40 760 Td',
       '16 TL',
-      ...lines.map((line, idx) =>
-        idx === 0 ? `(${escapePdfLiteral(line)}) Tj` : `T* (${escapePdfLiteral(line)}) Tj`,
-      ),
+      ...lines.map((line, idx) => (idx === 0 ? `(${escapePdfLiteral(line)}) Tj` : `T* (${escapePdfLiteral(line)}) Tj`)),
       'ET',
     ].join('\n');
 
@@ -46,9 +42,7 @@ export function createSyntheticTextPdf(pagesLines: string[][]): Buffer {
     objects.push(
       `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontObjId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`,
     );
-    objects.push(
-      `${contentId} 0 obj\n<< /Length ${streamLength} >>\nstream\n${textCommands}\nendstream\nendobj\n`,
-    );
+    objects.push(`${contentId} 0 obj\n<< /Length ${streamLength} >>\nstream\n${textCommands}\nendstream\nendobj\n`);
   }
 
   const header = '%PDF-1.4\n';

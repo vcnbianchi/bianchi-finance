@@ -61,18 +61,10 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
     // 1) Income: R$ 5.000,00 into Conta Principal
     await page.getByRole('button', { name: 'Nova transação' }).click();
     let txDialog = page.getByRole('dialog');
-    await selectDropdownOption(
-      page,
-      txDialog.getByRole('combobox', { name: /Tipo de movimentação/i }),
-      'Receita',
-    );
+    await selectDropdownOption(page, txDialog.getByRole('combobox', { name: /Tipo de movimentação/i }), 'Receita');
     await txDialog.getByLabel('Descrição').fill('Salário Mensal E2E');
     await txDialog.getByLabel('Valor (BRL)').fill('500000');
-    await selectDropdownOption(
-      page,
-      txDialog.getByRole('combobox', { name: /Conta financeira/i }),
-      /Conta Principal/,
-    );
+    await selectDropdownOption(page, txDialog.getByRole('combobox', { name: /Conta financeira/i }), /Conta Principal/);
     await txDialog.getByRole('button', { name: 'Salvar transação' }).click();
     await expect(txDialog).toBeHidden();
     await expect(page.getByText('Salário Mensal E2E')).toBeVisible();
@@ -82,16 +74,8 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
     txDialog = page.getByRole('dialog');
     await txDialog.getByLabel('Descrição').fill('Passagem Rodoviária E2E');
     await txDialog.getByLabel('Valor (BRL)').fill('25000');
-    await selectDropdownOption(
-      page,
-      txDialog.getByRole('combobox', { name: /Conta financeira/i }),
-      /Conta Principal/,
-    );
-    await selectDropdownOption(
-      page,
-      txDialog.getByRole('combobox', { name: /Categoria/i }),
-      'Viagens E2E',
-    );
+    await selectDropdownOption(page, txDialog.getByRole('combobox', { name: /Conta financeira/i }), /Conta Principal/);
+    await selectDropdownOption(page, txDialog.getByRole('combobox', { name: /Categoria/i }), 'Viagens E2E');
     await txDialog.getByRole('button', { name: 'Salvar transação' }).click();
     await expect(txDialog).toBeHidden();
     await expect(page.getByText('Passagem Rodoviária E2E')).toBeVisible();
@@ -119,16 +103,8 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
     );
     await txDialog.getByLabel('Descrição').fill('Aplicação Reserva E2E');
     await txDialog.getByLabel('Valor (BRL)').fill('100000');
-    await selectDropdownOption(
-      page,
-      txDialog.getByRole('combobox', { name: /Conta de origem/i }),
-      /Conta Principal/,
-    );
-    await selectDropdownOption(
-      page,
-      txDialog.getByRole('combobox', { name: /Conta de destino/i }),
-      /Reserva Poupança/,
-    );
+    await selectDropdownOption(page, txDialog.getByRole('combobox', { name: /Conta de origem/i }), /Conta Principal/);
+    await selectDropdownOption(page, txDialog.getByRole('combobox', { name: /Conta de destino/i }), /Reserva Poupança/);
     await txDialog.getByRole('button', { name: 'Salvar transação' }).click();
     await expect(txDialog).toBeHidden();
 
@@ -142,11 +118,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
     );
     await txDialog.getByLabel('Descrição').fill('Pagamento Fatura Visa E2E');
     await txDialog.getByLabel('Valor (BRL)').fill('10000');
-    await selectDropdownOption(
-      page,
-      txDialog.getByRole('combobox', { name: /Conta pagadora/i }),
-      /Conta Principal/,
-    );
+    await selectDropdownOption(page, txDialog.getByRole('combobox', { name: /Conta pagadora/i }), /Conta Principal/);
     await selectDropdownOption(
       page,
       txDialog.getByRole('combobox', { name: /Cartão de crédito/i }),
@@ -238,9 +210,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       buffer: pdfBuffer,
     });
     await page.getByRole('button', { name: 'Enviar PDF' }).click();
-    await expect(
-      page.getByText(/mesmo conteúdo \(SHA-256\) de um arquivo já enviado anteriormente/),
-    ).toBeVisible();
+    await expect(page.getByText(/mesmo conteúdo \(SHA-256\) de um arquivo já enviado anteriormente/)).toBeVisible();
 
     // Extract the duplicate PDF to verify BOTH document-level SHA-256 warning AND item-level duplicate badge
     await page.getByRole('button', { name: 'Extrair lançamentos' }).first().click();
@@ -258,9 +228,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
     // Delete the original confirmed PDF manually and verify edited imported transaction stays intact
     await page.getByRole('button', { name: 'Excluir' }).first().click();
     await page.getByRole('button', { name: 'Excluir PDF' }).click();
-    await expect(
-      page.getByText(/Documento "extrato-e2e\.pdf" removido permanentemente/),
-    ).toBeVisible();
+    await expect(page.getByText(/Documento "extrato-e2e\.pdf" removido permanentemente/)).toBeVisible();
 
     // Confirm edited imported transaction still exists in Transactions
     await navigateSidebar(page, 'Transações');
@@ -325,11 +293,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       // Add Participant #2: Elena (Editor)
       await shareDialog.getByRole('button', { name: 'Adicionar participante' }).click();
       await shareDialog.getByPlaceholder('pessoa@exemplo.com').nth(1).fill(editorEmail);
-      await selectDropdownOption(
-        ownerPage,
-        shareDialog.getByRole('combobox', { name: /Papel/i }).nth(1),
-        'Editor',
-      );
+      await selectDropdownOption(ownerPage, shareDialog.getByRole('combobox', { name: /Papel/i }).nth(1), 'Editor');
 
       await shareDialog.getByRole('button', { name: 'Enviar convites' }).click();
       await expect(shareDialog).toBeHidden();
@@ -411,9 +375,9 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       const editorSummary = editorPage.getByRole('region', { name: 'Resumo financeiro do mês' });
       await expect(editorSummary).toContainText(/R\$\s*380,00/);
       await expect(editorSummary).toContainText(/R\$\s*120,00/);
-      await expect(
-        editorPage.getByRole('region', { name: 'Saldos entre participantes' }),
-      ).toContainText('Nenhum saldo pendente entre participantes');
+      await expect(editorPage.getByRole('region', { name: 'Saldos entre participantes' })).toContainText(
+        'Nenhum saldo pendente entre participantes',
+      );
     } finally {
       await ownerCtx.close();
       await restrictedCtx.close();
@@ -463,11 +427,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await ownerPage.getByRole('button', { name: 'Ações para Almoço Corporativo E2E' }).click();
       await ownerPage.getByRole('menuitem', { name: 'Estorno / Reembolso' }).click();
       adjDialog = ownerPage.getByRole('dialog');
-      await selectDropdownOption(
-        ownerPage,
-        adjDialog.getByRole('combobox', { name: /Tipo de ajuste/i }),
-        'Reembolso',
-      );
+      await selectDropdownOption(ownerPage, adjDialog.getByRole('combobox', { name: /Tipo de ajuste/i }), 'Reembolso');
       await adjDialog.getByLabel('Valor (BRL)').fill('30,00');
       await adjDialog.getByRole('button', { name: 'Registrar Reembolso' }).click();
       await expect(adjDialog).toBeHidden();
@@ -492,9 +452,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await txDialog.getByRole('button', { name: 'Salvar transação' }).click();
       await expect(txDialog).toBeHidden();
 
-      await ownerPage
-        .getByRole('button', { name: 'Ações para Uber Compartilhado Anon E2E' })
-        .click();
+      await ownerPage.getByRole('button', { name: 'Ações para Uber Compartilhado Anon E2E' }).click();
       await ownerPage.getByRole('menuitem', { name: 'Compartilhar' }).click();
       const shareDialog = ownerPage.getByRole('dialog');
       await shareDialog.getByPlaceholder('pessoa@exemplo.com').first().fill(peerEmail);
@@ -505,9 +463,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await navigateSidebar(peerPage, 'Compartilhadas');
       await expect(peerPage.getByText('Uber Compartilhado Anon E2E')).toBeVisible();
       await peerPage.getByRole('button', { name: 'Aceitar' }).click();
-      await expect(
-        peerPage.getByText(/Convite para "Uber Compartilhado Anon E2E" aceito/),
-      ).toBeVisible();
+      await expect(peerPage.getByText(/Convite para "Uber Compartilhado Anon E2E" aceito/)).toBeVisible();
 
       // Felipe navigates to Settings via profile menu and permanently deletes his account
       await ownerPage.getByRole('button', { name: 'Menu do perfil de Felipe Excluir' }).click();

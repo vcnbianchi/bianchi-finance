@@ -1,14 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  boolean,
-  check,
-  index,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { boolean, check, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const categories = pgTable(
   'categories',
@@ -28,10 +19,7 @@ export const categories = pgTable(
       .on(table.ownerUserId, table.nameNormalized)
       .where(sql`${table.archivedAt} IS NULL`),
     check('categories_name_not_empty', sql`length(btrim(${table.name})) >= 1`),
-    check(
-      'categories_name_normalized_valid',
-      sql`${table.nameNormalized} = lower(btrim(${table.nameNormalized}))`,
-    ),
+    check('categories_name_normalized_valid', sql`${table.nameNormalized} = lower(btrim(${table.nameNormalized}))`),
   ],
 );
 

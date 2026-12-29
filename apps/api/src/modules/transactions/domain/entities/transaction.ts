@@ -1,13 +1,6 @@
-import {
-  DEFAULT_CURRENCY_CODE,
-  type SplitRule,
-  type TransactionType,
-} from '@bianchi-finance/shared';
+import { DEFAULT_CURRENCY_CODE, type SplitRule, type TransactionType } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
-import {
-  ConflictError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
 import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
 
@@ -108,10 +101,7 @@ export class Transaction extends AggregateRoot {
   }): Transaction {
     const trimmedDesc = input.description.trim();
     if (!trimmedDesc || trimmedDesc.length > 200) {
-      throw new ValidationError(
-        'Informe a descrição da transação.',
-        'INVALID_TRANSACTION_DESCRIPTION',
-      );
+      throw new ValidationError('Informe a descrição da transação.', 'INVALID_TRANSACTION_DESCRIPTION');
     }
     const amount = MoneyCents.positive(input.amountCents, 'O valor da transação');
     const occurredOn = IsoDate.parse(input.occurredOn);
@@ -185,8 +175,7 @@ export class Transaction extends AggregateRoot {
         (patch.amountCents !== undefined && patch.amountCents !== this.amountCents) ||
         (patch.occurredOn !== undefined && patch.occurredOn !== this.occurredOn) ||
         (patch.financialAccountId !== undefined && patch.financialAccountId !== null) ||
-        (patch.destinationFinancialAccountId !== undefined &&
-          patch.destinationFinancialAccountId !== null) ||
+        (patch.destinationFinancialAccountId !== undefined && patch.destinationFinancialAccountId !== null) ||
         (patch.creditCardId !== undefined && patch.creditCardId !== this.creditCardId) ||
         (patch.statementId !== undefined && patch.statementId !== this.statementId);
 

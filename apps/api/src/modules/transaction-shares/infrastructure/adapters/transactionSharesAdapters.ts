@@ -1,8 +1,5 @@
 import type { CategoryUsageProvider } from '../../../categories/index.js';
-import type {
-  TransactionDeletionGuardProvider,
-  TransactionPort,
-} from '../../../transactions/index.js';
+import type { TransactionDeletionGuardProvider, TransactionPort } from '../../../transactions/index.js';
 import type { TransactionShareRepository } from '../../domain/repositories/transactionShareRepository.js';
 
 export class TransactionSharesDeletionGuardAdapter implements TransactionDeletionGuardProvider {
@@ -24,19 +21,14 @@ export class TransactionSharesCategoryUsageAdapter implements CategoryUsageProvi
     categoryId?: string,
     activeOnly = true,
   ): Promise<Map<string, number>> {
-    const categorizedShares = await this.shareRepository.findNonOwnerCategorizedShares(
-      ownerUserId,
-      categoryId,
-    );
+    const categorizedShares = await this.shareRepository.findNonOwnerCategorizedShares(ownerUserId, categoryId);
     if (categorizedShares.length === 0) {
       return new Map();
     }
 
     let validShares = categorizedShares;
     if (activeOnly) {
-      const txMap = await this.transactionPort.findByIds(
-        categorizedShares.map((s) => s.transactionId),
-      );
+      const txMap = await this.transactionPort.findByIds(categorizedShares.map((s) => s.transactionId));
       validShares = categorizedShares.filter((s) => {
         const tx = txMap.get(s.transactionId);
         return tx !== undefined && tx.cancelledAt === null;

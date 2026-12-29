@@ -6,11 +6,7 @@ import {
 } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { CardPort } from '../../../cards/index.js';
 import type { CategoryPort } from '../../../categories/index.js';
 import type { StatementPort } from '../../../statements/index.js';
@@ -42,19 +38,14 @@ export class GetInstallmentPurchaseUseCase {
     private readonly statementPort: StatementPort,
   ) {}
 
-  public async execute(
-    ownerUserId: string,
-    purchaseId: string,
-  ): Promise<InstallmentPurchaseDetailResponse> {
+  public async execute(ownerUserId: string, purchaseId: string): Promise<InstallmentPurchaseDetailResponse> {
     const purchase = await this.purchaseRepository.findByIdAndOwner(purchaseId, ownerUserId);
     if (!purchase) {
       throw new NotFoundError('Compra parcelada não encontrada.', 'INSTALLMENT_PURCHASE_NOT_FOUND');
     }
 
     const txRows = await this.transactionPort.findByInstallmentPurchase(purchase.id, ownerUserId);
-    const statementIds = txRows
-      .map((t) => t.statementId)
-      .filter((id): id is string => id !== null);
+    const statementIds = txRows.map((t) => t.statementId).filter((id): id is string => id !== null);
     const statements = await this.statementPort.findByIdsAndOwner(statementIds, ownerUserId);
     const stmtById = new Map(statements.map((s) => [s.id, s]));
 
@@ -103,9 +94,7 @@ export class CreateInstallmentPurchaseUseCase {
     private readonly clock: Clock,
   ) {}
 
-  public async execute(
-    input: CreateInstallmentPurchaseInput,
-  ): Promise<InstallmentPurchaseDetailResponse> {
+  public async execute(input: CreateInstallmentPurchaseInput): Promise<InstallmentPurchaseDetailResponse> {
     const now = this.clock.now();
     const candidatePurchase = InstallmentPurchase.create({
       ownerUserId: input.ownerUserId,
@@ -119,10 +108,7 @@ export class CreateInstallmentPurchaseUseCase {
     });
 
     return this.unitOfWork.runInTransaction(async () => {
-      const card = await this.cardPort.assertOwned(
-        candidatePurchase.creditCardId,
-        input.ownerUserId,
-      );
+      const card = await this.cardPort.assertOwned(candidatePurchase.creditCardId, input.ownerUserId);
       if (candidatePurchase.categoryId) {
         await this.categoryPort.assertOwned(candidatePurchase.categoryId, input.ownerUserId);
       }
@@ -140,10 +126,7 @@ export class CreateInstallmentPurchaseUseCase {
       }
 
       const persistedPurchase = await this.purchaseRepository.create(candidatePurchase);
-      const amounts = splitInstallmentCents(
-        persistedPurchase.totalAmountCents,
-        persistedPurchase.totalInstallments,
-      );
+      const amounts = splitInstallmentCents(persistedPurchase.totalAmountCents, persistedPurchase.totalInstallments);
       const resolvedStatements = await this.statementPort.ensureForCycles(
         card.id,
         input.ownerUserId,
@@ -206,22 +189,12 @@ export class DeleteInstallmentPurchaseUseCase {
 
   public async execute(ownerUserId: string, purchaseId: string): Promise<void> {
     await this.unitOfWork.runInTransaction(async () => {
-      const existing = await this.purchaseRepository.findByIdAndOwnerForUpdate(
-        purchaseId,
-        ownerUserId,
-      );
+      const existing = await this.purchaseRepository.findByIdAndOwnerForUpdate(purchaseId, ownerUserId);
       if (!existing) {
-        throw new NotFoundError(
-          'Compra parcelada não encontrada.',
-          'INSTALLMENT_PURCHASE_NOT_FOUND',
-        );
+        throw new NotFoundError('Compra parcelada não encontrada.', 'INSTALLMENT_PURCHASE_NOT_FOUND');
       }
 
-      const affectedRows = await this.transactionPort.findByInstallmentPurchase(
-        existing.id,
-        ownerUserId,
-        true,
-      );
+      const affectedRows = await this.transactionPort.findByInstallmentPurchase(existing.id, ownerUserId, true);
 
       if (affectedRows.some((r) => r.cancelledAt !== null)) {
         throw new ConflictError(
@@ -243,9 +216,7 @@ export class DeleteInstallmentPurchaseUseCase {
 
       const childIds = affectedRows.map((r) => r.id);
       const adjStatementIds =
-        childIds.length > 0
-          ? await this.transactionPort.findAdjustmentStatementIds(ownerUserId, childIds)
-          : [];
+        childIds.length > 0 ? await this.transactionPort.findAdjustmentStatementIds(ownerUserId, childIds) : [];
 
       if (childIds.length > 0) {
         await this.transactionPort.deleteByIdsAndOwner(childIds, ownerUserId);
@@ -255,9 +226,7 @@ export class DeleteInstallmentPurchaseUseCase {
 
       const affectedStatementIds = Array.from(
         new Set([
-          ...affectedRows
-            .map((r) => r.statementId)
-            .filter((id): id is string => id !== null),
+          ...affectedRows.map((r) => r.statementId).filter((id): id is string => id !== null),
           ...adjStatementIds,
         ]),
       );

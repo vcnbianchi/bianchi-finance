@@ -4,10 +4,7 @@ import {
   isAnonymizedPlaceholderEmail,
 } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
-import {
-  ConflictError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { AuditLogPort, StoredAuditShareDiff } from '../../../audit/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
 import type { ExpenseAdjustmentRecordedPayload } from '../../../expense-adjustments/index.js';
@@ -31,17 +28,8 @@ export class SyncOwnerShareCategoryUseCase {
     private readonly clock: Clock,
   ) {}
 
-  public async execute(
-    ownerUserId: string,
-    transactionId: string,
-    categoryId: string | null,
-  ): Promise<void> {
-    await this.shareRepository.syncOwnerShareCategory(
-      ownerUserId,
-      transactionId,
-      categoryId,
-      this.clock.now(),
-    );
+  public async execute(ownerUserId: string, transactionId: string, categoryId: string | null): Promise<void> {
+    await this.shareRepository.syncOwnerShareCategory(ownerUserId, transactionId, categoryId, this.clock.now());
   }
 }
 
@@ -86,12 +74,7 @@ export class ApplySharedExpenseAdjustmentUseCase {
 
     if (payload.kind === 'reimbursement') {
       const nonOwnerNetConfirmedCents = shareRows
-        .filter(
-          (s) =>
-            s.role !== 'owner' &&
-            s.isActiveParticipant() &&
-            s.confirmedShareAmountCents !== null,
-        )
+        .filter((s) => s.role !== 'owner' && s.isActiveParticipant() && s.confirmedShareAmountCents !== null)
         .reduce((sum, s) => sum + s.netConfirmedShareAmountCents(), 0);
 
       const ownerRemainingCents = Math.max(
@@ -136,11 +119,7 @@ export class ApplySharedExpenseAdjustmentUseCase {
 
     let proportionalRefunds: number[];
     try {
-      proportionalRefunds = calculateProportionalRefundCents(
-        payload.amountCents,
-        remainingNetWeights,
-        ownerIndex,
-      );
+      proportionalRefunds = calculateProportionalRefundCents(payload.amountCents, remainingNetWeights, ownerIndex);
     } catch {
       throw new ValidationError(
         'Não foi possível ratear proporcionalmente este valor de estorno entre as cotas restantes.',
@@ -175,9 +154,7 @@ export class ApplySharedExpenseAdjustmentUseCase {
       }
     }
 
-    const participantIds = eligibleRows
-      .map((s) => s.participantUserId)
-      .filter((id): id is string => id !== null);
+    const participantIds = eligibleRows.map((s) => s.participantUserId).filter((id): id is string => id !== null);
     const usersById = await this.userDirectoryPort.findByIds(participantIds);
 
     const now = this.clock.now();
@@ -200,12 +177,9 @@ export class ApplySharedExpenseAdjustmentUseCase {
         updatedAt: now,
       });
 
-      const isAnonymized =
-        s.participantUserId === null && isAnonymizedPlaceholderEmail(s.invitedEmailNormalized);
+      const isAnonymized = s.participantUserId === null && isAnonymizedPlaceholderEmail(s.invitedEmailNormalized);
       const hasAccepted = s.invitationStatus === 'accepted';
-      const participantName = s.participantUserId
-        ? (usersById.get(s.participantUserId)?.name ?? null)
-        : null;
+      const participantName = s.participantUserId ? (usersById.get(s.participantUserId)?.name ?? null) : null;
 
       auditShareDiffs.push({
         shareId: s.id,
@@ -257,11 +231,7 @@ export class AnonymizeUserSharesOnAccountDeletionUseCase {
     private readonly clock: Clock,
   ) {}
 
-  public async execute(params: {
-    userId: string;
-    userName: string;
-    emailNormalized: string;
-  }): Promise<void> {
+  public async execute(params: { userId: string; userName: string; emailNormalized: string }): Promise<void> {
     const now = this.clock.now();
 
     const guestTxIds = await this.shareRepository.findTransactionIdsByParticipantOrEmail(
@@ -269,8 +239,7 @@ export class AnonymizeUserSharesOnAccountDeletionUseCase {
       params.emailNormalized,
     );
 
-    const preservedOwnedSharedIds =
-      await this.shareRepository.findPreservedOwnedSharedTransactionIds(params.userId);
+    const preservedOwnedSharedIds = await this.shareRepository.findPreservedOwnedSharedTransactionIds(params.userId);
 
     if (preservedOwnedSharedIds.length > 0) {
       for (const txId of preservedOwnedSharedIds) {
@@ -284,15 +253,9 @@ export class AnonymizeUserSharesOnAccountDeletionUseCase {
       await this.shareRepository.anonymizeOwnerSharesForTransactions(preservedOwnedSharedIds, now);
     }
 
-    await this.shareRepository.anonymizeNonOwnerSharesForUser(
-      params.userId,
-      params.emailNormalized,
-      now,
-    );
+    await this.shareRepository.anonymizeNonOwnerSharesForUser(params.userId, params.emailNormalized, now);
 
-    const candidateTransactionIds = Array.from(
-      new Set([...preservedOwnedSharedIds, ...guestTxIds]),
-    );
+    const candidateTransactionIds = Array.from(new Set([...preservedOwnedSharedIds, ...guestTxIds]));
     await this.auditLogPort.scrubUserPii({
       userId: params.userId,
       userName: params.userName,

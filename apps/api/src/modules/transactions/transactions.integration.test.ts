@@ -21,8 +21,7 @@ import {
 } from '../expense-adjustments/index.js';
 
 const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ??
-  'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
 describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Transactions, Installments & Adjustments Integration', () => {
   const pool = new Pool({
@@ -279,12 +278,9 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
     const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const eventBus = app.get<DomainEventBus>(DOMAIN_EVENT_BUS);
     const recordedAdjustments: ExpenseAdjustmentRecordedEvent[] = [];
-    eventBus.subscribe<ExpenseAdjustmentRecordedEvent>(
-      EXPENSE_ADJUSTMENT_RECORDED_EVENT,
-      async (event) => {
-        recordedAdjustments.push(event);
-      },
-    );
+    eventBus.subscribe<ExpenseAdjustmentRecordedEvent>(EXPENSE_ADJUSTMENT_RECORDED_EVENT, async (event) => {
+      recordedAdjustments.push(event);
+    });
 
     const alice = await registerTestUser(app, 'Alice', 'alice@example.com');
     const acc = (
@@ -362,9 +358,7 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
       },
     });
     expect(refundRes.statusCode).toBe(201);
-    expect((refundRes.json().adjustment as ExpenseAdjustmentDto).statementId).toBe(
-      cardTx.statementId,
-    );
+    expect((refundRes.json().adjustment as ExpenseAdjustmentDto).statementId).toBe(cardTx.statementId);
 
     const reimbRes = await app.inject({
       method: 'POST',

@@ -3,10 +3,7 @@ import { ExpenseAdjustment } from '../../domain/entities/expenseAdjustment.js';
 import type { ExpenseAdjustmentRecord } from '../schema.js';
 
 export class ExpenseAdjustmentMapper {
-  public static toDomain(
-    row: ExpenseAdjustmentRecord,
-    creditCardId: string | null = null,
-  ): ExpenseAdjustment {
+  public static toDomain(row: ExpenseAdjustmentRecord, creditCardId: string | null = null): ExpenseAdjustment {
     return ExpenseAdjustment.reconstitute({
       id: row.id,
       ownerUserId: row.ownerUserId,

@@ -72,19 +72,13 @@ export class ParticipantBalanceService implements SettlementQueryPort {
         amountCents: s.amountCents,
       }));
 
-    const rawBalances = calculateParticipantBalances(
-      actorUserId,
-      shareContributions,
-      settlementContributions,
-    );
+    const rawBalances = calculateParticipantBalances(actorUserId, shareContributions, settlementContributions);
 
     if (rawBalances.length === 0) {
       return [];
     }
 
-    const usersById = await this.userDirectoryPort.findByIds(
-      rawBalances.map((b) => b.counterpartyUserId),
-    );
+    const usersById = await this.userDirectoryPort.findByIds(rawBalances.map((b) => b.counterpartyUserId));
 
     return rawBalances.map((b) => ({
       counterpartyUserId: b.counterpartyUserId,
@@ -93,18 +87,11 @@ export class ParticipantBalanceService implements SettlementQueryPort {
     }));
   }
 
-  public async projectSettlements(
-    actorUserId: string,
-    rows: readonly Settlement[],
-  ): Promise<SettlementDto[]> {
+  public async projectSettlements(actorUserId: string, rows: readonly Settlement[]): Promise<SettlementDto[]> {
     if (rows.length === 0) return [];
 
     const counterpartyIds = Array.from(
-      new Set(
-        rows
-          .map((r) => r.counterpartyFor(actorUserId))
-          .filter((id): id is string => id !== null),
-      ),
+      new Set(rows.map((r) => r.counterpartyFor(actorUserId)).filter((id): id is string => id !== null)),
     );
 
     const usersById = await this.userDirectoryPort.findByIds(counterpartyIds);
@@ -125,9 +112,7 @@ export class ParticipantBalanceService implements SettlementQueryPort {
         amountCents: row.amountCents,
         currencyCode: row.currencyCode,
         // Strictly project ONLY the authenticated actor's own financial account (SEC-03/SEC-04).
-        myFinancialAccountId: isPayer
-          ? row.payerFinancialAccountId
-          : row.receiverFinancialAccountId,
+        myFinancialAccountId: isPayer ? row.payerFinancialAccountId : row.receiverFinancialAccountId,
         settledOn: row.settledOn,
         notes: row.notes,
         createdAt: row.createdAt.toISOString(),
@@ -148,10 +133,7 @@ export class ListSharedBalancesAndSettlementsUseCase {
       this.settlementRepository.findRecentByParty(actorUserId, 100),
     ]);
 
-    const projectedSettlements = await this.balanceService.projectSettlements(
-      actorUserId,
-      settlementRows,
-    );
+    const projectedSettlements = await this.balanceService.projectSettlements(actorUserId, settlementRows);
 
     const totalReceivableCents = balances.reduce(
       (sum, item) => (item.netBalanceCents > 0 ? sum + item.netBalanceCents : sum),
@@ -197,10 +179,7 @@ export class CreateSettlementUseCase {
     input: CreateSettlementInput,
   ): Promise<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }> {
     if (input.counterpartyUserId === input.actorUserId) {
-      throw new ValidationError(
-        'Não é possível registrar um acerto consigo mesmo.',
-        'SETTLEMENT_SAME_PARTY',
-      );
+      throw new ValidationError('Não é possível registrar um acerto consigo mesmo.', 'SETTLEMENT_SAME_PARTY');
     }
 
     return this.unitOfWork.runInTransaction(async () => {
@@ -214,17 +193,13 @@ export class CreateSettlementUseCase {
           );
         }
 
-        const shares = await this.transactionSharePort.findRelationSnapshotsByTransactionIds([
-          lockedTx.id,
-        ]);
+        const shares = await this.transactionSharePort.findRelationSnapshotsByTransactionIds([lockedTx.id]);
         const validDirectPair = shares.some(
           (s) =>
             s.role !== 'owner' &&
             s.isActiveParticipant &&
-            ((lockedTx.ownerUserId === input.actorUserId &&
-              s.participantUserId === input.counterpartyUserId) ||
-              (lockedTx.ownerUserId === input.counterpartyUserId &&
-                s.participantUserId === input.actorUserId)),
+            ((lockedTx.ownerUserId === input.actorUserId && s.participantUserId === input.counterpartyUserId) ||
+              (lockedTx.ownerUserId === input.counterpartyUserId && s.participantUserId === input.actorUserId)),
         );
 
         if (!validDirectPair) {
@@ -244,9 +219,7 @@ export class CreateSettlementUseCase {
             input.actorUserId,
             input.counterpartyUserId,
           );
-          const candidateTxMap = await this.transactionPort.findByIds(
-            candidateShares.map((s) => s.transactionId),
-          );
+          const candidateTxMap = await this.transactionPort.findByIds(candidateShares.map((s) => s.transactionId));
           const hasActiveSharedRelation = candidateShares.some((s) => {
             const tx = candidateTxMap.get(s.transactionId);
             return tx !== undefined && tx.cancelledAt === null;
@@ -266,10 +239,8 @@ export class CreateSettlementUseCase {
         await this.accountPort.assertOwned(accountId, input.actorUserId);
       }
 
-      const payerUserId =
-        input.direction === 'pay' ? input.actorUserId : input.counterpartyUserId;
-      const receiverUserId =
-        input.direction === 'pay' ? input.counterpartyUserId : input.actorUserId;
+      const payerUserId = input.direction === 'pay' ? input.actorUserId : input.counterpartyUserId;
+      const receiverUserId = input.direction === 'pay' ? input.counterpartyUserId : input.actorUserId;
       const payerFinancialAccountId = input.direction === 'pay' ? accountId : null;
       const receiverFinancialAccountId = input.direction === 'receive' ? accountId : null;
 
@@ -287,9 +258,7 @@ export class CreateSettlementUseCase {
       });
 
       const inserted = await this.settlementRepository.create(entity);
-      const [projected] = await this.balanceService.projectSettlements(input.actorUserId, [
-        inserted,
-      ]);
+      const [projected] = await this.balanceService.projectSettlements(input.actorUserId, [inserted]);
       const balances = await this.balanceService.loadParticipantBalances(input.actorUserId);
 
       return {
@@ -314,10 +283,7 @@ export class UpdateMySettlementAccountUseCase {
     financialAccountId: string | null,
   ): Promise<SettlementDto> {
     return this.unitOfWork.runInTransaction(async () => {
-      const existing = await this.settlementRepository.findByIdForPartyForUpdate(
-        settlementId,
-        actorUserId,
-      );
+      const existing = await this.settlementRepository.findByIdForPartyForUpdate(settlementId, actorUserId);
       if (!existing) {
         throw new NotFoundError('Acerto de contas não encontrado.', 'SETTLEMENT_NOT_FOUND');
       }

@@ -38,12 +38,7 @@ export class Category extends AggregateRoot {
     this.updatedAt = props.updatedAt;
   }
 
-  public static create(input: {
-    ownerUserId: string;
-    name: string;
-    isDefault: boolean;
-    now: Date;
-  }): Category {
+  public static create(input: { ownerUserId: string; name: string; isDefault: boolean; now: Date }): Category {
     const trimmed = input.name.trim();
     if (!trimmed || trimmed.length > 60) {
       throw new ValidationError('Informe o nome da categoria.', 'INVALID_CATEGORY_NAME');

@@ -83,9 +83,7 @@ export class SharedTransactionLoader {
         transactionId: s.transactionId,
         ownerUserId: s.ownerUserId,
         participantUserId: s.participantUserId,
-        participantName: s.participantUserId
-          ? (usersById.get(s.participantUserId)?.name ?? null)
-          : null,
+        participantName: s.participantUserId ? (usersById.get(s.participantUserId)?.name ?? null) : null,
         invitedEmailNormalized: s.invitedEmailNormalized,
         role: s.role,
         visibilityScope: s.visibilityScope,
@@ -142,52 +140,34 @@ export class SharedTransactionLoader {
   }> {
     const lockedTx = await this.transactionPort.lockByIdForUpdate(transactionId);
     if (!lockedTx) {
-      throw new NotFoundError(
-        'Transação compartilhada não encontrada.',
-        'SHARED_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
     }
 
     const txMap = new Map<string, TransactionSnapshot>([[lockedTx.id, lockedTx]]);
     const sources = await this.loadSourcesForActor(actorUserId, [transactionId], txMap);
     const source = sources.get(transactionId);
     if (!source) {
-      throw new NotFoundError(
-        'Transação compartilhada não encontrada.',
-        'SHARED_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
     }
 
     const access = authorizeSharedTransactionAccess(actorUserId, source.shares);
     if (!access) {
-      throw new NotFoundError(
-        'Transação compartilhada não encontrada.',
-        'SHARED_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
     }
 
     return { source, access };
   }
 
-  public async loadAndProjectForActor(
-    actorUserId: string,
-    transactionId: string,
-  ): Promise<SharedTransactionViewDto> {
+  public async loadAndProjectForActor(actorUserId: string, transactionId: string): Promise<SharedTransactionViewDto> {
     const sources = await this.loadSourcesForActor(actorUserId, [transactionId]);
     const source = sources.get(transactionId);
     if (!source) {
-      throw new NotFoundError(
-        'Transação compartilhada não encontrada.',
-        'SHARED_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
     }
 
     const access = authorizeSharedTransactionAccess(actorUserId, source.shares);
     if (!access) {
-      throw new NotFoundError(
-        'Transação compartilhada não encontrada.',
-        'SHARED_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
     }
 
     return projectSharedTransaction(access, source);

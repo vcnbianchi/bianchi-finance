@@ -10,11 +10,7 @@ export class DrizzleImportedDocumentRepository implements ImportedDocumentReposi
 
   public async findById(id: string): Promise<ImportedDocument | null> {
     const db = this.unitOfWork.getExecutor();
-    const [row] = await db
-      .select()
-      .from(importedDocuments)
-      .where(eq(importedDocuments.id, id))
-      .limit(1);
+    const [row] = await db.select().from(importedDocuments).where(eq(importedDocuments.id, id)).limit(1);
 
     return row ? ImportedDocumentMapper.toDomain(row) : null;
   }
@@ -35,18 +31,13 @@ export class DrizzleImportedDocumentRepository implements ImportedDocumentReposi
     const rows = await db
       .select()
       .from(importedDocuments)
-      .where(
-        and(eq(importedDocuments.ownerUserId, ownerUserId), isNull(importedDocuments.deletedAt)),
-      )
+      .where(and(eq(importedDocuments.ownerUserId, ownerUserId), isNull(importedDocuments.deletedAt)))
       .orderBy(desc(importedDocuments.createdAt));
 
     return rows.map((row) => ImportedDocumentMapper.toDomain(row));
   }
 
-  public async findActiveByIdAndOwner(
-    id: string,
-    ownerUserId: string,
-  ): Promise<ImportedDocument | null> {
+  public async findActiveByIdAndOwner(id: string, ownerUserId: string): Promise<ImportedDocument | null> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db
       .select()
@@ -69,10 +60,7 @@ export class DrizzleImportedDocumentRepository implements ImportedDocumentReposi
     excludeDocumentId?: string,
   ): Promise<ImportedDocument | null> {
     const db = this.unitOfWork.getExecutor();
-    const conditions = [
-      eq(importedDocuments.ownerUserId, ownerUserId),
-      eq(importedDocuments.sha256Hash, sha256Hash),
-    ];
+    const conditions = [eq(importedDocuments.ownerUserId, ownerUserId), eq(importedDocuments.sha256Hash, sha256Hash)];
     if (excludeDocumentId) {
       conditions.push(ne(importedDocuments.id, excludeDocumentId));
     }
@@ -130,13 +118,10 @@ export class DrizzleImportedDocumentRepository implements ImportedDocumentReposi
 
   public async deleteAllByOwnerReturningActiveStorageKeys(ownerUserId: string): Promise<string[]> {
     const db = this.unitOfWork.getExecutor();
-    const deleted = await db
-      .delete(importedDocuments)
-      .where(eq(importedDocuments.ownerUserId, ownerUserId))
-      .returning({
-        storageKey: importedDocuments.storageKey,
-        deletedAt: importedDocuments.deletedAt,
-      });
+    const deleted = await db.delete(importedDocuments).where(eq(importedDocuments.ownerUserId, ownerUserId)).returning({
+      storageKey: importedDocuments.storageKey,
+      deletedAt: importedDocuments.deletedAt,
+    });
 
     return deleted.filter((d) => d.deletedAt === null).map((d) => d.storageKey);
   }

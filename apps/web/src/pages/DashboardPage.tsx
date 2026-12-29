@@ -230,8 +230,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const isCurrentMonth =
-    period.year === currentMonth.year && period.month === currentMonth.month;
+  const isCurrentMonth = period.year === currentMonth.year && period.month === currentMonth.month;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -297,10 +296,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
           </div>
 
           {!isCurrentMonth ? (
-            <Button
-              appearance="secondary"
-              onClick={() => setPeriod(getCurrentLocalYearMonth())}
-            >
+            <Button appearance="secondary" onClick={() => setPeriod(getCurrentLocalYearMonth())}>
               Mês atual
             </Button>
           ) : null}
@@ -342,27 +338,20 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                 className={mergeClasses(
                   sharedStyles.summaryValue,
                   styles.kpiValueLarge,
-                  dashboard.consolidatedBalanceCents < 0
-                    ? sharedStyles.summaryExpense
-                    : sharedStyles.summaryBrand,
+                  dashboard.consolidatedBalanceCents < 0 ? sharedStyles.summaryExpense : sharedStyles.summaryBrand,
                 )}
               >
                 {formatCentsBrl(dashboard.consolidatedBalanceCents)}
               </span>
               <span className={sharedStyles.summaryNote}>
-                {dashboard.accounts.length}{' '}
-                {dashboard.accounts.length === 1 ? 'conta ativa' : 'contas ativas'}
+                {dashboard.accounts.length} {dashboard.accounts.length === 1 ? 'conta ativa' : 'contas ativas'}
               </span>
             </div>
 
             <div className={sharedStyles.summaryCard}>
               <span className={sharedStyles.summaryLabel}>Receitas do mês</span>
               <span
-                className={mergeClasses(
-                  sharedStyles.summaryValue,
-                  styles.kpiValueLarge,
-                  sharedStyles.summaryIncome,
-                )}
+                className={mergeClasses(sharedStyles.summaryValue, styles.kpiValueLarge, sharedStyles.summaryIncome)}
               >
                 {formatCentsBrl(dashboard.monthlySummary.totalIncomeCents)}
               </span>
@@ -377,17 +366,11 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
             <div className={sharedStyles.summaryCard}>
               <span className={sharedStyles.summaryLabel}>Despesas do mês</span>
               <span
-                className={mergeClasses(
-                  sharedStyles.summaryValue,
-                  styles.kpiValueLarge,
-                  sharedStyles.summaryExpense,
-                )}
+                className={mergeClasses(sharedStyles.summaryValue, styles.kpiValueLarge, sharedStyles.summaryExpense)}
               >
                 {formatCentsBrl(dashboard.monthlySummary.totalExpenseCents)}
               </span>
-              <span className={sharedStyles.summaryNote}>
-                Inclui compras à vista e parcelas do mês
-              </span>
+              <span className={sharedStyles.summaryNote}>Inclui compras à vista e parcelas do mês</span>
             </div>
 
             <div className={sharedStyles.summaryCard}>
@@ -435,8 +418,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                       <div className={styles.rowInfo}>
                         <span className={sharedStyles.rowTitle}>{account.name}</span>
                         <span className={sharedStyles.rowMeta}>
-                          {BANK_LABELS[account.bankCode]} ·{' '}
-                          {FINANCIAL_ACCOUNT_TYPE_LABELS[account.type]}
+                          {BANK_LABELS[account.bankCode]} · {FINANCIAL_ACCOUNT_TYPE_LABELS[account.type]}
                         </span>
                       </div>
                     </div>
@@ -461,11 +443,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                   </span>
                   <h2 className={styles.sectionTitle}>Faturas do Mês</h2>
                 </div>
-                <Button
-                  appearance="subtle"
-                  size="small"
-                  onClick={() => onNavigate('/credit-cards')}
-                >
+                <Button appearance="subtle" size="small" onClick={() => onNavigate('/credit-cards')}>
                   Gerenciar cartões
                 </Button>
               </div>
@@ -483,9 +461,8 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                         <div className={styles.rowInfo}>
                           <span className={sharedStyles.rowTitle}>{stmt.creditCardName}</span>
                           <span className={sharedStyles.rowMeta}>
-                            {CARD_BRAND_LABELS[stmt.creditCardBrand]} · Fecha{' '}
-                            {formatIsoDateBr(stmt.closingDate)} · Vence{' '}
-                            {formatIsoDateBr(stmt.dueDate)}
+                            {CARD_BRAND_LABELS[stmt.creditCardBrand]} · Fecha {formatIsoDateBr(stmt.closingDate)} ·
+                            Vence {formatIsoDateBr(stmt.dueDate)}
                           </span>
                           <span className={sharedStyles.rowMeta}>
                             Compras: {formatCentsBrl(stmt.totalExpensesCents)}
@@ -497,9 +474,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                         </div>
                       </div>
                       <div className={styles.statementRight}>
-                        <span className={styles.rowAmount}>
-                          {formatCentsBrl(stmt.remainingBalanceCents)}
-                        </span>
+                        <span className={styles.rowAmount}>{formatCentsBrl(stmt.remainingBalanceCents)}</span>
                         <span
                           className={mergeClasses(
                             styles.statementBadge,
@@ -555,12 +530,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                         {isReceivable ? 'Você tem a receber' : 'Você tem a pagar'}
                       </span>
                     </div>
-                    <span
-                      className={mergeClasses(
-                        styles.rowAmount,
-                        !isReceivable && styles.rowAmountNegative,
-                      )}
-                    >
+                    <span className={mergeClasses(styles.rowAmount, !isReceivable && styles.rowAmountNegative)}>
                       {isReceivable ? '+' : '-'}
                       {formatCentsBrl(Math.abs(item.netBalanceCents))}
                     </span>
@@ -590,28 +560,21 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
             ) : (
               dashboard.expensesByCategory.map((item) => {
                 const pct =
-                  totalCategoryExpenses > 0
-                    ? Math.round((item.totalExpenseCents / totalCategoryExpenses) * 100)
-                    : 0;
+                  totalCategoryExpenses > 0 ? Math.round((item.totalExpenseCents / totalCategoryExpenses) * 100) : 0;
                 return (
                   <div key={item.categoryId ?? 'uncategorized'} className={styles.categoryRow}>
                     <div className={styles.categoryTop}>
                       <div>
                         <span className={sharedStyles.rowTitle}>{item.categoryName}</span>{' '}
                         <span className={sharedStyles.rowMeta}>
-                          ({item.transactionCount}{' '}
-                          {item.transactionCount === 1 ? 'lançamento' : 'lançamentos'} · {pct}%)
+                          ({item.transactionCount} {item.transactionCount === 1 ? 'lançamento' : 'lançamentos'} · {pct}
+                          %)
                         </span>
                       </div>
-                      <span className={styles.rowAmount}>
-                        {formatCentsBrl(item.totalExpenseCents)}
-                      </span>
+                      <span className={styles.rowAmount}>{formatCentsBrl(item.totalExpenseCents)}</span>
                     </div>
                     <div className={styles.progressTrack} aria-hidden="true">
-                      <div
-                        className={styles.progressFill}
-                        style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
-                      />
+                      <div className={styles.progressFill} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
                     </div>
                   </div>
                 );

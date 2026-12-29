@@ -11,10 +11,7 @@ import type {
   DocumentExtractionOutput,
   DocumentExtractorPort,
 } from '../../application/ports/documentExtractorPort.js';
-import {
-  DocumentExtractionError,
-  type ExtractedCandidateItem,
-} from '../../domain/services/extractorValidation.js';
+import { DocumentExtractionError, type ExtractedCandidateItem } from '../../domain/services/extractorValidation.js';
 
 export const MAX_PDF_PAGES = 50;
 export const DEFAULT_EXTRACTION_TIMEOUT_MS = 10_000;
@@ -72,10 +69,7 @@ function detectDocumentYear(text: string, fallbackYear: number): number {
   return fallbackYear;
 }
 
-function parseLeadingBrazilianDate(
-  line: string,
-  referenceYear: number,
-): { occurredOn: string; rest: string } | null {
+function parseLeadingBrazilianDate(line: string, referenceYear: number): { occurredOn: string; rest: string } | null {
   const numericMatch = /^(\d{2})\/(\d{2})(?:\/(\d{2,4}))?\s+(.+)$/.exec(line);
   if (numericMatch) {
     const day = Number(numericMatch[1]);
@@ -295,10 +289,7 @@ export class DeterministicPdfExtractor implements DocumentExtractorPort {
     try {
       const workPromise = (async () => {
         const pdfBytes = new Uint8Array(
-          input.buffer.buffer.slice(
-            input.buffer.byteOffset,
-            input.buffer.byteOffset + input.buffer.byteLength,
-          ),
+          input.buffer.buffer.slice(input.buffer.byteOffset, input.buffer.byteOffset + input.buffer.byteLength),
         );
         const pdfProxy = await getDocumentProxy(pdfBytes);
 
@@ -334,9 +325,7 @@ export class DeterministicPdfExtractor implements DocumentExtractorPort {
         }
 
         const mergedText = pageTexts.join('\n');
-        const fallbackIsoDate = input.referenceYear
-          ? `${input.referenceYear}-01-01`
-          : getTodayIsoBrt();
+        const fallbackIsoDate = input.referenceYear ? `${input.referenceYear}-01-01` : getTodayIsoBrt();
 
         return parseFinancialLinesFromText(mergedText, input.documentType, fallbackIsoDate);
       })();

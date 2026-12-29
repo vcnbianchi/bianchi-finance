@@ -1,15 +1,7 @@
-import type {
-  TransactionDto,
-  TransactionListResponse,
-  TransactionType,
-} from '@bianchi-finance/shared';
+import type { TransactionDto, TransactionListResponse, TransactionType } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
 import type { AuditLogPort, StoredAuditChanges } from '../../../audit/index.js';
 import type { StatementPort } from '../../../statements/index.js';
@@ -72,18 +64,12 @@ export class ListTransactionsUseCase {
 
   public async execute(filter: ListTransactionsInput): Promise<TransactionListResponse> {
     if (filter.startDate && filter.endDate && filter.startDate > filter.endDate) {
-      throw new ValidationError(
-        'A data inicial deve ser anterior ou igual à data final.',
-        'INVALID_DATE_RANGE',
-      );
+      throw new ValidationError('A data inicial deve ser anterior ou igual à data final.', 'INVALID_DATE_RANGE');
     }
 
     let statementIds: string[] | undefined;
     if (filter.creditCardId) {
-      statementIds = await this.statementPort.findStatementIdsByCardAndOwner(
-        filter.creditCardId,
-        filter.ownerUserId,
-      );
+      statementIds = await this.statementPort.findStatementIdsByCardAndOwner(filter.creditCardId, filter.ownerUserId);
       if (statementIds.length === 0) {
         return {
           transactions: [],
@@ -118,12 +104,9 @@ export class ListTransactionsUseCase {
       pageSize: filter.pageSize,
     });
 
-    const totalPages =
-      aggregates.totalItems === 0 ? 1 : Math.ceil(aggregates.totalItems / filter.pageSize);
+    const totalPages = aggregates.totalItems === 0 ? 1 : Math.ceil(aggregates.totalItems / filter.pageSize);
 
-    const stmtIds = transactions
-      .map((t) => t.statementId)
-      .filter((id): id is string => id !== null);
+    const stmtIds = transactions.map((t) => t.statementId).filter((id): id is string => id !== null);
     const allAdjustmentTxIds = Array.from(
       new Set([...transactions.map((t) => t.id), ...aggregates.matchingExpenseIds]),
     );
@@ -158,10 +141,7 @@ export class ListTransactionsUseCase {
           ...dto,
           refundedAmountCents,
           reimbursedAmountCents,
-          netAmountCents: Math.max(
-            0,
-            dto.amountCents - refundedAmountCents - reimbursedAmountCents,
-          ),
+          netAmountCents: Math.max(0, dto.amountCents - refundedAmountCents - reimbursedAmountCents),
         };
       }),
       pagination: {
@@ -269,10 +249,7 @@ export class CreateTransactionUseCase {
       const persisted = await this.transactionRepository.create(entity);
 
       if (resolved.fields.statementId) {
-        await this.statementPort.reconcileStatuses(
-          [resolved.fields.statementId],
-          input.ownerUserId,
-        );
+        await this.statementPort.reconcileStatuses([resolved.fields.statementId], input.ownerUserId);
       }
 
       return toTransactionDto(persisted, resolved.creditCardId);
@@ -348,9 +325,7 @@ export class UpdateTransactionUseCase {
         ...mergedLinks,
       });
 
-      const adjTotals = await this.adjustmentQuery.getTotalsByTransactionIds(input.ownerUserId, [
-        existing.id,
-      ]);
+      const adjTotals = await this.adjustmentQuery.getTotalsByTransactionIds(input.ownerUserId, [existing.id]);
       const adj = adjTotals.get(existing.id);
       const totalAdjustedCents = (adj?.refundedCents ?? 0) + (adj?.reimbursedCents ?? 0);
 
@@ -370,14 +345,10 @@ export class UpdateTransactionUseCase {
       }
 
       const now = this.clock.now();
-      const saved = await this.transactionRepository.updateFields(
-        existing.id,
-        input.ownerUserId,
-        {
-          ...resolved.fields,
-          updatedAt: now,
-        },
-      );
+      const saved = await this.transactionRepository.updateFields(existing.id, input.ownerUserId, {
+        ...resolved.fields,
+        updatedAt: now,
+      });
 
       if (existing.isShared() && resolved.fields.categoryId !== existing.categoryId) {
         const event: TransactionCategoryUpdatedEvent = {
@@ -451,10 +422,7 @@ export class UpdateTransactionUseCase {
       if (resolved.fields.statementId) affectedStatements.add(resolved.fields.statementId);
 
       if (affectedStatements.size > 0) {
-        await this.statementPort.reconcileStatuses(
-          Array.from(affectedStatements),
-          input.ownerUserId,
-        );
+        await this.statementPort.reconcileStatuses(Array.from(affectedStatements), input.ownerUserId);
       }
 
       return toTransactionDto(saved, resolved.creditCardId);
@@ -473,10 +441,7 @@ export class DeleteTransactionUseCase {
 
   public async execute(ownerUserId: string, transactionId: string): Promise<void> {
     await this.unitOfWork.runInTransaction(async () => {
-      const existing = await this.transactionRepository.findByIdAndOwnerForUpdate(
-        transactionId,
-        ownerUserId,
-      );
+      const existing = await this.transactionRepository.findByIdAndOwnerForUpdate(transactionId, ownerUserId);
       if (!existing) {
         throw new NotFoundError('Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
       }
@@ -493,10 +458,7 @@ export class DeleteTransactionUseCase {
         }
       }
 
-      const adjStatementIds = await this.adjustmentQuery.findStatementIdsByTransactionIds(
-        ownerUserId,
-        [existing.id],
-      );
+      const adjStatementIds = await this.adjustmentQuery.findStatementIdsByTransactionIds(ownerUserId, [existing.id]);
 
       await this.transactionRepository.deleteByIdAndOwner(existing.id, ownerUserId);
 

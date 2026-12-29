@@ -55,9 +55,7 @@ async function exportPrivateS3Bucket(params: {
             Key: item.Key,
           }),
         );
-        const content = getRes.Body
-          ? Buffer.from(await getRes.Body.transformToByteArray())
-          : Buffer.alloc(0);
+        const content = getRes.Body ? Buffer.from(await getRes.Body.transformToByteArray()) : Buffer.alloc(0);
         objects.push({
           key: item.Key,
           contentType: getRes.ContentType ?? null,
@@ -85,9 +83,7 @@ async function main() {
   // Validate all inputs up front before executing dump or writing files.
   const nodeEnv = process.env.NODE_ENV ?? 'development';
   const key = parseBackupEncryptionKey(process.env.BACKUP_ENCRYPTION_KEY);
-  const retentionDays = retentionDaysSchema.parse(
-    process.env.BACKUP_RETENTION_DAYS ?? DEFAULT_BACKUP_RETENTION_DAYS,
-  );
+  const retentionDays = retentionDaysSchema.parse(process.env.BACKUP_RETENTION_DAYS ?? DEFAULT_BACKUP_RETENTION_DAYS);
 
   const databaseUrl =
     process.env.BACKUP_DATABASE_URL ??
@@ -98,8 +94,7 @@ async function main() {
 
   const s3Endpoint = process.env.S3_ENDPOINT ?? 'http://localhost:9000';
   const s3Region = process.env.S3_REGION ?? 'us-east-1';
-  const s3Bucket =
-    process.env.BACKUP_S3_BUCKET ?? process.env.S3_BUCKET ?? 'bianchi-finance-documents';
+  const s3Bucket = process.env.BACKUP_S3_BUCKET ?? process.env.S3_BUCKET ?? 'bianchi-finance-documents';
   const s3AccessKeyId = process.env.S3_ACCESS_KEY_ID ?? 'bianchi_minio';
   const s3SecretAccessKey = process.env.S3_SECRET_ACCESS_KEY ?? 'change_me_local_minio_only';
 

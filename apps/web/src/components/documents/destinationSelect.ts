@@ -1,12 +1,6 @@
-export type DestinationChoice =
-  | { kind: 'none' }
-  | { kind: 'account'; id: string }
-  | { kind: 'card'; id: string };
+export type DestinationChoice = { kind: 'none' } | { kind: 'account'; id: string } | { kind: 'card'; id: string };
 
-export function destinationFromIds(
-  financialAccountId: string | null,
-  creditCardId: string | null,
-): DestinationChoice {
+export function destinationFromIds(financialAccountId: string | null, creditCardId: string | null): DestinationChoice {
   if (financialAccountId) return { kind: 'account', id: financialAccountId };
   if (creditCardId) return { kind: 'card', id: creditCardId };
   return { kind: 'none' };

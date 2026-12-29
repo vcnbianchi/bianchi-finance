@@ -8,11 +8,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import type { AppEnv } from '../../../../config/env.js';
-import type {
-  FileStoragePort,
-  PutObjectInput,
-  StoredObject,
-} from '../../application/ports/fileStoragePort.js';
+import type { FileStoragePort, PutObjectInput, StoredObject } from '../../application/ports/fileStoragePort.js';
 
 export interface S3FileStorageConfig {
   endpoint: string;
@@ -56,25 +52,18 @@ function getS3ErrorInfo(error: unknown): { name?: string; statusCode?: number } 
   };
   return {
     name: typeof record.name === 'string' ? record.name : undefined,
-    statusCode:
-      typeof record.$metadata?.httpStatusCode === 'number'
-        ? record.$metadata.httpStatusCode
-        : undefined,
+    statusCode: typeof record.$metadata?.httpStatusCode === 'number' ? record.$metadata.httpStatusCode : undefined,
   };
 }
 
 function isNotFoundError(error: unknown): boolean {
   const { name, statusCode } = getS3ErrorInfo(error);
-  return (
-    statusCode === 404 || name === 'NotFound' || name === 'NoSuchKey' || name === 'NoSuchBucket'
-  );
+  return statusCode === 404 || name === 'NotFound' || name === 'NoSuchKey' || name === 'NoSuchBucket';
 }
 
 function isBucketAlreadyExistsError(error: unknown): boolean {
   const { name, statusCode } = getS3ErrorInfo(error);
-  return (
-    statusCode === 409 || name === 'BucketAlreadyOwnedByYou' || name === 'BucketAlreadyExists'
-  );
+  return statusCode === 409 || name === 'BucketAlreadyOwnedByYou' || name === 'BucketAlreadyExists';
 }
 
 export class S3FileStorage implements FileStoragePort {

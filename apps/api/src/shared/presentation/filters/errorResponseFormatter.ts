@@ -34,9 +34,7 @@ function defaultCodeForStatus(statusCode: number): ErrorCode {
     case 429:
       return ERROR_CODES.RATE_LIMIT_EXCEEDED;
     default:
-      return statusCode >= 400 && statusCode < 500
-        ? ERROR_CODES.BAD_REQUEST
-        : ERROR_CODES.INTERNAL_ERROR;
+      return statusCode >= 400 && statusCode < 500 ? ERROR_CODES.BAD_REQUEST : ERROR_CODES.INTERNAL_ERROR;
   }
 }
 
@@ -71,9 +69,7 @@ export function formatApiError(exception: unknown, requestId: string): Formatted
   if (exception instanceof DomainError) {
     const detailsRecord = extractRecord(exception.details);
     const transactionCount =
-      typeof detailsRecord?.transactionCount === 'number'
-        ? detailsRecord.transactionCount
-        : undefined;
+      typeof detailsRecord?.transactionCount === 'number' ? detailsRecord.transactionCount : undefined;
 
     return {
       statusCode: exception.statusCode,
@@ -149,10 +145,7 @@ export function formatApiError(exception: unknown, requestId: string): Formatted
     };
   }
 
-  if (
-    fastifyCode === 'FST_ERR_CTP_INVALID_JSON_BODY' ||
-    fastifyCode === 'FST_ERR_CTP_EMPTY_JSON_BODY'
-  ) {
+  if (fastifyCode === 'FST_ERR_CTP_INVALID_JSON_BODY' || fastifyCode === 'FST_ERR_CTP_EMPTY_JSON_BODY') {
     return {
       statusCode: 400,
       body: {
@@ -189,8 +182,7 @@ export function formatApiError(exception: unknown, requestId: string): Formatted
       statusCode,
       body: {
         error: message,
-        code:
-          fastifyCode && !isFastifyInternalCode ? fastifyCode : defaultCodeForStatus(statusCode),
+        code: fastifyCode && !isFastifyInternalCode ? fastifyCode : defaultCodeForStatus(statusCode),
         requestId,
       },
       shouldLogAsServerError: false,

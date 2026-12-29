@@ -28,9 +28,7 @@ export class IsoDate {
 
     const candidate = new Date(Date.UTC(year, month - 1, day));
     const isExactCalendarDate =
-      candidate.getUTCFullYear() === year &&
-      candidate.getUTCMonth() === month - 1 &&
-      candidate.getUTCDate() === day;
+      candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1 && candidate.getUTCDate() === day;
 
     if (!isExactCalendarDate) {
       throw new ValidationError('Data de calendário inválida.', 'INVALID_ISO_DATE');

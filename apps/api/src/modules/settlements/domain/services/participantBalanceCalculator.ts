@@ -36,28 +36,16 @@ export function calculateParticipantBalances(
 
   const addDelta = (counterpartyId: string, delta: number) => {
     if (delta === 0) return;
-    balanceByCounterparty.set(
-      counterpartyId,
-      (balanceByCounterparty.get(counterpartyId) ?? 0) + delta,
-    );
+    balanceByCounterparty.set(counterpartyId, (balanceByCounterparty.get(counterpartyId) ?? 0) + delta);
   };
 
   for (const share of shareContributions) {
-    const netExpenseShare = Math.max(
-      0,
-      share.confirmedShareAmountCents - share.refundedShareAmountCents,
-    );
+    const netExpenseShare = Math.max(0, share.confirmedShareAmountCents - share.refundedShareAmountCents);
     if (share.ownerUserId === actorUserId) {
-      const delta =
-        share.transactionType === 'expense'
-          ? netExpenseShare
-          : -share.confirmedShareAmountCents;
+      const delta = share.transactionType === 'expense' ? netExpenseShare : -share.confirmedShareAmountCents;
       addDelta(share.participantUserId, delta);
     } else if (share.participantUserId === actorUserId) {
-      const delta =
-        share.transactionType === 'expense'
-          ? -netExpenseShare
-          : share.confirmedShareAmountCents;
+      const delta = share.transactionType === 'expense' ? -netExpenseShare : share.confirmedShareAmountCents;
       addDelta(share.ownerUserId, delta);
     }
   }

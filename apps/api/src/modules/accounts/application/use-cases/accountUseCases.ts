@@ -45,9 +45,7 @@ export class AccountQueryService implements AccountPort {
     }
   }
 
-  public async listActiveAccountsWithBalances(
-    ownerUserId: string,
-  ): Promise<DashboardAccountBalanceDto[]> {
+  public async listActiveAccountsWithBalances(ownerUserId: string): Promise<DashboardAccountBalanceDto[]> {
     const [accounts, deltas] = await Promise.all([
       this.accountRepository.findAllByOwner(ownerUserId),
       this.balanceFlows.getAccountFlowDeltas(ownerUserId),
@@ -139,10 +137,7 @@ export class UpdateAccountUseCase {
   ) {}
 
   public async execute(input: UpdateAccountInput): Promise<FinancialAccountDto> {
-    const existing = await this.accountRepository.findByIdAndOwner(
-      input.accountId,
-      input.ownerUserId,
-    );
+    const existing = await this.accountRepository.findByIdAndOwner(input.accountId, input.ownerUserId);
     if (!existing) {
       throw new NotFoundError('Conta financeira não encontrada.', 'FINANCIAL_ACCOUNT_NOT_FOUND');
     }

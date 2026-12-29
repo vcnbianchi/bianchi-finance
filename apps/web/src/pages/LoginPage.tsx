@@ -135,9 +135,7 @@ export function LoginPage({ onSuccess, onNavigateRegister }: LoginPageProps) {
       onSuccess(session);
     } catch (error) {
       setErrorMessage(
-        error instanceof AuthApiError
-          ? error.message
-          : 'Não foi possível entrar agora. Tente novamente.',
+        error instanceof AuthApiError ? error.message : 'Não foi possível entrar agora. Tente novamente.',
       );
     } finally {
       setIsSubmitting(false);
@@ -194,12 +192,7 @@ export function LoginPage({ onSuccess, onNavigateRegister }: LoginPageProps) {
               </div>
             ) : null}
 
-            <Button
-              type="submit"
-              appearance="primary"
-              className={styles.submitButton}
-              disabled={isSubmitting}
-            >
+            <Button type="submit" appearance="primary" className={styles.submitButton} disabled={isSubmitting}>
               {isSubmitting ? 'Entrando...' : 'Entrar'}
             </Button>
           </form>

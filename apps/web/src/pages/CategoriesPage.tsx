@@ -116,10 +116,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
     void loadCategories();
   }, [loadCategories]);
 
-  const activeCategories = useMemo(
-    () => categories.filter((item) => item.archivedAt === null),
-    [categories],
-  );
+  const activeCategories = useMemo(() => categories.filter((item) => item.archivedAt === null), [categories]);
 
   const replacementCandidates = useMemo(() => {
     if (!deletingCategory) return [];
@@ -233,8 +230,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
         <div className={sharedStyles.headerText}>
           <h1 className={sharedStyles.pageTitle}>Categorias</h1>
           <span className={sharedStyles.pageSubtitle}>
-            Suas categorias são privadas. Você pode renomear, arquivar ou excluir sem apagar
-            transações.
+            Suas categorias são privadas. Você pode renomear, arquivar ou excluir sem apagar transações.
           </span>
         </div>
 
@@ -269,17 +265,13 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
               <div className={styles.rowLeft}>
                 <span className={sharedStyles.rowTitle}>{category.name}</span>
                 <span
-                  className={mergeClasses(
-                    styles.badge,
-                    category.isDefault ? styles.badgeDefault : styles.badgeCustom,
-                  )}
+                  className={mergeClasses(styles.badge, category.isDefault ? styles.badgeDefault : styles.badgeCustom)}
                 >
                   {category.isDefault ? 'Padrão' : 'Personalizada'}
                 </span>
                 {category.transactionCount > 0 ? (
                   <span style={{ fontSize: '12px', color: '#616161' }}>
-                    {category.transactionCount}{' '}
-                    {category.transactionCount === 1 ? 'transação' : 'transações'}
+                    {category.transactionCount} {category.transactionCount === 1 ? 'transação' : 'transações'}
                   </span>
                 ) : null}
               </div>
@@ -298,10 +290,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
                     <MenuItem icon={<EditRegular />} onClick={() => openRenameDialog(category)}>
                       Renomear
                     </MenuItem>
-                    <MenuItem
-                      icon={<ArchiveRegular />}
-                      onClick={() => void handleArchive(category)}
-                    >
+                    <MenuItem icon={<ArchiveRegular />} onClick={() => void handleArchive(category)}>
                       Arquivar
                     </MenuItem>
                     <MenuItem
@@ -401,8 +390,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
                 ) : null}
 
                 <Body1>
-                  Tem certeza que deseja excluir a categoria{' '}
-                  <strong>{deletingCategory?.name}</strong>?
+                  Tem certeza que deseja excluir a categoria <strong>{deletingCategory?.name}</strong>?
                 </Body1>
 
                 {deletingCategory && deletingCategory.transactionCount > 0 ? (
@@ -410,8 +398,8 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
                     <MessageBar intent="warning">
                       <MessageBarBody>
                         Esta categoria está vinculada a {deletingCategory.transactionCount}{' '}
-                        {deletingCategory.transactionCount === 1 ? 'transação' : 'transações'}.
-                        Nenhuma transação será apagada — escolha o destino delas:
+                        {deletingCategory.transactionCount === 1 ? 'transação' : 'transações'}. Nenhuma transação será
+                        apagada — escolha o destino delas:
                       </MessageBarBody>
                     </MessageBar>
 
@@ -428,10 +416,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
                           label="Reatribuir para outra categoria"
                           disabled={replacementCandidates.length === 0}
                         />
-                        <Radio
-                          value="uncategorize"
-                          label='Manter transações como "Sem categoria"'
-                        />
+                        <Radio value="uncategorize" label='Manter transações como "Sem categoria"' />
                       </RadioGroup>
                     </Field>
 
@@ -440,9 +425,7 @@ export function CategoriesPage({ csrfToken }: CategoriesPageProps) {
                         <Dropdown
                           className={sharedStyles.fullWidthControl}
                           placeholder="Selecione uma categoria"
-                          value={
-                            replacementCandidates.find((c) => c.id === replacementId)?.name ?? ''
-                          }
+                          value={replacementCandidates.find((c) => c.id === replacementId)?.name ?? ''}
                           selectedOptions={replacementId ? [replacementId] : []}
                           onOptionSelect={(_ev, data) => {
                             setReplacementId(data.optionValue ?? '');

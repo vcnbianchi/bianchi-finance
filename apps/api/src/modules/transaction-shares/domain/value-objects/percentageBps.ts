@@ -12,11 +12,7 @@ export class PercentageBps {
   private constructor(private readonly value: number) {}
 
   public static create(raw: number): PercentageBps {
-    if (
-      !Number.isInteger(raw) ||
-      raw < MIN_PERCENTAGE_BPS ||
-      raw > MAX_PERCENTAGE_BPS
-    ) {
+    if (!Number.isInteger(raw) || raw < MIN_PERCENTAGE_BPS || raw > MAX_PERCENTAGE_BPS) {
       throw new ValidationError(
         'Na divisão percentual, informe percentuais válidos entre 0,01% e 99,99% para todos os participantes.',
         'INVALID_PERCENTAGE_SPLIT',

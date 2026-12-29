@@ -34,7 +34,10 @@ export function BankLogo({ bankCode, size = 28 }: LogoProps & { bankCode: BankCo
           <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
             <rect width="32" height="32" rx="7" fill="#EC7000" />
             <rect x="4" y="4" width="24" height="24" rx="5" fill="#003399" />
-            <path d="M10.5 11H12.8V21H10.5V11ZM14.8 12.5H17.1V14.2H18.8V16H17.1V19C17.1 19.6 17.4 19.9 18.1 19.9H18.8V21.5H17.5C15.8 21.5 14.8 20.6 14.8 19V12.5ZM20.5 14.2H22.7V21H20.5V14.2Z" fill="#FFCC00" />
+            <path
+              d="M10.5 11H12.8V21H10.5V11ZM14.8 12.5H17.1V14.2H18.8V16H17.1V19C17.1 19.6 17.4 19.9 18.1 19.9H18.8V21.5H17.5C15.8 21.5 14.8 20.6 14.8 19V12.5ZM20.5 14.2H22.7V21H20.5V14.2Z"
+              fill="#FFCC00"
+            />
           </svg>
         </span>
       );
@@ -98,7 +101,10 @@ export function BankLogo({ bankCode, size = 28 }: LogoProps & { bankCode: BankCo
         <span style={commonStyle} aria-hidden="true">
           <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
             <rect width="32" height="32" rx="7" fill="#001E62" />
-            <path d="M7.5 11.5H13.2C15 11.5 16 12.4 16 13.8C16 14.8 15.4 15.5 14.4 15.8C15.6 16.1 16.3 16.9 16.3 18.1C16.3 19.7 15.1 20.7 13.1 20.7H7.5V11.5ZM18.5 11.5H24.5V13.4H22.6V20.7H20.4V13.4H18.5V11.5Z" fill="#FFFFFF" />
+            <path
+              d="M7.5 11.5H13.2C15 11.5 16 12.4 16 13.8C16 14.8 15.4 15.5 14.4 15.8C15.6 16.1 16.3 16.9 16.3 18.1C16.3 19.7 15.1 20.7 13.1 20.7H7.5V11.5ZM18.5 11.5H24.5V13.4H22.6V20.7H20.4V13.4H18.5V11.5Z"
+              fill="#FFFFFF"
+            />
           </svg>
         </span>
       );
@@ -107,7 +113,10 @@ export function BankLogo({ bankCode, size = 28 }: LogoProps & { bankCode: BankCo
         <span style={commonStyle} aria-hidden="true">
           <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
             <rect width="32" height="32" rx="7" fill="#181818" />
-            <path d="M15.2 13.2C14.5 12.5 13.6 12.2 12.6 12.2C10.7 12.2 9.4 13.6 9.4 16C9.4 18.4 10.7 19.8 12.6 19.8C13.7 19.8 14.6 19.4 15.2 18.6L16.6 19.9C15.6 21.1 14.2 21.7 12.5 21.7C9.4 21.7 7.3 19.4 7.3 16C7.3 12.6 9.5 10.3 12.6 10.3C14.3 10.3 15.6 10.9 16.5 12L15.2 13.2ZM21.2 10.5C23.4 10.5 24.8 11.9 24.8 14.1C24.8 16.2 23.4 17.6 21.4 17.6C20.2 17.6 19.4 17.1 19 16.4V17.4C19 19 19.8 19.8 21.2 19.8C22.2 19.8 23 19.4 23.6 18.8L24.6 20.3C23.7 21.2 22.5 21.7 21.1 21.7C18.5 21.7 17 20 17 17.1V15.4C17 12.3 18.6 10.5 21.2 10.5Z" fill="#FFFFFF" />
+            <path
+              d="M15.2 13.2C14.5 12.5 13.6 12.2 12.6 12.2C10.7 12.2 9.4 13.6 9.4 16C9.4 18.4 10.7 19.8 12.6 19.8C13.7 19.8 14.6 19.4 15.2 18.6L16.6 19.9C15.6 21.1 14.2 21.7 12.5 21.7C9.4 21.7 7.3 19.4 7.3 16C7.3 12.6 9.5 10.3 12.6 10.3C14.3 10.3 15.6 10.9 16.5 12L15.2 13.2ZM21.2 10.5C23.4 10.5 24.8 11.9 24.8 14.1C24.8 16.2 23.4 17.6 21.4 17.6C20.2 17.6 19.4 17.1 19 16.4V17.4C19 19 19.8 19.8 21.2 19.8C22.2 19.8 23 19.4 23.6 18.8L24.6 20.3C23.7 21.2 22.5 21.7 21.1 21.7C18.5 21.7 17 20 17 17.1V15.4C17 12.3 18.6 10.5 21.2 10.5Z"
+              fill="#FFFFFF"
+            />
           </svg>
         </span>
       );
@@ -126,7 +135,10 @@ export function BankLogo({ bankCode, size = 28 }: LogoProps & { bankCode: BankCo
         <span style={commonStyle} aria-hidden="true">
           <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
             <rect width="32" height="32" rx="7" fill="#0F6CBD" />
-            <path d="M16 7L24 11.5V13H8V11.5L16 7ZM9.5 15H12V21H9.5V15ZM14.75 15H17.25V21H14.75V15ZM20 15H22.5V21H20V15ZM7.5 22.5H24.5V24.5H7.5V22.5Z" fill="#FFFFFF" />
+            <path
+              d="M16 7L24 11.5V13H8V11.5L16 7ZM9.5 15H12V21H9.5V15ZM14.75 15H17.25V21H14.75V15ZM20 15H22.5V21H20V15ZM7.5 22.5H24.5V24.5H7.5V22.5Z"
+              fill="#FFFFFF"
+            />
           </svg>
         </span>
       );
@@ -161,7 +173,10 @@ export function CardBrandLogo({ brand, size = 28 }: LogoProps & { brand: CardBra
         <span style={commonStyle} aria-hidden="true">
           <svg width={width} height={size} viewBox="0 0 42 28" fill="none">
             <rect width="42" height="28" rx="5" fill="#1A1F71" />
-            <path d="M10.5 9.5L14 18.5H16.2L19.8 9.5H17.4L15.2 15.6L13 9.5H10.5ZM20.8 9.5L19.2 18.5H21.4L23 9.5H20.8ZM27.3 9.3C25.3 9.3 23.9 10.4 23.9 11.9C23.9 13.1 24.9 13.7 25.8 14.1C26.7 14.5 27 14.8 27 15.2C27 15.8 26.3 16.1 25.6 16.1C24.7 16.1 24.1 15.9 23.5 15.6L23.1 17.5C23.8 17.8 24.7 18 25.6 18C27.8 18 29.2 16.9 29.2 15.3C29.2 14.1 28.4 13.5 27.3 13C26.5 12.6 26.1 12.3 26.1 11.9C26.1 11.4 26.6 11.1 27.3 11.1C28 11.1 28.6 11.3 29 11.5L29.4 9.7C28.8 9.5 28.1 9.3 27.3 9.3Z" fill="#FFFFFF" />
+            <path
+              d="M10.5 9.5L14 18.5H16.2L19.8 9.5H17.4L15.2 15.6L13 9.5H10.5ZM20.8 9.5L19.2 18.5H21.4L23 9.5H20.8ZM27.3 9.3C25.3 9.3 23.9 10.4 23.9 11.9C23.9 13.1 24.9 13.7 25.8 14.1C26.7 14.5 27 14.8 27 15.2C27 15.8 26.3 16.1 25.6 16.1C24.7 16.1 24.1 15.9 23.5 15.6L23.1 17.5C23.8 17.8 24.7 18 25.6 18C27.8 18 29.2 16.9 29.2 15.3C29.2 14.1 28.4 13.5 27.3 13C26.5 12.6 26.1 12.3 26.1 11.9C26.1 11.4 26.6 11.1 27.3 11.1C28 11.1 28.6 11.3 29 11.5L29.4 9.7C28.8 9.5 28.1 9.3 27.3 9.3Z"
+              fill="#FFFFFF"
+            />
             <rect x="6" y="22.5" width="30" height="2.2" rx="1" fill="#F7B600" />
           </svg>
         </span>
@@ -182,7 +197,10 @@ export function CardBrandLogo({ brand, size = 28 }: LogoProps & { brand: CardBra
         <span style={commonStyle} aria-hidden="true">
           <svg width={width} height={size} viewBox="0 0 42 28" fill="none">
             <rect width="42" height="28" rx="5" fill="#006FCF" />
-            <path d="M9.5 18.5L13 9.5H15.5L19 18.5H16.6L15.9 16.5H12.6L11.9 18.5H9.5ZM13.2 14.6H15.3L14.25 11.7L13.2 14.6ZM20.5 18.5V9.5H23.7L25.6 15.2L27.5 9.5H30.7V18.5H28.5V12.3L26.5 18.5H24.7L22.7 12.3V18.5H20.5Z" fill="#FFFFFF" />
+            <path
+              d="M9.5 18.5L13 9.5H15.5L19 18.5H16.6L15.9 16.5H12.6L11.9 18.5H9.5ZM13.2 14.6H15.3L14.25 11.7L13.2 14.6ZM20.5 18.5V9.5H23.7L25.6 15.2L27.5 9.5H30.7V18.5H28.5V12.3L26.5 18.5H24.7L22.7 12.3V18.5H20.5Z"
+              fill="#FFFFFF"
+            />
           </svg>
         </span>
       );
@@ -191,7 +209,10 @@ export function CardBrandLogo({ brand, size = 28 }: LogoProps & { brand: CardBra
         <span style={commonStyle} aria-hidden="true">
           <svg width={width} height={size} viewBox="0 0 42 28" fill="none">
             <rect width="42" height="28" rx="5" fill="#B31B1B" />
-            <path d="M10 10H13V13.2H16.5V10H19.5V18H16.5V15.4H13V18H10V10ZM22 10H25V18H22V10ZM27.5 10H32V12.2H30V18H27.5V10Z" fill="#FFFFFF" />
+            <path
+              d="M10 10H13V13.2H16.5V10H19.5V18H16.5V15.4H13V18H10V10ZM22 10H25V18H22V10ZM27.5 10H32V12.2H30V18H27.5V10Z"
+              fill="#FFFFFF"
+            />
           </svg>
         </span>
       );

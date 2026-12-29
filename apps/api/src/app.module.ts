@@ -8,14 +8,8 @@ import { AuthModule, type AuthModuleConfig } from './modules/auth/index.js';
 import { CardsModule } from './modules/cards/index.js';
 import { CategoriesModule } from './modules/categories/index.js';
 import { ExpenseAdjustmentsModule } from './modules/expense-adjustments/index.js';
-import {
-  ImportBatchesModule,
-  type ImportBatchesModuleOptions,
-} from './modules/import-batches/index.js';
-import {
-  ImportedDocumentsModule,
-  type ImportedDocumentsModuleOptions,
-} from './modules/imported-documents/index.js';
+import { ImportBatchesModule, type ImportBatchesModuleOptions } from './modules/import-batches/index.js';
+import { ImportedDocumentsModule, type ImportedDocumentsModuleOptions } from './modules/imported-documents/index.js';
 import { InstallmentPurchasesModule } from './modules/installment-purchases/index.js';
 import { SettlementsModule } from './modules/settlements/index.js';
 import { StatementsModule } from './modules/statements/index.js';

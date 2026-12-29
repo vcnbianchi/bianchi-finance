@@ -1,20 +1,12 @@
 import { Module } from '@nestjs/common';
 import type { Clock } from '../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../shared/application/ports/unitOfWork.js';
-import {
-  CLOCK,
-  DRIZZLE_UNIT_OF_WORK,
-  UNIT_OF_WORK,
-} from '../../../shared/infrastructure/database/databaseTokens.js';
+import { CLOCK, DRIZZLE_UNIT_OF_WORK, UNIT_OF_WORK } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import { CARD_PORT, CardsModule, type CardPort } from '../../cards/index.js';
 import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../categories/index.js';
 import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
-import {
-  TRANSACTION_PORT,
-  TransactionsModule,
-  type TransactionPort,
-} from '../../transactions/index.js';
+import { TRANSACTION_PORT, TransactionsModule, type TransactionPort } from '../../transactions/index.js';
 import {
   CleanupUserInstallmentPurchasesUseCase,
   CreateInstallmentPurchaseUseCase,
@@ -40,11 +32,8 @@ import { DrizzleInstallmentPurchaseRepository } from './repositories/drizzleInst
     {
       provide: GetInstallmentPurchaseUseCase,
       inject: [INSTALLMENT_PURCHASE_REPOSITORY, TRANSACTION_PORT, STATEMENT_PORT],
-      useFactory: (
-        repo: InstallmentPurchaseRepository,
-        txPort: TransactionPort,
-        stmtPort: StatementPort,
-      ) => new GetInstallmentPurchaseUseCase(repo, txPort, stmtPort),
+      useFactory: (repo: InstallmentPurchaseRepository, txPort: TransactionPort, stmtPort: StatementPort) =>
+        new GetInstallmentPurchaseUseCase(repo, txPort, stmtPort),
     },
     {
       provide: CreateInstallmentPurchaseUseCase,
@@ -65,16 +54,7 @@ import { DrizzleInstallmentPurchaseRepository } from './repositories/drizzleInst
         txPort: TransactionPort,
         uow: UnitOfWork,
         clock: Clock,
-      ) =>
-        new CreateInstallmentPurchaseUseCase(
-          repo,
-          cardPort,
-          stmtPort,
-          catPort,
-          txPort,
-          uow,
-          clock,
-        ),
+      ) => new CreateInstallmentPurchaseUseCase(repo, cardPort, stmtPort, catPort, txPort, uow, clock),
     },
     {
       provide: DeleteInstallmentPurchaseUseCase,
@@ -95,8 +75,7 @@ import { DrizzleInstallmentPurchaseRepository } from './repositories/drizzleInst
     {
       provide: CleanupUserInstallmentPurchasesUseCase,
       inject: [INSTALLMENT_PURCHASE_REPOSITORY],
-      useFactory: (repo: InstallmentPurchaseRepository) =>
-        new CleanupUserInstallmentPurchasesUseCase(repo),
+      useFactory: (repo: InstallmentPurchaseRepository) => new CleanupUserInstallmentPurchasesUseCase(repo),
     },
     InstallmentPurchasesEventSubscriber,
   ],

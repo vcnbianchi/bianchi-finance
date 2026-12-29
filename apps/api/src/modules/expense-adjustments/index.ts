@@ -5,7 +5,4 @@ export {
   type ExpenseAdjustmentRecordedPayload,
 } from './domain/events/expenseAdjustmentEvents.js';
 export { ExpenseAdjustmentsModule } from './infrastructure/expenseAdjustments.module.js';
-export {
-  expenseAdjustments,
-  type ExpenseAdjustmentRecord,
-} from './infrastructure/schema.js';
+export { expenseAdjustments, type ExpenseAdjustmentRecord } from './infrastructure/schema.js';

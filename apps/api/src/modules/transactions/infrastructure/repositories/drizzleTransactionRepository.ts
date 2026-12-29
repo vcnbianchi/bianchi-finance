@@ -1,19 +1,5 @@
 import { UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import type { Transaction } from '../../domain/entities/transaction.js';
 import type {
@@ -35,10 +21,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
 
   public async findPage(filter: TransactionQueryFilter): Promise<TransactionPageResult> {
     const db = this.unitOfWork.getExecutor();
-    const conditions: SQL[] = [
-      eq(transactions.ownerUserId, filter.ownerUserId),
-      isNull(transactions.cancelledAt),
-    ];
+    const conditions: SQL[] = [eq(transactions.ownerUserId, filter.ownerUserId), isNull(transactions.cancelledAt)];
 
     if (filter.startDate) {
       conditions.push(gte(transactions.occurredOn, filter.startDate));
@@ -119,22 +102,13 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     const [row] = await db
       .select()
       .from(transactions)
-      .where(
-        and(
-          eq(transactions.id, id),
-          eq(transactions.ownerUserId, ownerUserId),
-          isNull(transactions.cancelledAt),
-        ),
-      )
+      .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId), isNull(transactions.cancelledAt)))
       .limit(1);
 
     return row ? TransactionMapper.toDomain(row) : null;
   }
 
-  public async findByIdAndOwnerForUpdate(
-    id: string,
-    ownerUserId: string,
-  ): Promise<Transaction | null> {
+  public async findByIdAndOwnerForUpdate(id: string, ownerUserId: string): Promise<Transaction | null> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db
       .select()
@@ -148,12 +122,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
 
   public async findByIdForUpdate(id: string): Promise<Transaction | null> {
     const db = this.unitOfWork.getExecutor();
-    const [row] = await db
-      .select()
-      .from(transactions)
-      .where(eq(transactions.id, id))
-      .for('update')
-      .limit(1);
+    const [row] = await db.select().from(transactions).where(eq(transactions.id, id)).for('update').limit(1);
 
     return row ? TransactionMapper.toDomain(row) : null;
   }
@@ -199,10 +168,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
         .select({ id: transactions.id })
         .from(transactions)
         .where(
-          and(
-            eq(transactions.ownerUserId, ownerUserId),
-            eq(transactions.installmentPurchaseId, installmentPurchaseId),
-          ),
+          and(eq(transactions.ownerUserId, ownerUserId), eq(transactions.installmentPurchaseId, installmentPurchaseId)),
         )
         .for('update');
     }
@@ -211,10 +177,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .select()
       .from(transactions)
       .where(
-        and(
-          eq(transactions.ownerUserId, ownerUserId),
-          eq(transactions.installmentPurchaseId, installmentPurchaseId),
-        ),
+        and(eq(transactions.ownerUserId, ownerUserId), eq(transactions.installmentPurchaseId, installmentPurchaseId)),
       )
       .orderBy(asc(transactions.installmentNumber));
 
@@ -275,16 +238,10 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       )
       .returning();
 
-    return inserted.map((row, index) =>
-      TransactionMapper.toDomain(row, items[index]?.creditCardId ?? null),
-    );
+    return inserted.map((row, index) => TransactionMapper.toDomain(row, items[index]?.creditCardId ?? null));
   }
 
-  public async updateFields(
-    id: string,
-    ownerUserId: string,
-    fields: TransactionUpdateFields,
-  ): Promise<Transaction> {
+  public async updateFields(id: string, ownerUserId: string, fields: TransactionUpdateFields): Promise<Transaction> {
     const db = this.unitOfWork.getExecutor();
     const [saved] = await db
       .update(transactions)
@@ -295,11 +252,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     return TransactionMapper.toDomain(saved!);
   }
 
-  public async updateSharedFields(
-    id: string,
-    fields: SharedTransactionPatchFields,
-    updatedAt: Date,
-  ): Promise<void> {
+  public async updateSharedFields(id: string, fields: SharedTransactionPatchFields, updatedAt: Date): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db
       .update(transactions)
@@ -348,12 +301,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
         cancelledByUserId: sql`CASE WHEN ${transactions.cancelledByUserId} = ${ownerUserId} THEN NULL ELSE ${transactions.cancelledByUserId} END`,
         updatedAt,
       })
-      .where(
-        and(
-          eq(transactions.ownerUserId, ownerUserId),
-          inArray(transactions.id, [...transactionIds]),
-        ),
-      );
+      .where(and(eq(transactions.ownerUserId, ownerUserId), inArray(transactions.id, [...transactionIds])));
   }
 
   public async deleteOwnerlessByIds(transactionIds: readonly string[]): Promise<void> {
@@ -366,9 +314,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
 
   public async deleteByIdAndOwner(id: string, ownerUserId: string): Promise<void> {
     const db = this.unitOfWork.getExecutor();
-    await db
-      .delete(transactions)
-      .where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)));
+    await db.delete(transactions).where(and(eq(transactions.id, id), eq(transactions.ownerUserId, ownerUserId)));
   }
 
   public async deleteByIdsAndOwner(ids: readonly string[], ownerUserId: string): Promise<void> {
@@ -421,26 +367,16 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     await db
       .update(transactions)
       .set({ categoryId: toCategoryId, updatedAt })
-      .where(
-        and(
-          eq(transactions.ownerUserId, ownerUserId),
-          eq(transactions.categoryId, fromCategoryId),
-        ),
-      );
+      .where(and(eq(transactions.ownerUserId, ownerUserId), eq(transactions.categoryId, fromCategoryId)));
   }
 
-  public async getAccountFlowDeltas(
-    ownerUserId: string,
-    accountId?: string,
-  ): Promise<Map<string, number>> {
+  public async getAccountFlowDeltas(ownerUserId: string, accountId?: string): Promise<Map<string, number>> {
     const db = this.unitOfWork.getExecutor();
 
     const primaryWhere: SQL[] = [
       eq(transactions.ownerUserId, ownerUserId),
       isNull(transactions.cancelledAt),
-      accountId
-        ? eq(transactions.financialAccountId, accountId)
-        : isNotNull(transactions.financialAccountId),
+      accountId ? eq(transactions.financialAccountId, accountId) : isNotNull(transactions.financialAccountId),
     ];
 
     const destWhere: SQL[] = [

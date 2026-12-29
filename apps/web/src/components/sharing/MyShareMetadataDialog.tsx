@@ -67,11 +67,7 @@ export function MyShareMetadataDialog({
       onSaved(updated);
       onClose();
     } catch (err) {
-      setError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível salvar sua categoria/notas privadas.',
-      );
+      setError(err instanceof AuthApiError ? err.message : 'Não foi possível salvar sua categoria/notas privadas.');
     } finally {
       setIsSaving(false);
     }
@@ -89,9 +85,7 @@ export function MyShareMetadataDialog({
           <DialogTitle>Minha categoria e notas privadas</DialogTitle>
           <DialogContent>
             <div className={sharedStyles.formGrid}>
-              <Body1>
-                Estes dados são estritamente privados e visíveis apenas para você nesta transação.
-              </Body1>
+              <Body1>Estes dados são estritamente privados e visíveis apenas para você nesta transação.</Body1>
 
               {error && (
                 <MessageBar intent="error">
@@ -102,11 +96,7 @@ export function MyShareMetadataDialog({
               <Field label="Sua categoria pessoal">
                 <Dropdown
                   className={sharedStyles.fullWidthControl}
-                  value={
-                    categoryId
-                      ? (categoryNameById.get(categoryId) ?? 'Sem categoria')
-                      : 'Sem categoria'
-                  }
+                  value={categoryId ? (categoryNameById.get(categoryId) ?? 'Sem categoria') : 'Sem categoria'}
                   selectedOptions={[categoryId ?? 'none']}
                   onOptionSelect={(_e, data) => {
                     if (data.optionValue) {
@@ -124,11 +114,7 @@ export function MyShareMetadataDialog({
               </Field>
 
               <Field label="Notas privadas (opcional)">
-                <Textarea
-                  rows={3}
-                  value={privateNotes}
-                  onChange={(_e, data) => setPrivateNotes(data.value)}
-                />
+                <Textarea rows={3} value={privateNotes} onChange={(_e, data) => setPrivateNotes(data.value)} />
               </Field>
             </div>
           </DialogContent>

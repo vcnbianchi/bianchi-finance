@@ -12,15 +12,8 @@ export class StatementsController {
 
   @Get(':id/statements')
   @UseGuards(AuthGuard)
-  public async listByCard(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param('id') rawId: string,
-  ) {
-    const cardId = parseUuidOrNotFound(
-      rawId,
-      'Cartão de crédito não encontrado.',
-      'CREDIT_CARD_NOT_FOUND',
-    );
+  public async listByCard(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+    const cardId = parseUuidOrNotFound(rawId, 'Cartão de crédito não encontrado.', 'CREDIT_CARD_NOT_FOUND');
     const statements = await this.listCardStatementsUseCase.execute(request.authUser!.id, cardId);
     return { statements };
   }

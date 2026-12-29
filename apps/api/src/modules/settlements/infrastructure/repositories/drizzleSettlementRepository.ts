@@ -30,10 +30,7 @@ export class DrizzleSettlementRepository implements SettlementRepository {
     return SettlementMapper.toDomain(inserted!);
   }
 
-  public async findByIdForPartyForUpdate(
-    settlementId: string,
-    partyUserId: string,
-  ): Promise<Settlement | null> {
+  public async findByIdForPartyForUpdate(settlementId: string, partyUserId: string): Promise<Settlement | null> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db
       .select()
@@ -55,9 +52,7 @@ export class DrizzleSettlementRepository implements SettlementRepository {
     const rows = await db
       .select()
       .from(settlements)
-      .where(
-        or(eq(settlements.payerUserId, partyUserId), eq(settlements.receiverUserId, partyUserId)),
-      )
+      .where(or(eq(settlements.payerUserId, partyUserId), eq(settlements.receiverUserId, partyUserId)))
       .orderBy(desc(settlements.settledOn), desc(settlements.createdAt))
       .limit(limit);
 
@@ -92,10 +87,7 @@ export class DrizzleSettlementRepository implements SettlementRepository {
         and(
           eq(settlements.transactionId, transactionId),
           participantUserId !== null
-            ? or(
-                eq(settlements.payerUserId, participantUserId),
-                eq(settlements.receiverUserId, participantUserId),
-              )
+            ? or(eq(settlements.payerUserId, participantUserId), eq(settlements.receiverUserId, participantUserId))
             : or(isNull(settlements.payerUserId), isNull(settlements.receiverUserId)),
         ),
       )
@@ -127,9 +119,7 @@ export class DrizzleSettlementRepository implements SettlementRepository {
     const [updated] = await db
       .update(settlements)
       .set(
-        isPayer
-          ? { payerFinancialAccountId: financialAccountId }
-          : { receiverFinancialAccountId: financialAccountId },
+        isPayer ? { payerFinancialAccountId: financialAccountId } : { receiverFinancialAccountId: financialAccountId },
       )
       .where(eq(settlements.id, settlementId))
       .returning();
@@ -141,17 +131,12 @@ export class DrizzleSettlementRepository implements SettlementRepository {
    * Computes Financial Account balance deltas strictly from Settlements (ADR-0006),
    * registered on AccountBalanceFlowRegistry.
    */
-  public async getAccountFlowDeltas(
-    ownerUserId: string,
-    accountId?: string,
-  ): Promise<Map<string, number>> {
+  public async getAccountFlowDeltas(ownerUserId: string, accountId?: string): Promise<Map<string, number>> {
     const db = this.unitOfWork.getExecutor();
 
     const payerWhere: SQL[] = [
       eq(settlements.payerUserId, ownerUserId),
-      accountId
-        ? eq(settlements.payerFinancialAccountId, accountId)
-        : isNotNull(settlements.payerFinancialAccountId),
+      accountId ? eq(settlements.payerFinancialAccountId, accountId) : isNotNull(settlements.payerFinancialAccountId),
     ];
 
     const receiverWhere: SQL[] = [
@@ -222,9 +207,6 @@ export class DrizzleSettlementRepository implements SettlementRepository {
       })
       .where(eq(settlements.receiverUserId, userId));
 
-    await db
-      .update(settlements)
-      .set({ createdByUserId: null })
-      .where(eq(settlements.createdByUserId, userId));
+    await db.update(settlements).set({ createdByUserId: null }).where(eq(settlements.createdByUserId, userId));
   }
 }

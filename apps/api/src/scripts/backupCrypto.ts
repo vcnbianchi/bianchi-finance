@@ -109,10 +109,7 @@ export function assertProductionBackupCredentials(params: {
     return;
   }
 
-  if (
-    params.databaseUrl.includes('change_me_local_only') ||
-    params.databaseUrl.includes('@localhost')
-  ) {
+  if (params.databaseUrl.includes('change_me_local_only') || params.databaseUrl.includes('@localhost')) {
     throw new Error('Production backups must not use local default DATABASE_URL credentials.');
   }
 
@@ -149,9 +146,7 @@ export function parseBackupEncryptionKey(rawKey: string | undefined): Buffer {
     return base64Buf;
   }
 
-  throw new Error(
-    'BACKUP_ENCRYPTION_KEY must be a 32-byte key encoded as 64 hexadecimal characters or base64.',
-  );
+  throw new Error('BACKUP_ENCRYPTION_KEY must be a 32-byte key encoded as 64 hexadecimal characters or base64.');
 }
 
 export function sha256Hex(data: Buffer): string {
@@ -176,8 +171,7 @@ export function decryptBackupBuffer(encrypted: Buffer, key: Buffer): Buffer {
   if (key.length !== 32) {
     throw new Error('AES-256-GCM decryption key must be exactly 32 bytes.');
   }
-  const headerLength =
-    BACKUP_ENCRYPTION_MAGIC.length + BACKUP_IV_LENGTH + BACKUP_AUTH_TAG_LENGTH;
+  const headerLength = BACKUP_ENCRYPTION_MAGIC.length + BACKUP_IV_LENGTH + BACKUP_AUTH_TAG_LENGTH;
   if (encrypted.length < headerLength) {
     throw new Error('Encrypted backup file is truncated or invalid.');
   }

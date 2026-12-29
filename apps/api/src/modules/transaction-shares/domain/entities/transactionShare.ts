@@ -93,9 +93,7 @@ export class TransactionShare extends AggregateRoot {
     const email = Email.create(input.invitedEmailNormalized);
     const amount = MoneyCents.positive(input.shareAmountCents, 'O valor da cota');
     const percentageBps =
-      input.sharePercentageBps !== null
-        ? PercentageBps.create(input.sharePercentageBps).toNumber()
-        : null;
+      input.sharePercentageBps !== null ? PercentageBps.create(input.sharePercentageBps).toNumber() : null;
 
     if (input.role !== 'viewer' && input.visibilityScope !== 'full') {
       throw new ValidationError(
@@ -131,17 +129,11 @@ export class TransactionShare extends AggregateRoot {
   }
 
   public isAnonymized(): boolean {
-    return (
-      this.participantUserId === null &&
-      isAnonymizedPlaceholderEmail(this.invitedEmailNormalized)
-    );
+    return this.participantUserId === null && isAnonymizedPlaceholderEmail(this.invitedEmailNormalized);
   }
 
   public isActiveParticipant(): boolean {
-    return (
-      this.invitationStatus === 'accepted' ||
-      this.invitationStatus === 'pending_reconfirmation'
-    );
+    return this.invitationStatus === 'accepted' || this.invitationStatus === 'pending_reconfirmation';
   }
 
   public isPendingInvitation(): boolean {

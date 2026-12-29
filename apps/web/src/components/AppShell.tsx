@@ -259,10 +259,7 @@ const useStyles = makeStyles({
 function BrandWalletIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M4 7h16v10H4V7zm2 2v6h12V9H6zm6 1.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"
-        fill="#FFFFFF"
-      />
+      <path d="M4 7h16v10H4V7zm2 2v6h12V9H6zm6 1.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z" fill="#FFFFFF" />
     </svg>
   );
 }
@@ -290,10 +287,7 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      listShareInvitations(controller.signal),
-      listSharedTransactions(controller.signal),
-    ])
+    Promise.all([listShareInvitations(controller.signal), listSharedTransactions(controller.signal)])
       .then(([invitations, sharedTxs]) => {
         if (controller.signal.aborted) return;
         const reconfirmCount = sharedTxs.filter(
@@ -322,11 +316,7 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
   return (
     <div className={styles.shell}>
       <header className={styles.topBar}>
-        <button
-          type="button"
-          className={styles.brandGroup}
-          onClick={() => onNavigate('/')}
-        >
+        <button type="button" className={styles.brandGroup} onClick={() => onNavigate('/')}>
           <span className={styles.brandMark} aria-hidden="true">
             <BrandWalletIcon />
           </span>
@@ -343,10 +333,7 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
                 <button
                   key={item.path}
                   type="button"
-                  className={mergeClasses(
-                    styles.navItem,
-                    isActive && styles.navItemActive,
-                  )}
+                  className={mergeClasses(styles.navItem, isActive && styles.navItemActive)}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => onNavigate(item.path)}
                 >
@@ -370,10 +357,7 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
           <div className={styles.bottomSection}>
             <button
               type="button"
-              className={mergeClasses(
-                styles.navItem,
-                currentPath === '/support' && styles.navItemActive,
-              )}
+              className={mergeClasses(styles.navItem, currentPath === '/support' && styles.navItemActive)}
               aria-current={currentPath === '/support' ? 'page' : undefined}
               onClick={() => onNavigate('/support')}
             >
@@ -387,30 +371,19 @@ export function AppShell({ user, currentPath, onNavigate, onLogout, children }: 
               <MenuTrigger disableButtonEnhancement>
                 <button
                   type="button"
-                  className={mergeClasses(
-                    styles.profileTrigger,
-                    isSettingsActive && styles.profileTriggerActive,
-                  )}
+                  className={mergeClasses(styles.profileTrigger, isSettingsActive && styles.profileTriggerActive)}
                   aria-label={`Menu do perfil de ${user.name}`}
                 >
                   <span className={styles.profileLeft}>
                     <span className={styles.avatarCircle} aria-hidden="true">
                       {getUserInitials(user.name)}
                     </span>
-                    <span
-                      className={mergeClasses(
-                        styles.profileName,
-                        isSettingsActive && styles.profileNameActive,
-                      )}
-                    >
+                    <span className={mergeClasses(styles.profileName, isSettingsActive && styles.profileNameActive)}>
                       {user.name}
                     </span>
                   </span>
                   <ChevronRightRegular
-                    className={mergeClasses(
-                      styles.chevronIcon,
-                      isSettingsActive && styles.chevronIconActive,
-                    )}
+                    className={mergeClasses(styles.chevronIcon, isSettingsActive && styles.chevronIconActive)}
                   />
                 </button>
               </MenuTrigger>

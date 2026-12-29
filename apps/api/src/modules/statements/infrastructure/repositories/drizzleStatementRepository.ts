@@ -26,9 +26,7 @@ export class DrizzleStatementRepository implements StatementRepository {
     const rows = await db
       .select()
       .from(statements)
-      .where(
-        and(eq(statements.creditCardId, creditCardId), eq(statements.ownerUserId, ownerUserId)),
-      )
+      .where(and(eq(statements.creditCardId, creditCardId), eq(statements.ownerUserId, ownerUserId)))
       .orderBy(desc(statements.referenceYear), desc(statements.referenceMonth));
 
     return rows.map((row) => StatementMapper.toDomain(row));
@@ -54,10 +52,7 @@ export class DrizzleStatementRepository implements StatementRepository {
     return rows.map((row) => StatementMapper.toDomain(row));
   }
 
-  public async findByIdsAndOwner(
-    ids: readonly string[],
-    ownerUserId: string,
-  ): Promise<Statement[]> {
+  public async findByIdsAndOwner(ids: readonly string[], ownerUserId: string): Promise<Statement[]> {
     const unique = Array.from(new Set(ids));
     if (unique.length === 0) return [];
     const db = this.unitOfWork.getExecutor();
@@ -103,26 +98,17 @@ export class DrizzleStatementRepository implements StatementRepository {
       });
 
     const periodFilters = cycles.map((cycle) =>
-      and(
-        eq(statements.referenceYear, cycle.referenceYear),
-        eq(statements.referenceMonth, cycle.referenceMonth),
-      ),
+      and(eq(statements.referenceYear, cycle.referenceYear), eq(statements.referenceMonth, cycle.referenceMonth)),
     );
 
     const rows = await db
       .select()
       .from(statements)
       .where(
-        and(
-          eq(statements.creditCardId, creditCardId),
-          eq(statements.ownerUserId, ownerUserId),
-          or(...periodFilters),
-        ),
+        and(eq(statements.creditCardId, creditCardId), eq(statements.ownerUserId, ownerUserId), or(...periodFilters)),
       );
 
-    const rowByKey = new Map(
-      rows.map((r) => [`${r.referenceYear}-${r.referenceMonth}`, StatementMapper.toDomain(r)]),
-    );
+    const rowByKey = new Map(rows.map((r) => [`${r.referenceYear}-${r.referenceMonth}`, StatementMapper.toDomain(r)]));
 
     return cycles.map((cycle) => {
       const matched = rowByKey.get(`${cycle.referenceYear}-${cycle.referenceMonth}`);
@@ -143,9 +129,7 @@ export class DrizzleStatementRepository implements StatementRepository {
     await db
       .update(statements)
       .set({ status })
-      .where(
-        and(eq(statements.ownerUserId, ownerUserId), inArray(statements.id, [...statementIds])),
-      );
+      .where(and(eq(statements.ownerUserId, ownerUserId), inArray(statements.id, [...statementIds])));
   }
 
   public async deleteAllByOwner(ownerUserId: string): Promise<void> {

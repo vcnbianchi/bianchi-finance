@@ -1,26 +1,15 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Clock } from '../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../shared/application/ports/unitOfWork.js';
-import {
-  CLOCK,
-  DRIZZLE_UNIT_OF_WORK,
-  UNIT_OF_WORK,
-} from '../../../shared/infrastructure/database/databaseTokens.js';
+import { CLOCK, DRIZZLE_UNIT_OF_WORK, UNIT_OF_WORK } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from '../../audit/index.js';
 import { CARD_PORT, CardsModule, type CardPort } from '../../cards/index.js';
 import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../categories/index.js';
-import {
-  IMPORTED_DOCUMENT_PORT,
-  type ImportedDocumentPort,
-} from '../../imported-documents/index.js';
+import { IMPORTED_DOCUMENT_PORT, type ImportedDocumentPort } from '../../imported-documents/index.js';
 import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
-import {
-  TRANSACTION_PORT,
-  TransactionsModule,
-  type TransactionPort,
-} from '../../transactions/index.js';
+import { TRANSACTION_PORT, TransactionsModule, type TransactionPort } from '../../transactions/index.js';
 import type { DocumentExtractorPort } from '../application/ports/documentExtractorPort.js';
 import { CleanupUserImportBatchesUseCase } from '../application/use-cases/cleanupUserImportBatchesUseCase.js';
 import {
@@ -107,31 +96,18 @@ export class ImportBatchesModule {
         {
           provide: ListImportBatchesUseCase,
           inject: [IMPORT_BATCH_REPOSITORY, IMPORTED_DOCUMENT_PORT],
-          useFactory: (
-            batchRepo: ImportBatchRepository,
-            importedDocumentPort: ImportedDocumentPort,
-          ) => new ListImportBatchesUseCase(batchRepo, importedDocumentPort),
+          useFactory: (batchRepo: ImportBatchRepository, importedDocumentPort: ImportedDocumentPort) =>
+            new ListImportBatchesUseCase(batchRepo, importedDocumentPort),
         },
         {
           provide: GetImportBatchDetailUseCase,
-          inject: [
-            IMPORT_BATCH_REPOSITORY,
-            IMPORT_BATCH_ITEM_REPOSITORY,
-            IMPORTED_DOCUMENT_PORT,
-            TRANSACTION_PORT,
-          ],
+          inject: [IMPORT_BATCH_REPOSITORY, IMPORT_BATCH_ITEM_REPOSITORY, IMPORTED_DOCUMENT_PORT, TRANSACTION_PORT],
           useFactory: (
             batchRepo: ImportBatchRepository,
             itemRepo: ImportBatchItemRepository,
             importedDocumentPort: ImportedDocumentPort,
             transactionPort: TransactionPort,
-          ) =>
-            new GetImportBatchDetailUseCase(
-              batchRepo,
-              itemRepo,
-              importedDocumentPort,
-              transactionPort,
-            ),
+          ) => new GetImportBatchDetailUseCase(batchRepo, itemRepo, importedDocumentPort, transactionPort),
         },
         {
           provide: UpdateImportBatchItemUseCase,
@@ -198,13 +174,7 @@ export class ImportBatchesModule {
         },
         {
           provide: CancelImportBatchUseCase,
-          inject: [
-            IMPORTED_DOCUMENT_PORT,
-            IMPORT_BATCH_REPOSITORY,
-            IMPORT_BATCH_ITEM_REPOSITORY,
-            UNIT_OF_WORK,
-            CLOCK,
-          ],
+          inject: [IMPORTED_DOCUMENT_PORT, IMPORT_BATCH_REPOSITORY, IMPORT_BATCH_ITEM_REPOSITORY, UNIT_OF_WORK, CLOCK],
           useFactory: (
             importedDocumentPort: ImportedDocumentPort,
             batchRepo: ImportBatchRepository,
@@ -216,17 +186,13 @@ export class ImportBatchesModule {
         {
           provide: CleanupAbandonedImportBatchesUseCase,
           inject: [IMPORT_BATCH_REPOSITORY, CancelImportBatchUseCase, CLOCK],
-          useFactory: (
-            batchRepo: ImportBatchRepository,
-            cancelUseCase: CancelImportBatchUseCase,
-            clock: Clock,
-          ) => new CleanupAbandonedImportBatchesUseCase(batchRepo, cancelUseCase, clock),
+          useFactory: (batchRepo: ImportBatchRepository, cancelUseCase: CancelImportBatchUseCase, clock: Clock) =>
+            new CleanupAbandonedImportBatchesUseCase(batchRepo, cancelUseCase, clock),
         },
         {
           provide: CleanupUserImportBatchesUseCase,
           inject: [IMPORT_BATCH_REPOSITORY],
-          useFactory: (batchRepo: ImportBatchRepository) =>
-            new CleanupUserImportBatchesUseCase(batchRepo),
+          useFactory: (batchRepo: ImportBatchRepository) => new CleanupUserImportBatchesUseCase(batchRepo),
         },
         ImportBatchesEventSubscriber,
       ],

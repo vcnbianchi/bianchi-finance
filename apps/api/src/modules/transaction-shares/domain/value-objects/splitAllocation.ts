@@ -16,11 +16,7 @@ export class SplitAllocation {
   public readonly splitRule: SplitRule;
   public readonly items: readonly SplitAllocationItem[];
 
-  private constructor(
-    totalAmountCents: number,
-    splitRule: SplitRule,
-    items: readonly SplitAllocationItem[],
-  ) {
+  private constructor(totalAmountCents: number, splitRule: SplitRule, items: readonly SplitAllocationItem[]) {
     this.totalAmountCents = totalAmountCents;
     this.splitRule = splitRule;
     this.items = items;

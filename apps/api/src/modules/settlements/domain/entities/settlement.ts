@@ -62,20 +62,14 @@ export class Settlement extends AggregateRoot {
     now: Date;
   }): Settlement {
     if (input.payerUserId === input.receiverUserId) {
-      throw new ValidationError(
-        'Não é possível registrar um acerto consigo mesmo.',
-        'SETTLEMENT_SAME_PARTY',
-      );
+      throw new ValidationError('Não é possível registrar um acerto consigo mesmo.', 'SETTLEMENT_SAME_PARTY');
     }
 
     const amount = MoneyCents.positive(input.amountCents, 'O valor do acerto');
     const settledOn = IsoDate.parse(input.settledOn);
     const normalizedNotes = input.notes?.trim() ? input.notes.trim() : null;
     if (normalizedNotes && normalizedNotes.length > 500) {
-      throw new ValidationError(
-        'As observações podem ter no máximo 500 caracteres.',
-        'INVALID_SETTLEMENT_NOTES',
-      );
+      throw new ValidationError('As observações podem ter no máximo 500 caracteres.', 'INVALID_SETTLEMENT_NOTES');
     }
 
     return new Settlement({

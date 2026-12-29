@@ -5,10 +5,7 @@ export function buildCsrfHeaders(csrfTokenOverride?: string | null): Record<stri
   return token ? { 'x-csrf-token': token } : {};
 }
 
-export async function parseApiErrorResponse(
-  response: Response,
-  fallbackMessage?: string,
-): Promise<AuthApiError> {
+export async function parseApiErrorResponse(response: Response, fallbackMessage?: string): Promise<AuthApiError> {
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   const message =
     typeof data.error === 'string'

@@ -13,10 +13,7 @@ export class ParticipantRemovalGuardRegistry {
     this.providers.push(provider);
   }
 
-  public async hasLinkedSettlement(
-    transactionId: string,
-    participantUserId: string | null,
-  ): Promise<boolean> {
+  public async hasLinkedSettlement(transactionId: string, participantUserId: string | null): Promise<boolean> {
     for (const provider of this.providers) {
       if (await provider.hasLinkedSettlement(transactionId, participantUserId)) {
         return true;

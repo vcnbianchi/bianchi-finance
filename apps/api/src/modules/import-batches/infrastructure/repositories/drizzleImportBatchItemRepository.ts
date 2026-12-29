@@ -11,20 +11,12 @@ import { importBatchItems } from '../schema.js';
 export class DrizzleImportBatchItemRepository implements ImportBatchItemRepository {
   constructor(private readonly unitOfWork: DrizzleUnitOfWork) {}
 
-  public async findByBatchAndOwner(
-    batchId: string,
-    ownerUserId: string,
-  ): Promise<ImportBatchItem[]> {
+  public async findByBatchAndOwner(batchId: string, ownerUserId: string): Promise<ImportBatchItem[]> {
     const db = this.unitOfWork.getExecutor();
     const rows = await db
       .select()
       .from(importBatchItems)
-      .where(
-        and(
-          eq(importBatchItems.importBatchId, batchId),
-          eq(importBatchItems.ownerUserId, ownerUserId),
-        ),
-      )
+      .where(and(eq(importBatchItems.importBatchId, batchId), eq(importBatchItems.ownerUserId, ownerUserId)))
       .orderBy(asc(importBatchItems.lineOrder));
 
     return rows.map((row) => ImportBatchItemMapper.toDomain(row));
@@ -51,9 +43,7 @@ export class DrizzleImportBatchItemRepository implements ImportBatchItemReposito
     return row ? ImportBatchItemMapper.toDomain(row) : null;
   }
 
-  public async countByBatch(
-    batchId: string,
-  ): Promise<{ totalItemsCount: number; possibleDuplicatesCount: number }> {
+  public async countByBatch(batchId: string): Promise<{ totalItemsCount: number; possibleDuplicatesCount: number }> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db
       .select({
@@ -101,29 +91,15 @@ export class DrizzleImportBatchItemRepository implements ImportBatchItemReposito
     return inserted.map((row) => ImportBatchItemMapper.toDomain(row));
   }
 
-  public async updateFields(
-    itemId: string,
-    fields: ImportBatchItemUpdateFields,
-  ): Promise<ImportBatchItem> {
+  public async updateFields(itemId: string, fields: ImportBatchItemUpdateFields): Promise<ImportBatchItem> {
     const db = this.unitOfWork.getExecutor();
-    const [updated] = await db
-      .update(importBatchItems)
-      .set(fields)
-      .where(eq(importBatchItems.id, itemId))
-      .returning();
+    const [updated] = await db.update(importBatchItems).set(fields).where(eq(importBatchItems.id, itemId)).returning();
 
     return ImportBatchItemMapper.toDomain(updated!);
   }
 
-  public async setCreatedTransactionId(
-    itemId: string,
-    createdTransactionId: string,
-    updatedAt: Date,
-  ): Promise<void> {
+  public async setCreatedTransactionId(itemId: string, createdTransactionId: string, updatedAt: Date): Promise<void> {
     const db = this.unitOfWork.getExecutor();
-    await db
-      .update(importBatchItems)
-      .set({ createdTransactionId, updatedAt })
-      .where(eq(importBatchItems.id, itemId));
+    await db.update(importBatchItems).set({ createdTransactionId, updatedAt }).where(eq(importBatchItems.id, itemId));
   }
 }

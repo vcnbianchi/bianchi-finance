@@ -36,10 +36,7 @@ describe('selectCurrentOpenStatement', () => {
   });
 
   it('falls back to the most recent statement when none are open', () => {
-    const statements = [
-      makeStmt('stmt-2026-11', 2026, 11, 'closed'),
-      makeStmt('stmt-2026-12', 2026, 12, 'paid'),
-    ];
+    const statements = [makeStmt('stmt-2026-11', 2026, 11, 'closed'), makeStmt('stmt-2026-12', 2026, 12, 'paid')];
 
     expect(selectCurrentOpenStatement(statements)?.id).toBe('stmt-2026-12');
     expect(selectCurrentOpenStatement([])).toBeNull();

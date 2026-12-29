@@ -50,16 +50,10 @@ export class TransactionLinkResolver {
 
   private async resolveIncome(ownerUserId: string, input: TransactionWriteInput) {
     if (!input.financialAccountId) {
-      throw new ValidationError(
-        'Informe a conta financeira para registrar uma receita.',
-        'MISSING_FINANCIAL_ACCOUNT',
-      );
+      throw new ValidationError('Informe a conta financeira para registrar uma receita.', 'MISSING_FINANCIAL_ACCOUNT');
     }
     if (input.destinationFinancialAccountId || input.creditCardId || input.statementId) {
-      throw new ValidationError(
-        'Receitas devem ser vinculadas apenas a uma conta financeira.',
-        'INVALID_INCOME_LINKS',
-      );
+      throw new ValidationError('Receitas devem ser vinculadas apenas a uma conta financeira.', 'INVALID_INCOME_LINKS');
     }
     await this.accountPort.assertOwned(input.financialAccountId, ownerUserId);
     if (input.categoryId) {
@@ -82,10 +76,7 @@ export class TransactionLinkResolver {
 
   private async resolveExpense(ownerUserId: string, input: TransactionWriteInput) {
     if (input.destinationFinancialAccountId) {
-      throw new ValidationError(
-        'Despesas não utilizam conta de destino.',
-        'INVALID_EXPENSE_LINKS',
-      );
+      throw new ValidationError('Despesas não utilizam conta de destino.', 'INVALID_EXPENSE_LINKS');
     }
 
     const usesAccount = input.financialAccountId !== null;
@@ -129,10 +120,7 @@ export class TransactionLinkResolver {
     if (input.statementId) {
       resolvedStatement = await this.statementPort.assertOwned(input.statementId, ownerUserId);
       if (input.creditCardId && input.creditCardId !== resolvedStatement.creditCardId) {
-        throw new ValidationError(
-          'A fatura selecionada não pertence ao cartão informado.',
-          'STATEMENT_CARD_MISMATCH',
-        );
+        throw new ValidationError('A fatura selecionada não pertence ao cartão informado.', 'STATEMENT_CARD_MISMATCH');
       }
     } else {
       const card = await this.cardPort.assertOwned(input.creditCardId!, ownerUserId);
@@ -164,16 +152,10 @@ export class TransactionLinkResolver {
       );
     }
     if (input.financialAccountId === input.destinationFinancialAccountId) {
-      throw new ValidationError(
-        'A conta de destino deve ser diferente da conta de origem.',
-        'SAME_TRANSFER_ACCOUNT',
-      );
+      throw new ValidationError('A conta de destino deve ser diferente da conta de origem.', 'SAME_TRANSFER_ACCOUNT');
     }
     if (input.creditCardId || input.statementId) {
-      throw new ValidationError(
-        'Transferências ocorrem apenas entre contas financeiras.',
-        'INVALID_TRANSFER_LINKS',
-      );
+      throw new ValidationError('Transferências ocorrem apenas entre contas financeiras.', 'INVALID_TRANSFER_LINKS');
     }
     if (input.categoryId) {
       throw new ValidationError(
@@ -182,11 +164,7 @@ export class TransactionLinkResolver {
       );
     }
 
-    await this.accountPort.assertOwned(
-      input.financialAccountId,
-      ownerUserId,
-      'Conta de origem não encontrada.',
-    );
+    await this.accountPort.assertOwned(input.financialAccountId, ownerUserId, 'Conta de origem não encontrada.');
     await this.accountPort.assertOwned(
       input.destinationFinancialAccountId,
       ownerUserId,
@@ -216,10 +194,7 @@ export class TransactionLinkResolver {
       );
     }
     if (input.destinationFinancialAccountId) {
-      throw new ValidationError(
-        'Pagamento de fatura não utiliza conta de destino.',
-        'INVALID_STATEMENT_PAYMENT_LINKS',
-      );
+      throw new ValidationError('Pagamento de fatura não utiliza conta de destino.', 'INVALID_STATEMENT_PAYMENT_LINKS');
     }
     if (input.categoryId) {
       throw new ValidationError(
@@ -231,10 +206,7 @@ export class TransactionLinkResolver {
     await this.accountPort.assertOwned(input.financialAccountId, ownerUserId);
     const ownedStmt = await this.statementPort.assertOwned(input.statementId, ownerUserId);
     if (input.creditCardId && input.creditCardId !== ownedStmt.creditCardId) {
-      throw new ValidationError(
-        'A fatura selecionada não pertence ao cartão informado.',
-        'STATEMENT_CARD_MISMATCH',
-      );
+      throw new ValidationError('A fatura selecionada não pertence ao cartão informado.', 'STATEMENT_CARD_MISMATCH');
     }
 
     return {

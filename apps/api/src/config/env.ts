@@ -11,13 +11,8 @@ const envSchema = z
     API_PORT: z.coerce.number().int().positive().default(3333),
     API_HOST: z.string().min(1).default('0.0.0.0'),
     WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
-    LOG_LEVEL: z
-      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-      .default('info'),
-    DATABASE_URL: z
-      .string()
-      .min(1)
-      .default('postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance'),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    DATABASE_URL: z.string().min(1).default('postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance'),
     S3_ENDPOINT: z.string().url().default('http://localhost:9000'),
     S3_REGION: z.string().min(1).default('us-east-1'),
     S3_BUCKET: z.string().min(1).default('bianchi-finance-documents'),
@@ -30,10 +25,7 @@ const envSchema = z
       return;
     }
 
-    if (
-      env.DATABASE_URL.includes('change_me_local_only') ||
-      env.DATABASE_URL.includes('@localhost')
-    ) {
+    if (env.DATABASE_URL.includes('change_me_local_only') || env.DATABASE_URL.includes('@localhost')) {
       ctx.addIssue({
         code: 'custom',
         path: ['DATABASE_URL'],

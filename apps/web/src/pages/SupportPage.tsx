@@ -91,9 +91,7 @@ export function SupportPage({ onNavigate }: SupportPageProps) {
     <>
       <div className={styles.pageHeader}>
         <h1 className={styles.pageTitle}>Suporte</h1>
-        <span className={styles.pageSubtitle}>
-          Diagnóstico técnico e recursos de apoio do Bianchi Finance.
-        </span>
+        <span className={styles.pageSubtitle}>Diagnóstico técnico e recursos de apoio do Bianchi Finance.</span>
       </div>
 
       <section className={styles.quickAccessCard} aria-label="Acesso rápido ao status">

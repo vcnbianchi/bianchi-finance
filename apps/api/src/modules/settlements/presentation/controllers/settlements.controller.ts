@@ -1,22 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Patch,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import {
-  AuthGuard,
-  CsrfGuard,
-  type AuthenticatedFastifyRequest,
-} from '../../../auth/index.js';
+import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CreateSettlementUseCase,
   ListSharedBalancesAndSettlementsUseCase,

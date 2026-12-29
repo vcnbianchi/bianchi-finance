@@ -1,8 +1,4 @@
-import {
-  DEFAULT_CURRENCY_CODE,
-  type BankCode,
-  type FinancialAccountType,
-} from '@bianchi-finance/shared';
+import { DEFAULT_CURRENCY_CODE, type BankCode, type FinancialAccountType } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';

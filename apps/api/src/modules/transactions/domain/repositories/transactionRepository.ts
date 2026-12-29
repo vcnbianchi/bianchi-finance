@@ -67,22 +67,9 @@ export interface TransactionRepository {
   ): Promise<Transaction[]>;
   create(transaction: Transaction): Promise<Transaction>;
   createMany(transactions: readonly Transaction[]): Promise<Transaction[]>;
-  updateFields(
-    id: string,
-    ownerUserId: string,
-    fields: TransactionUpdateFields,
-  ): Promise<Transaction>;
-  updateSharedFields(
-    id: string,
-    fields: SharedTransactionPatchFields,
-    updatedAt: Date,
-  ): Promise<void>;
-  cancelTransaction(
-    id: string,
-    cancelledByUserId: string,
-    reason: string | null,
-    cancelledAt: Date,
-  ): Promise<void>;
+  updateFields(id: string, ownerUserId: string, fields: TransactionUpdateFields): Promise<Transaction>;
+  updateSharedFields(id: string, fields: SharedTransactionPatchFields, updatedAt: Date): Promise<void>;
+  cancelTransaction(id: string, cancelledByUserId: string, reason: string | null, cancelledAt: Date): Promise<void>;
   detachPreservedSharedTransactionsForDeletedOwner(
     ownerUserId: string,
     transactionIds: readonly string[],
@@ -91,11 +78,7 @@ export interface TransactionRepository {
   deleteOwnerlessByIds(transactionIds: readonly string[]): Promise<void>;
   deleteByIdAndOwner(id: string, ownerUserId: string): Promise<void>;
   deleteByIdsAndOwner(ids: readonly string[], ownerUserId: string): Promise<void>;
-  countByCategory(
-    ownerUserId: string,
-    categoryId?: string,
-    activeOnly?: boolean,
-  ): Promise<Map<string, number>>;
+  countByCategory(ownerUserId: string, categoryId?: string, activeOnly?: boolean): Promise<Map<string, number>>;
   reassignCategory(
     ownerUserId: string,
     fromCategoryId: string,
@@ -112,11 +95,6 @@ export interface TransactionRepository {
     params: { minOccurredOn: string; maxOccurredOn: string; amountCentsList: number[] },
   ): Promise<Transaction[]>;
   findActiveSummariesByIds(ownerUserId: string, transactionIds: readonly string[]): Promise<Transaction[]>;
-  setImportedDocumentId(
-    id: string,
-    ownerUserId: string,
-    importedDocumentId: string,
-    updatedAt: Date,
-  ): Promise<void>;
+  setImportedDocumentId(id: string, ownerUserId: string, importedDocumentId: string, updatedAt: Date): Promise<void>;
   deleteAllByOwner(ownerUserId: string): Promise<void>;
 }

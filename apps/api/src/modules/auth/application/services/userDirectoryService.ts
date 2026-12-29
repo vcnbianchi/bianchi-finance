@@ -27,9 +27,7 @@ export class UserDirectoryService implements UserDirectoryPort {
     return map;
   }
 
-  public async findByNormalizedEmails(
-    emailsNormalized: readonly string[],
-  ): Promise<Map<string, UserDirectoryEntry>> {
+  public async findByNormalizedEmails(emailsNormalized: readonly string[]): Promise<Map<string, UserDirectoryEntry>> {
     const users = await this.userRepository.findByEmails(emailsNormalized);
     const map = new Map<string, UserDirectoryEntry>();
     for (const user of users) {

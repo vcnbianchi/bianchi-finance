@@ -19,9 +19,7 @@ async function resolveManifestPath(backupDir: string, explicitPath?: string): Pr
     const baseDir = process.env.INIT_CWD || process.cwd();
     return path.resolve(baseDir, explicitPath);
   }
-  const entries = (await readdir(backupDir))
-    .filter((name) => MANIFEST_FILENAME_PATTERN.test(name))
-    .sort();
+  const entries = (await readdir(backupDir)).filter((name) => MANIFEST_FILENAME_PATTERN.test(name)).sort();
   const latest = entries[entries.length - 1];
   if (!latest) {
     throw new Error(`No backup manifest found in ${backupDir}.`);
@@ -37,8 +35,7 @@ async function main() {
   const dockerContainer = process.env.PG_DOCKER_CONTAINER || undefined;
 
   const adminDatabaseUrl =
-    process.env.RESTORE_ADMIN_DATABASE_URL ??
-    'postgresql://bianchi:change_me_local_only@localhost:5432/postgres';
+    process.env.RESTORE_ADMIN_DATABASE_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/postgres';
 
   assertProductionBackupCredentials({
     nodeEnv,
@@ -157,9 +154,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(
-    'Isolated restore verification failed:',
-    error instanceof Error ? error.message : String(error),
-  );
+  console.error('Isolated restore verification failed:', error instanceof Error ? error.message : String(error));
   process.exit(1);
 });

@@ -104,14 +104,8 @@ export function TransactionFormDialog({
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const activeAccounts = useMemo(
-    () => accounts.filter((a) => a.archivedAt === null),
-    [accounts],
-  );
-  const activeCards = useMemo(
-    () => creditCards.filter((c) => c.archivedAt === null),
-    [creditCards],
-  );
+  const activeAccounts = useMemo(() => accounts.filter((a) => a.archivedAt === null), [accounts]);
+  const activeCards = useMemo(() => creditCards.filter((c) => c.archivedAt === null), [creditCards]);
 
   // Preserve archived entity in options when editing an older transaction linked to it.
   const selectableAccounts = useMemo(
@@ -146,8 +140,7 @@ export function TransactionFormDialog({
   }, [creditCardId, statementsByCard]);
 
   const isEditingInstallment = Boolean(editingTx?.installmentPurchaseId);
-  const canConfigureInstallments =
-    !editingTx && formType === 'expense' && expenseSource === 'card';
+  const canConfigureInstallments = !editingTx && formType === 'expense' && expenseSource === 'card';
   const isInstallmentMode = canConfigureInstallments && cardPaymentMode === 'installment';
   const parsedInstallments = Number(installmentsInput);
 
@@ -183,9 +176,7 @@ export function TransactionFormDialog({
       setDestinationAccountId(editingTx.destinationFinancialAccountId ?? '');
       const resolvedCardId = editingTx.creditCardId ?? activeCards[0]?.id ?? '';
       setCreditCardId(resolvedCardId);
-      const currentStmt = resolvedCardId
-        ? selectCurrentOpenStatement(statementsByCard[resolvedCardId] ?? [])
-        : null;
+      const currentStmt = resolvedCardId ? selectCurrentOpenStatement(statementsByCard[resolvedCardId] ?? []) : null;
       setStatementId(editingTx.statementId ?? currentStmt?.id ?? '');
       setCategoryId(editingTx.categoryId ?? '');
       return;
@@ -194,9 +185,7 @@ export function TransactionFormDialog({
     const defaultAccountId = activeAccounts[0]?.id ?? '';
     const secondAccountId = activeAccounts[1]?.id ?? '';
     const defaultCardId = activeCards[0]?.id ?? '';
-    const defaultStatement = defaultCardId
-      ? selectCurrentOpenStatement(statementsByCard[defaultCardId] ?? [])
-      : null;
+    const defaultStatement = defaultCardId ? selectCurrentOpenStatement(statementsByCard[defaultCardId] ?? []) : null;
 
     setFormType('expense');
     setExpenseSource(defaultAccountId ? 'account' : 'card');
@@ -381,8 +370,7 @@ export function TransactionFormDialog({
     (formType === 'expense' && expenseSource === 'account') ||
     formType === 'transfer' ||
     formType === 'statement_payment';
-  const showCreditCard =
-    (formType === 'expense' && expenseSource === 'card') || formType === 'statement_payment';
+  const showCreditCard = (formType === 'expense' && expenseSource === 'card') || formType === 'statement_payment';
   const showCategory = TRANSACTION_TYPE_META[formType].supportsCategory;
 
   return (
@@ -390,14 +378,7 @@ export function TransactionFormDialog({
       <DialogSurface className={sharedStyles.dialogSurface}>
         <DialogBody>
           <DialogTitle
-            action={
-              <Button
-                appearance="subtle"
-                aria-label="Fechar"
-                icon={<DismissRegular />}
-                onClick={onClose}
-              />
-            }
+            action={<Button appearance="subtle" aria-label="Fechar" icon={<DismissRegular />} onClick={onClose} />}
           >
             {editingTx ? 'Editar Transação' : 'Nova Transação'}
           </DialogTitle>
@@ -412,8 +393,8 @@ export function TransactionFormDialog({
               {isEditingInstallment ? (
                 <MessageBar intent="info">
                   <MessageBarBody>
-                    Esta é a Parcela {editingTx?.installmentNumber}/{editingTx?.totalInstallments}{' '}
-                    de uma compra parcelada. Apenas descrição e categoria podem ser alteradas aqui.
+                    Esta é a Parcela {editingTx?.installmentNumber}/{editingTx?.totalInstallments} de uma compra
+                    parcelada. Apenas descrição e categoria podem ser alteradas aqui.
                   </MessageBarBody>
                 </MessageBar>
               ) : null}
@@ -467,10 +448,7 @@ export function TransactionFormDialog({
                 />
               </Field>
 
-              <Field
-                label={isInstallmentMode ? 'Valor total da compra (BRL)' : 'Valor (BRL)'}
-                required
-              >
+              <Field label={isInstallmentMode ? 'Valor total da compra (BRL)' : 'Valor (BRL)'} required>
                 <Input
                   className={sharedStyles.fullWidthControl}
                   disabled={isEditingInstallment}
@@ -505,9 +483,7 @@ export function TransactionFormDialog({
                     <RadioGroup
                       layout="horizontal"
                       value={cardPaymentMode}
-                      onChange={(_ev, data) =>
-                        setCardPaymentMode(data.value as 'single' | 'installment')
-                      }
+                      onChange={(_ev, data) => setCardPaymentMode(data.value as 'single' | 'installment')}
                     >
                       <Radio value="single" label="À vista (1x)" />
                       <Radio value="installment" label="Parcelado" />
@@ -642,11 +618,7 @@ export function TransactionFormDialog({
                 <Field label="Categoria">
                   <Dropdown
                     className={sharedStyles.fullWidthControl}
-                    value={
-                      categoryId
-                        ? (categoryNameById.get(categoryId) ?? 'Sem categoria')
-                        : 'Sem categoria'
-                    }
+                    value={categoryId ? (categoryNameById.get(categoryId) ?? 'Sem categoria') : 'Sem categoria'}
                     selectedOptions={[categoryId]}
                     onOptionSelect={(_ev, data) => setCategoryId(data.optionValue ?? '')}
                   >
@@ -676,11 +648,7 @@ export function TransactionFormDialog({
               disabled={isSaving}
               onClick={() => void handleSave()}
             >
-              {isSaving
-                ? 'Salvando...'
-                : isInstallmentMode
-                  ? 'Salvar compra parcelada'
-                  : 'Salvar transação'}
+              {isSaving ? 'Salvando...' : isInstallmentMode ? 'Salvar compra parcelada' : 'Salvar transação'}
             </Button>
           </DialogActions>
         </DialogBody>

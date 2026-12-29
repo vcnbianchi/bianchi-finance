@@ -185,9 +185,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       setLoadError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível carregar convites e transações compartilhadas.',
+        err instanceof AuthApiError ? err.message : 'Não foi possível carregar convites e transações compartilhadas.',
       );
     } finally {
       if (!signal?.aborted) setIsLoading(false);
@@ -202,27 +200,17 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
 
   const activeCategories = useMemo(() => categories.filter((c) => !c.archivedAt), [categories]);
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.archivedAt), [accounts]);
-  const accountNameById = useMemo(
-    () => new Map(accounts.map((a) => [a.id, a.name])),
-    [accounts],
-  );
-  const categoryNameById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
-    [categories],
-  );
+  const accountNameById = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
+  const categoryNameById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
   const pendingReconfirmationCount = useMemo(
     () =>
-      sharedTransactions.filter(
-        (tx) => !tx.cancelledAt && tx.myShare.invitationStatus === 'pending_reconfirmation',
-      ).length,
+      sharedTransactions.filter((tx) => !tx.cancelledAt && tx.myShare.invitationStatus === 'pending_reconfirmation')
+        .length,
     [sharedTransactions],
   );
 
-  const handleRespondInvitation = async (
-    invitation: ShareInvitationDto,
-    decision: 'accept' | 'decline',
-  ) => {
+  const handleRespondInvitation = async (invitation: ShareInvitationDto, decision: 'accept' | 'decline') => {
     setRespondingId(invitation.shareId);
     setFeedback(null);
     try {
@@ -243,8 +231,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message:
-          err instanceof AuthApiError ? err.message : 'Não foi possível responder ao convite.',
+        message: err instanceof AuthApiError ? err.message : 'Não foi possível responder ao convite.',
       });
     } finally {
       setRespondingId(null);
@@ -265,10 +252,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message:
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível reconfirmar a alteração.',
+        message: err instanceof AuthApiError ? err.message : 'Não foi possível reconfirmar a alteração.',
       });
     } finally {
       setReconfirmingId(null);
@@ -293,11 +277,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       setRemoveTarget(null);
       void loadData();
     } catch (err) {
-      setRemoveError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível remover o participante.',
-      );
+      setRemoveError(err instanceof AuthApiError ? err.message : 'Não foi possível remover o participante.');
     } finally {
       setIsRemoving(false);
     }
@@ -308,11 +288,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
     setIsCancelling(true);
     setCancelError(null);
     try {
-      const updated = await cancelSharedTransaction(
-        cancelTarget.id,
-        cancelReason.trim() || null,
-        csrfToken,
-      );
+      const updated = await cancelSharedTransaction(cancelTarget.id, cancelReason.trim() || null, csrfToken);
       setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       setFeedback({
         intent: 'success',
@@ -323,9 +299,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       void loadData();
     } catch (err) {
       setCancelError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível cancelar a transação compartilhada.',
+        err instanceof AuthApiError ? err.message : 'Não foi possível cancelar a transação compartilhada.',
       );
     } finally {
       setIsCancelling(false);
@@ -338,8 +312,8 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         <div className={sharedStyles.headerText}>
           <h1 className={sharedStyles.pageTitle}>Compartilhadas</h1>
           <span className={sharedStyles.pageSubtitle}>
-            Gerencie convites pendentes, reconfirmações, histórico de alterações e suas cotas em
-            transações compartilhadas com privacidade garantida no servidor.
+            Gerencie convites pendentes, reconfirmações, histórico de alterações e suas cotas em transações
+            compartilhadas com privacidade garantida no servidor.
           </span>
         </div>
       </div>
@@ -347,9 +321,8 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
       {pendingReconfirmationCount > 0 && (
         <MessageBar intent="warning">
           <MessageBarBody>
-            Você possui <strong>{pendingReconfirmationCount}</strong> transação(ões) compartilhada(s)
-            alterada(s) após o aceite aguardando sua reconfirmação. Seu saldo anterior permanece
-            inalterado até você confirmar.
+            Você possui <strong>{pendingReconfirmationCount}</strong> transação(ões) compartilhada(s) alterada(s) após o
+            aceite aguardando sua reconfirmação. Seu saldo anterior permanece inalterado até você confirmar.
           </MessageBarBody>
         </MessageBar>
       )}
@@ -379,32 +352,26 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
               <span className={mergeClasses(sharedStyles.summaryValue, sharedStyles.summaryIncome)}>
                 {formatCentsBrl(totalReceivableCents)}
               </span>
-              <span className={sharedStyles.summaryNote}>
-                Cotas aceitas que outros participantes devem a você
-              </span>
+              <span className={sharedStyles.summaryNote}>Cotas aceitas que outros participantes devem a você</span>
             </div>
             <div className={sharedStyles.summaryCard}>
               <span className={sharedStyles.summaryLabel}>Total a pagar</span>
               <span className={mergeClasses(sharedStyles.summaryValue, sharedStyles.summaryExpense)}>
                 {formatCentsBrl(totalPayableCents)}
               </span>
-              <span className={sharedStyles.summaryNote}>
-                Cotas aceitas que você deve a outros participantes
-              </span>
+              <span className={sharedStyles.summaryNote}>Cotas aceitas que você deve a outros participantes</span>
             </div>
           </section>
 
           <section className={sharedStyles.listCard} aria-label="Saldos entre participantes">
             <div className={sharedStyles.headerRow}>
-              <span className={sharedStyles.rowTitle}>
-                Saldos entre participantes ({participantBalances.length})
-              </span>
+              <span className={sharedStyles.rowTitle}>Saldos entre participantes ({participantBalances.length})</span>
             </div>
 
             {participantBalances.length === 0 ? (
               <Body1 className={styles.emptyState}>
-                Nenhum saldo pendente entre participantes. Quando você dividir despesas ou receitas
-                aceitas, os valores a pagar e a receber aparecerão aqui.
+                Nenhum saldo pendente entre participantes. Quando você dividir despesas ou receitas aceitas, os valores
+                a pagar e a receber aparecerão aqui.
               </Body1>
             ) : (
               participantBalances.map((balance) => {
@@ -414,17 +381,12 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                     <div className={styles.cardBody}>
                       <div className={styles.badgesRow}>
                         <span className={sharedStyles.rowTitle}>{balance.counterpartyName}</span>
-                        <span
-                          className={
-                            isReceivable ? sharedStyles.infoBadge : sharedStyles.warningBadge
-                          }
-                        >
+                        <span className={isReceivable ? sharedStyles.infoBadge : sharedStyles.warningBadge}>
                           {isReceivable ? 'A receber' : 'A pagar'}
                         </span>
                       </div>
                       <span className={sharedStyles.rowMeta}>
-                        Saldo líquido:{' '}
-                        <strong>{formatCentsBrl(Math.abs(balance.netBalanceCents))}</strong>
+                        Saldo líquido: <strong>{formatCentsBrl(Math.abs(balance.netBalanceCents))}</strong>
                       </span>
                     </div>
                     <div className={styles.actionsRow}>
@@ -446,9 +408,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
           {settlementsList.length > 0 && (
             <section className={sharedStyles.listCard} aria-label="Histórico de acertos de contas">
               <div className={sharedStyles.headerRow}>
-                <span className={sharedStyles.rowTitle}>
-                  Acertos registrados ({settlementsList.length})
-                </span>
+                <span className={sharedStyles.rowTitle}>Acertos registrados ({settlementsList.length})</span>
               </div>
               {settlementsList.map((settlement) => (
                 <div key={settlement.id} className={sharedStyles.rowItem}>
@@ -459,9 +419,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                           ? `Pago para ${settlement.counterpartyName}`
                           : `Recebido de ${settlement.counterpartyName}`}
                       </span>
-                      <span className={sharedStyles.infoBadge}>
-                        {formatCentsBrl(settlement.amountCents)}
-                      </span>
+                      <span className={sharedStyles.infoBadge}>{formatCentsBrl(settlement.amountCents)}</span>
                     </div>
                     <span className={sharedStyles.rowMeta}>
                       Data: {formatIsoDateBr(settlement.settledOn)} · Minha conta:{' '}
@@ -474,11 +432,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                     </span>
                   </div>
                   <div className={styles.actionsRow}>
-                    <Button
-                      appearance="secondary"
-                      size="small"
-                      onClick={() => setLinkAccountSettlement(settlement)}
-                    >
+                    <Button appearance="secondary" size="small" onClick={() => setLinkAccountSettlement(settlement)}>
                       {settlement.myFinancialAccountId ? 'Alterar conta' : 'Vincular conta'}
                     </Button>
                   </div>
@@ -489,15 +443,13 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
 
           <section className={sharedStyles.listCard} aria-label="Convites pendentes">
             <div className={sharedStyles.headerRow}>
-              <span className={sharedStyles.rowTitle}>
-                Convites pendentes ({invitations.length})
-              </span>
+              <span className={sharedStyles.rowTitle}>Convites pendentes ({invitations.length})</span>
             </div>
 
             {invitations.length === 0 ? (
               <Body1 className={styles.emptyState}>
-                Nenhum convite pendente no momento. Transações compartilhadas por outras pessoas
-                aparecem aqui antes de impactarem sua visão financeira.
+                Nenhum convite pendente no momento. Transações compartilhadas por outras pessoas aparecem aqui antes de
+                impactarem sua visão financeira.
               </Body1>
             ) : (
               invitations.map((inv) => (
@@ -505,16 +457,11 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                   <div className={styles.cardBody}>
                     <div className={styles.badgesRow}>
                       <span className={sharedStyles.rowTitle}>{inv.description}</span>
-                      <span className={sharedStyles.infoBadge}>
-                        {PARTICIPANT_ROLE_LABELS[inv.role]}
-                      </span>
-                      <span className={sharedStyles.warningBadge}>
-                        {VISIBILITY_SCOPE_LABELS[inv.visibilityScope]}
-                      </span>
+                      <span className={sharedStyles.infoBadge}>{PARTICIPANT_ROLE_LABELS[inv.role]}</span>
+                      <span className={sharedStyles.warningBadge}>{VISIBILITY_SCOPE_LABELS[inv.visibilityScope]}</span>
                     </div>
                     <span className={sharedStyles.rowMeta}>
-                      Compartilhado por {inv.sharedBy.name} • Data:{' '}
-                      {formatIsoDateBr(inv.occurredOn)} • Sua cota:{' '}
+                      Compartilhado por {inv.sharedBy.name} • Data: {formatIsoDateBr(inv.occurredOn)} • Sua cota:{' '}
                       <strong>{formatCentsBrl(inv.myShareAmountCents)}</strong>
                       {inv.visibilityScope === 'full'
                         ? ` • Total: ${formatCentsBrl(inv.totalAmountCents)} (${SPLIT_RULE_LABELS[inv.splitRule]})`
@@ -525,8 +472,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                       <div className={styles.participantsList}>
                         {inv.participants.map((p) => (
                           <span key={p.shareId} className={styles.participantChip}>
-                            {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} •{' '}
-                            {formatCentsBrl(p.shareAmountCents)})
+                            {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} • {formatCentsBrl(p.shareAmountCents)})
                           </span>
                         ))}
                       </div>
@@ -560,48 +506,34 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
 
           <section className={sharedStyles.listCard} aria-label="Transações compartilhadas">
             <div className={sharedStyles.headerRow}>
-              <span className={sharedStyles.rowTitle}>
-                Transações compartilhadas ({sharedTransactions.length})
-              </span>
+              <span className={sharedStyles.rowTitle}>Transações compartilhadas ({sharedTransactions.length})</span>
             </div>
 
             {sharedTransactions.length === 0 ? (
               <Body1 className={styles.emptyState}>
-                Nenhuma transação compartilhada ativa. Você pode compartilhar qualquer receita ou
-                despesa na tela de Transações.
+                Nenhuma transação compartilhada ativa. Você pode compartilhar qualquer receita ou despesa na tela de
+                Transações.
               </Body1>
             ) : (
               sharedTransactions.map((tx) => {
                 const isCancelled = tx.cancelledAt !== null;
-                const needsReconfirm =
-                  !isCancelled && tx.myShare.invitationStatus === 'pending_reconfirmation';
+                const needsReconfirm = !isCancelled && tx.myShare.invitationStatus === 'pending_reconfirmation';
                 const canEditShared =
-                  !isCancelled &&
-                  !needsReconfirm &&
-                  (tx.viewerRole === 'owner' || tx.viewerRole === 'editor');
+                  !isCancelled && !needsReconfirm && (tx.viewerRole === 'owner' || tx.viewerRole === 'editor');
                 const myCatName = tx.myShare.categoryId
                   ? (categoryNameById.get(tx.myShare.categoryId) ?? 'Categoria')
                   : 'Sem categoria';
 
                 return (
-                  <div
-                    key={tx.id}
-                    className={`${sharedStyles.rowItem} ${isCancelled ? styles.cancelledRow : ''}`}
-                  >
+                  <div key={tx.id} className={`${sharedStyles.rowItem} ${isCancelled ? styles.cancelledRow : ''}`}>
                     <div className={styles.cardBody}>
                       <div className={styles.badgesRow}>
                         <span className={sharedStyles.rowTitle}>{tx.description}</span>
-                        <span className={sharedStyles.infoBadge}>
-                          {PARTICIPANT_ROLE_LABELS[tx.viewerRole]}
-                        </span>
+                        <span className={sharedStyles.infoBadge}>{PARTICIPANT_ROLE_LABELS[tx.viewerRole]}</span>
                         {tx.visibilityScope === 'restricted' && (
                           <span className={sharedStyles.warningBadge}>Visão restrita</span>
                         )}
-                        {needsReconfirm && (
-                          <span className={sharedStyles.warningBadge}>
-                            Aguardando reconfirmação
-                          </span>
-                        )}
+                        {needsReconfirm && <span className={sharedStyles.warningBadge}>Aguardando reconfirmação</span>}
                         {isCancelled && <span className={styles.cancelledBadge}>Cancelada</span>}
                       </div>
 
@@ -617,15 +549,11 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                       {needsReconfirm && (
                         <MessageBar intent="warning">
                           <MessageBarBody>
-                            O valor ou a divisão foi alterado após o aceite. Cota anterior
-                            confirmada:{' '}
+                            O valor ou a divisão foi alterado após o aceite. Cota anterior confirmada:{' '}
                             <strong>
-                              {formatCentsBrl(
-                                tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents,
-                              )}
+                              {formatCentsBrl(tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents)}
                             </strong>{' '}
-                            → Nova cota proposta:{' '}
-                            <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>.
+                            → Nova cota proposta: <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>.
                           </MessageBarBody>
                         </MessageBar>
                       )}
@@ -636,28 +564,23 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                           <>
                             Sua cota confirmada:{' '}
                             <strong>
-                              {formatCentsBrl(
-                                tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents,
-                              )}
+                              {formatCentsBrl(tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents)}
                             </strong>{' '}
                             (nova proposta: {formatCentsBrl(tx.myShare.shareAmountCents)})
                           </>
                         ) : (
                           <>
-                            Sua cota:{' '}
-                            <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>
+                            Sua cota: <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>
                             {(tx.myShare.refundedShareAmountCents ?? 0) > 0 ? (
                               <>
                                 {' '}
-                                (estorno: -{formatCentsBrl(tx.myShare.refundedShareAmountCents!)} ·
-                                líquido:{' '}
+                                (estorno: -{formatCentsBrl(tx.myShare.refundedShareAmountCents!)} · líquido:{' '}
                                 <strong>
                                   {formatCentsBrl(
                                     tx.myShare.netShareAmountCents ??
                                       Math.max(
                                         0,
-                                        tx.myShare.shareAmountCents -
-                                          (tx.myShare.refundedShareAmountCents ?? 0),
+                                        tx.myShare.shareAmountCents - (tx.myShare.refundedShareAmountCents ?? 0),
                                       ),
                                   )}
                                 </strong>
@@ -715,9 +638,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                           disabled={reconfirmingId === tx.id}
                           onClick={() => void handleReconfirm(tx)}
                         >
-                          {reconfirmingId === tx.id
-                            ? 'Confirmando...'
-                            : 'Reconfirmar alteração'}
+                          {reconfirmingId === tx.id ? 'Confirmando...' : 'Reconfirmar alteração'}
                         </Button>
                       )}
                       <Button
@@ -778,9 +699,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         csrfToken={csrfToken}
         onClose={() => setMyShareTarget(null)}
         onSaved={(updated) => {
-          setSharedTransactions((prev) =>
-            prev.map((item) => (item.id === updated.id ? updated : item)),
-          );
+          setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
           setFeedback({
             intent: 'success',
             message: 'Sua categoria e notas privadas foram atualizadas.',
@@ -793,9 +712,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
         csrfToken={csrfToken}
         onClose={() => setEditTarget(null)}
         onSaved={(updated) => {
-          setSharedTransactions((prev) =>
-            prev.map((item) => (item.id === updated.id ? updated : item)),
-          );
+          setSharedTransactions((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
           setFeedback({
             intent: 'success',
             message: 'Campos compartilhados atualizados com sucesso.',
@@ -853,31 +770,21 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                     </MessageBar>
                   )}
                   <Body1>
-                    Deseja remover{' '}
-                    <strong>{removeTarget.participant.displayName}</strong> da transação{' '}
+                    Deseja remover <strong>{removeTarget.participant.displayName}</strong> da transação{' '}
                     <strong>&ldquo;{removeTarget.transaction.description}&rdquo;</strong>?
                   </Body1>
                   <Body1 className={styles.emptyState}>
-                    O acesso do participante à transação e ao histórico será revogado imediatamente
-                    e a divisão restante será recalculada atomicamente (bloqueado se já existir
-                    acerto vinculado).
+                    O acesso do participante à transação e ao histórico será revogado imediatamente e a divisão restante
+                    será recalculada atomicamente (bloqueado se já existir acerto vinculado).
                   </Body1>
                 </div>
               )}
             </DialogContent>
             <DialogActions>
-              <Button
-                appearance="secondary"
-                disabled={isRemoving}
-                onClick={() => setRemoveTarget(null)}
-              >
+              <Button appearance="secondary" disabled={isRemoving} onClick={() => setRemoveTarget(null)}>
                 Voltar
               </Button>
-              <Button
-                appearance="primary"
-                disabled={isRemoving}
-                onClick={() => void handleConfirmRemoveParticipant()}
-              >
+              <Button appearance="primary" disabled={isRemoving} onClick={() => void handleConfirmRemoveParticipant()}>
                 {isRemoving ? 'Removendo...' : 'Confirmar remoção'}
               </Button>
             </DialogActions>
@@ -903,8 +810,8 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
                     </MessageBar>
                   )}
                   <Body1>
-                    O cancelamento lógico notifica todos os participantes, registra o evento no
-                    histórico imutável e preserva eventuais acertos de contas já realizados.
+                    O cancelamento lógico notifica todos os participantes, registra o evento no histórico imutável e
+                    preserva eventuais acertos de contas já realizados.
                   </Body1>
                   <Field label="Motivo do cancelamento (opcional)">
                     <Input
@@ -918,11 +825,7 @@ export function SharedTransactionsPage({ csrfToken }: SharedTransactionsPageProp
               )}
             </DialogContent>
             <DialogActions>
-              <Button
-                appearance="secondary"
-                disabled={isCancelling}
-                onClick={() => setCancelTarget(null)}
-              >
+              <Button appearance="secondary" disabled={isCancelling} onClick={() => setCancelTarget(null)}>
                 Voltar
               </Button>
               <Button

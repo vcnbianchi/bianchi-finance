@@ -72,26 +72,11 @@ describe('Auth Module — Application Use Cases (unit, in-memory)', () => {
       tokenService,
       eventBus,
       clock,
-      register: new RegisterUserUseCase(
-        userRepo,
-        sessionRepo,
-        hasher,
-        tokenService,
-        passthroughUow,
-        eventBus,
-        clock,
-      ),
+      register: new RegisterUserUseCase(userRepo, sessionRepo, hasher, tokenService, passthroughUow, eventBus, clock),
       login: new LoginUserUseCase(userRepo, sessionRepo, hasher, tokenService, clock),
       logout: new LogoutUserUseCase(sessionRepo),
       authenticate: new AuthenticateSessionUseCase(sessionRepo, userRepo, tokenService, clock),
-      deleteAccount: new DeleteAccountUseCase(
-        userRepo,
-        sessionRepo,
-        hasher,
-        passthroughUow,
-        eventBus,
-        clock,
-      ),
+      deleteAccount: new DeleteAccountUseCase(userRepo, sessionRepo, hasher, passthroughUow, eventBus, clock),
     };
   }
 
@@ -151,9 +136,7 @@ describe('Auth Module — Application Use Cases (unit, in-memory)', () => {
 
     expect(login.sessionToken).not.toBe(reg.sessionToken);
     expect(await ctx.authenticate.execute({ rawSessionToken: reg.sessionToken })).toBeNull();
-    expect((await ctx.authenticate.execute({ rawSessionToken: login.sessionToken }))?.user.id).toBe(
-      reg.user.id,
-    );
+    expect((await ctx.authenticate.execute({ rawSessionToken: login.sessionToken }))?.user.id).toBe(reg.user.id);
   });
 
   it('rejects and deletes idle-expired and absolute-TTL-expired sessions', async () => {
@@ -188,12 +171,9 @@ describe('Auth Module — Application Use Cases (unit, in-memory)', () => {
     });
 
     const deletionEvents: AccountDeletionRequestedEvent[] = [];
-    ctx.eventBus.subscribe<AccountDeletionRequestedEvent>(
-      ACCOUNT_DELETION_REQUESTED_EVENT,
-      async (event) => {
-        deletionEvents.push(event);
-      },
-    );
+    ctx.eventBus.subscribe<AccountDeletionRequestedEvent>(ACCOUNT_DELETION_REQUESTED_EVENT, async (event) => {
+      deletionEvents.push(event);
+    });
 
     await expect(
       ctx.deleteAccount.execute({ actorUserId: reg.user.id, password: 'WrongPassword!' }),

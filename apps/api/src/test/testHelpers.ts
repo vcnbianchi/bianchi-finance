@@ -10,10 +10,7 @@ export interface TestActor {
   mutationHeaders: Record<string, string>;
 }
 
-export function extractCookieValue(
-  setCookieHeader: string | string[] | undefined,
-  name: string,
-): string {
+export function extractCookieValue(setCookieHeader: string | string[] | undefined, name: string): string {
   const headers = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader ?? ''];
   for (const header of headers) {
     const match = header.match(new RegExp(`^${name}=([^;]+)`));
@@ -90,10 +87,7 @@ export function buildMultipartPayload(params: {
 
   for (const [key, value] of Object.entries(params.fields ?? {})) {
     chunks.push(
-      Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`,
-        'utf8',
-      ),
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`, 'utf8'),
     );
   }
 

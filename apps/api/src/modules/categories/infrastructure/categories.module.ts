@@ -9,10 +9,7 @@ import {
   UNIT_OF_WORK,
 } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
-import {
-  CategoryUsageRegistry,
-  type CategoryUsageProvider,
-} from '../application/ports/categoryPort.js';
+import { CategoryUsageRegistry, type CategoryUsageProvider } from '../application/ports/categoryPort.js';
 import {
   ArchiveCategoryUseCase,
   CategoryQueryService,
@@ -27,11 +24,7 @@ import {
 import type { CategoryRepository } from '../domain/repositories/categoryRepository.js';
 import { CategoriesController } from '../presentation/controllers/categories.controller.js';
 import { CategoriesEventSubscriber } from './categoriesEventSubscriber.js';
-import {
-  CATEGORY_PORT,
-  CATEGORY_REPOSITORY,
-  CATEGORY_USAGE_REGISTRY,
-} from './categoriesTokens.js';
+import { CATEGORY_PORT, CATEGORY_REPOSITORY, CATEGORY_USAGE_REGISTRY } from './categoriesTokens.js';
 import { DrizzleCategoryRepository } from './repositories/drizzleCategoryRepository.js';
 
 @Module({
@@ -52,20 +45,17 @@ import { DrizzleCategoryRepository } from './repositories/drizzleCategoryReposit
     {
       provide: SeedDefaultCategoriesUseCase,
       inject: [CATEGORY_REPOSITORY, CLOCK],
-      useFactory: (repo: CategoryRepository, clock: Clock) =>
-        new SeedDefaultCategoriesUseCase(repo, clock),
+      useFactory: (repo: CategoryRepository, clock: Clock) => new SeedDefaultCategoriesUseCase(repo, clock),
     },
     {
       provide: ListCategoriesUseCase,
       inject: [CATEGORY_REPOSITORY, CATEGORY_USAGE_REGISTRY],
-      useFactory: (repo: CategoryRepository, usage: CategoryUsageProvider) =>
-        new ListCategoriesUseCase(repo, usage),
+      useFactory: (repo: CategoryRepository, usage: CategoryUsageProvider) => new ListCategoriesUseCase(repo, usage),
     },
     {
       provide: CreateCategoryUseCase,
       inject: [CATEGORY_REPOSITORY, CLOCK],
-      useFactory: (repo: CategoryRepository, clock: Clock) =>
-        new CreateCategoryUseCase(repo, clock),
+      useFactory: (repo: CategoryRepository, clock: Clock) => new CreateCategoryUseCase(repo, clock),
     },
     {
       provide: RenameCategoryUseCase,

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findBestDuplicateCandidate } from './domain/services/duplicateMatcher.js';
-import {
-  DocumentExtractionError,
-  validateExtractionOutput,
-} from './domain/services/extractorValidation.js';
+import { DocumentExtractionError, validateExtractionOutput } from './domain/services/extractorValidation.js';
 import { parseFinancialLinesFromText } from './infrastructure/adapters/deterministicPdfExtractor.js';
 
 describe('ImportBatches Module — Pure Domain Services & Extractor (unit)', () => {

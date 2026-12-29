@@ -30,11 +30,7 @@ export async function navigateSidebar(page: Page, label: string): Promise<void> 
     .click();
 }
 
-export async function selectDropdownOption(
-  page: Page,
-  combobox: Locator,
-  optionLabel: string | RegExp,
-): Promise<void> {
+export async function selectDropdownOption(page: Page, combobox: Locator, optionLabel: string | RegExp): Promise<void> {
   await combobox.click();
   await page.getByRole('option', { name: optionLabel }).first().click();
 }

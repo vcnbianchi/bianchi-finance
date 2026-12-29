@@ -1,8 +1,4 @@
-import {
-  formatCentsBrl,
-  formatIsoDateBr,
-  type InstallmentPurchaseDetailResponse,
-} from '@bianchi-finance/shared';
+import { formatCentsBrl, formatIsoDateBr, type InstallmentPurchaseDetailResponse } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
@@ -20,10 +16,7 @@ import {
 } from '@fluentui/react-components';
 import { DeleteRegular, DismissRegular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
-import {
-  deleteInstallmentPurchase,
-  getInstallmentPurchase,
-} from '../../services/ledgerClient.js';
+import { deleteInstallmentPurchase, getInstallmentPurchase } from '../../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 import { STATEMENT_STATUS_LABELS } from './transactionMetadata.js';
 
@@ -155,9 +148,7 @@ export function InstallmentPurchaseDetailsDialog({
       .catch((error: unknown) => {
         if (!active) return;
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setErrorMessage(
-          error instanceof Error ? error.message : 'Erro ao carregar detalhes do parcelamento.',
-        );
+        setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar detalhes do parcelamento.');
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -181,9 +172,7 @@ export function InstallmentPurchaseDetailsDialog({
         await onDeleted(cardId);
       }
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Erro ao excluir compra parcelada.',
-      );
+      setErrorMessage(error instanceof Error ? error.message : 'Erro ao excluir compra parcelada.');
     } finally {
       setIsDeleting(false);
     }
@@ -194,14 +183,7 @@ export function InstallmentPurchaseDetailsDialog({
       <DialogSurface className={sharedStyles.dialogSurface}>
         <DialogBody>
           <DialogTitle
-            action={
-              <Button
-                appearance="subtle"
-                aria-label="Fechar"
-                icon={<DismissRegular />}
-                onClick={onClose}
-              />
-            }
+            action={<Button appearance="subtle" aria-label="Fechar" icon={<DismissRegular />} onClick={onClose} />}
           >
             Detalhes da Compra Parcelada
           </DialogTitle>
@@ -222,9 +204,7 @@ export function InstallmentPurchaseDetailsDialog({
                   <div className={styles.summaryBox}>
                     <div className={styles.summaryItem}>
                       <span className={styles.summaryLabel}>Descrição</span>
-                      <span className={styles.summaryValue}>
-                        {detail.installmentPurchase.description}
-                      </span>
+                      <span className={styles.summaryValue}>{detail.installmentPurchase.description}</span>
                     </div>
                     <div className={styles.summaryItem}>
                       <span className={styles.summaryLabel}>Valor total</span>
@@ -244,8 +224,7 @@ export function InstallmentPurchaseDetailsDialog({
                       <span className={styles.summaryValue}>
                         {cardNameById?.get(detail.installmentPurchase.creditCardId) ?? 'Cartão'} ·{' '}
                         {detail.installmentPurchase.categoryId
-                          ? (categoryNameById?.get(detail.installmentPurchase.categoryId) ??
-                            'Categoria')
+                          ? (categoryNameById?.get(detail.installmentPurchase.categoryId) ?? 'Categoria')
                           : 'Sem categoria'}
                       </span>
                     </div>
@@ -267,15 +246,13 @@ export function InstallmentPurchaseDetailsDialog({
                               Parcela {item.installmentNumber}/{item.totalInstallments}
                             </div>
                             <div className={sharedStyles.rowMeta}>
-                              Fatura {String(item.referenceMonth).padStart(2, '0')}/
-                              {item.referenceYear} · Vence {formatIsoDateBr(item.dueDate)}
+                              Fatura {String(item.referenceMonth).padStart(2, '0')}/{item.referenceYear} · Vence{' '}
+                              {formatIsoDateBr(item.dueDate)}
                             </div>
                           </div>
 
                           <div className={styles.installmentRight}>
-                            <span className={sharedStyles.rowTitle}>
-                              {formatCentsBrl(item.amountCents)}
-                            </span>
+                            <span className={sharedStyles.rowTitle}>{formatCentsBrl(item.amountCents)}</span>
                             <span
                               className={mergeClasses(
                                 styles.statusBadge,
@@ -294,9 +271,8 @@ export function InstallmentPurchaseDetailsDialog({
                   {confirmingDelete ? (
                     <MessageBar intent="warning">
                       <MessageBarBody>
-                        Excluir esta compra parcelada removerá todas as{' '}
-                        {detail.installmentPurchase.totalInstallments} parcelas das respectivas
-                        faturas. Deseja confirmar?
+                        Excluir esta compra parcelada removerá todas as {detail.installmentPurchase.totalInstallments}{' '}
+                        parcelas das respectivas faturas. Deseja confirmar?
                       </MessageBarBody>
                     </MessageBar>
                   ) : null}
@@ -308,11 +284,7 @@ export function InstallmentPurchaseDetailsDialog({
           </DialogContent>
           <DialogActions>
             {detail && !confirmingDelete ? (
-              <Button
-                appearance="secondary"
-                icon={<DeleteRegular />}
-                onClick={() => setConfirmingDelete(true)}
-              >
+              <Button appearance="secondary" icon={<DeleteRegular />} onClick={() => setConfirmingDelete(true)}>
                 Excluir compra parcelada
               </Button>
             ) : null}

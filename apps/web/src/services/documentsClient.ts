@@ -13,9 +13,7 @@ import { buildCsrfHeaders, parseApiErrorResponse, requestJson } from './httpClie
 
 const OBJECT_URL_REVOKE_DELAY_MS = 10_000;
 
-export async function listImportedDocuments(
-  signal?: AbortSignal,
-): Promise<ImportedDocumentDto[]> {
+export async function listImportedDocuments(signal?: AbortSignal): Promise<ImportedDocumentDto[]> {
   const data = await requestJson<{ documents: ImportedDocumentDto[] }>('/imported-documents', {
     signal,
   });
@@ -51,10 +49,7 @@ export async function downloadImportedDocument(id: string, filename: string): Pr
   });
 
   if (!response.ok) {
-    throw await parseApiErrorResponse(
-      response,
-      `Não foi possível baixar o documento (${response.status}).`,
-    );
+    throw await parseApiErrorResponse(response, `Não foi possível baixar o documento (${response.status}).`);
   }
 
   const blob = await response.blob();
@@ -70,10 +65,7 @@ export async function downloadImportedDocument(id: string, filename: string): Pr
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), OBJECT_URL_REVOKE_DELAY_MS);
 }
 
-export async function deleteImportedDocument(
-  id: string,
-  csrfTokenOverride?: string | null,
-): Promise<void> {
+export async function deleteImportedDocument(id: string, csrfTokenOverride?: string | null): Promise<void> {
   await requestJson<void>(`/imported-documents/${id}`, {
     method: 'DELETE',
     csrfTokenOverride,
@@ -95,19 +87,14 @@ export async function createImportBatch(
   });
 }
 
-export async function listImportBatches(
-  signal?: AbortSignal,
-): Promise<ImportBatchSummaryDto[]> {
+export async function listImportBatches(signal?: AbortSignal): Promise<ImportBatchSummaryDto[]> {
   const data = await requestJson<{ batches: ImportBatchSummaryDto[] }>('/import-batches', {
     signal,
   });
   return data.batches;
 }
 
-export async function getImportBatchDetail(
-  batchId: string,
-  signal?: AbortSignal,
-): Promise<ImportBatchDetailDto> {
+export async function getImportBatchDetail(batchId: string, signal?: AbortSignal): Promise<ImportBatchDetailDto> {
   return requestJson<ImportBatchDetailDto>(`/import-batches/${batchId}`, { signal });
 }
 
@@ -129,14 +116,11 @@ export async function updateImportBatchItem(
   patch: UpdateImportBatchItemInput,
   csrfTokenOverride?: string | null,
 ): Promise<ImportBatchItemDto> {
-  const data = await requestJson<{ item: ImportBatchItemDto }>(
-    `/import-batches/${batchId}/items/${itemId}`,
-    {
-      method: 'PATCH',
-      body: patch,
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson<{ item: ImportBatchItemDto }>(`/import-batches/${batchId}/items/${itemId}`, {
+    method: 'PATCH',
+    body: patch,
+    csrfTokenOverride,
+  });
   return data.item;
 }
 
@@ -156,13 +140,10 @@ export async function cancelImportBatch(
   batchId: string,
   csrfTokenOverride?: string | null,
 ): Promise<ImportBatchSummaryDto> {
-  const data = await requestJson<{ batch: ImportBatchSummaryDto }>(
-    `/import-batches/${batchId}/cancel`,
-    {
-      method: 'POST',
-      body: {},
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson<{ batch: ImportBatchSummaryDto }>(`/import-batches/${batchId}/cancel`, {
+    method: 'POST',
+    body: {},
+    csrfTokenOverride,
+  });
   return data.batch;
 }

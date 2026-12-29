@@ -122,9 +122,7 @@ export function ExpenseAdjustmentDialog({
       transaction.netAmountCents ??
       Math.max(
         0,
-        transaction.amountCents -
-          (transaction.refundedAmountCents ?? 0) -
-          (transaction.reimbursedAmountCents ?? 0),
+        transaction.amountCents - (transaction.refundedAmountCents ?? 0) - (transaction.reimbursedAmountCents ?? 0),
       );
     setAmountInput(formatCentsForInput(remaining));
 
@@ -138,9 +136,7 @@ export function ExpenseAdjustmentDialog({
         if (err instanceof DOMException && err.name === 'AbortError') return;
         if (!controller.signal.aborted) {
           setLoadError(
-            err instanceof AuthApiError
-              ? err.message
-              : 'Não foi possível carregar os ajustes já registrados.',
+            err instanceof AuthApiError ? err.message : 'Não foi possível carregar os ajustes já registrados.',
           );
         }
       })
@@ -153,12 +149,8 @@ export function ExpenseAdjustmentDialog({
 
   const totals = useMemo(() => {
     if (!transaction) return { refunded: 0, reimbursed: 0, remaining: 0 };
-    const refunded = adjustments
-      .filter((a) => a.kind === 'refund')
-      .reduce((sum, a) => sum + a.amountCents, 0);
-    const reimbursed = adjustments
-      .filter((a) => a.kind === 'reimbursement')
-      .reduce((sum, a) => sum + a.amountCents, 0);
+    const refunded = adjustments.filter((a) => a.kind === 'refund').reduce((sum, a) => sum + a.amountCents, 0);
+    const reimbursed = adjustments.filter((a) => a.kind === 'reimbursement').reduce((sum, a) => sum + a.amountCents, 0);
     return {
       refunded,
       reimbursed,
@@ -170,13 +162,10 @@ export function ExpenseAdjustmentDialog({
     setKind(nextKind);
     setError(null);
     if (transaction) {
-      setDescription(
-        `${EXPENSE_ADJUSTMENT_KIND_LABELS[nextKind]} — ${transaction.description}`,
-      );
+      setDescription(`${EXPENSE_ADJUSTMENT_KIND_LABELS[nextKind]} — ${transaction.description}`);
     }
     if (nextKind === 'reimbursement') {
-      const defaultAcc =
-        transaction?.financialAccountId ?? activeAccounts[0]?.id ?? '';
+      const defaultAcc = transaction?.financialAccountId ?? activeAccounts[0]?.id ?? '';
       setDestinationKey(defaultAcc ? `account:${defaultAcc}` : '');
     } else {
       setDestinationKey('original');
@@ -185,9 +174,7 @@ export function ExpenseAdjustmentDialog({
 
   const destinationLabel = useMemo(() => {
     if (destinationKey === 'original' && kind === 'refund') {
-      return transaction?.statementId
-        ? 'Mesma fatura do cartão original'
-        : 'Mesma conta financeira original';
+      return transaction?.statementId ? 'Mesma fatura do cartão original' : 'Mesma conta financeira original';
     }
     if (destinationKey.startsWith('account:')) {
       const id = destinationKey.slice('account:'.length);
@@ -255,11 +242,7 @@ export function ExpenseAdjustmentDialog({
       await onSaved(affectedCards);
       onClose();
     } catch (err) {
-      setError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível registrar o estorno/reembolso.',
-      );
+      setError(err instanceof AuthApiError ? err.message : 'Não foi possível registrar o estorno/reembolso.');
     } finally {
       setIsSaving(false);
     }
@@ -336,36 +319,21 @@ export function ExpenseAdjustmentDialog({
                       </Field>
 
                       <Field label="Valor (BRL)">
-                        <Input
-                          value={amountInput}
-                          onChange={(_e, data) => setAmountInput(data.value)}
-                        />
+                        <Input value={amountInput} onChange={(_e, data) => setAmountInput(data.value)} />
                       </Field>
                     </div>
 
                     <Field label="Descrição">
-                      <Input
-                        value={description}
-                        maxLength={200}
-                        onChange={(_e, data) => setDescription(data.value)}
-                      />
+                      <Input value={description} maxLength={200} onChange={(_e, data) => setDescription(data.value)} />
                     </Field>
 
                     <div className={sharedStyles.twoColGrid}>
                       <Field label="Data">
-                        <Input
-                          type="date"
-                          value={occurredOn}
-                          onChange={(_e, data) => setOccurredOn(data.value)}
-                        />
+                        <Input type="date" value={occurredOn} onChange={(_e, data) => setOccurredOn(data.value)} />
                       </Field>
 
                       <Field
-                        label={
-                          kind === 'refund'
-                            ? 'Onde o estorno foi creditado'
-                            : 'Conta financeira do reembolso'
-                        }
+                        label={kind === 'refund' ? 'Onde o estorno foi creditado' : 'Conta financeira do reembolso'}
                       >
                         <Dropdown
                           className={sharedStyles.fullWidthControl}
@@ -375,14 +343,13 @@ export function ExpenseAdjustmentDialog({
                             if (data.optionValue) setDestinationKey(data.optionValue);
                           }}
                         >
-                          {kind === 'refund' &&
-                            (transaction.statementId || transaction.financialAccountId) && (
-                              <Option value="original">
-                                {transaction.statementId
-                                  ? 'Mesma fatura do cartão original'
-                                  : 'Mesma conta financeira original'}
-                              </Option>
-                            )}
+                          {kind === 'refund' && (transaction.statementId || transaction.financialAccountId) && (
+                            <Option value="original">
+                              {transaction.statementId
+                                ? 'Mesma fatura do cartão original'
+                                : 'Mesma conta financeira original'}
+                            </Option>
+                          )}
                           {activeAccounts.map((acc) => (
                             <Option key={acc.id} value={`account:${acc.id}`}>
                               {`Conta: ${acc.name}`}
@@ -410,8 +377,8 @@ export function ExpenseAdjustmentDialog({
                     {adjustments.map((adj) => (
                       <div key={adj.id} className={styles.historyItem}>
                         <span>
-                          <strong>{EXPENSE_ADJUSTMENT_KIND_LABELS[adj.kind]}</strong> ·{' '}
-                          {adj.description} ({formatIsoDateBr(adj.occurredOn)})
+                          <strong>{EXPENSE_ADJUSTMENT_KIND_LABELS[adj.kind]}</strong> · {adj.description} (
+                          {formatIsoDateBr(adj.occurredOn)})
                         </span>
                         <strong>-{formatCentsBrl(adj.amountCents)}</strong>
                       </div>

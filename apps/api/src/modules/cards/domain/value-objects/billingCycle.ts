@@ -34,8 +34,7 @@ function buildStatementCycle(
   dueDay: number,
 ): StatementCycleInfo {
   const closingDate = clampDayToMonth(closingPeriod.year, closingPeriod.month, closingDay);
-  const duePeriod =
-    dueDay >= closingDay ? closingPeriod : shiftYearMonth(closingPeriod, 1);
+  const duePeriod = dueDay >= closingDay ? closingPeriod : shiftYearMonth(closingPeriod, 1);
   const dueDate = clampDayToMonth(duePeriod.year, duePeriod.month, dueDay);
 
   return {
@@ -74,10 +73,7 @@ export class BillingCycle {
       throw new ValidationError(`Data inválida: ${purchaseIsoDate}`, 'INVALID_DATE');
     }
 
-    const [purchaseYear, purchaseMonth] = purchaseIsoDate.split('-').map(Number) as [
-      number,
-      number,
-    ];
+    const [purchaseYear, purchaseMonth] = purchaseIsoDate.split('-').map(Number) as [number, number];
     const closingInPurchaseMonth = clampDayToMonth(purchaseYear, purchaseMonth, this.closingDay);
     const closingPeriod =
       purchaseIsoDate <= closingInPurchaseMonth
@@ -87,10 +83,7 @@ export class BillingCycle {
     return buildStatementCycle(closingPeriod, this.closingDay, this.dueDay);
   }
 
-  public resolveInstallmentSchedule(
-    purchaseIsoDate: string,
-    totalInstallments: number,
-  ): InstallmentScheduleEntry[] {
+  public resolveInstallmentSchedule(purchaseIsoDate: string, totalInstallments: number): InstallmentScheduleEntry[] {
     if (!Number.isInteger(totalInstallments) || totalInstallments < 2) {
       throw new ValidationError(
         'Total de parcelas deve ser um número inteiro maior ou igual a 2.',
@@ -99,21 +92,18 @@ export class BillingCycle {
     }
 
     const firstCycle = this.resolveCycleForDate(purchaseIsoDate);
-    const [purchaseYear, purchaseMonth, purchaseDay] = purchaseIsoDate
-      .split('-')
-      .map(Number) as [number, number, number];
-    const [firstClosingYear, firstClosingMonth] = firstCycle.closingDate
-      .split('-')
-      .map(Number) as [number, number];
+    const [purchaseYear, purchaseMonth, purchaseDay] = purchaseIsoDate.split('-').map(Number) as [
+      number,
+      number,
+      number,
+    ];
+    const [firstClosingYear, firstClosingMonth] = firstCycle.closingDate.split('-').map(Number) as [number, number];
 
     const entries: InstallmentScheduleEntry[] = [];
     for (let offset = 0; offset < totalInstallments; offset += 1) {
       const occurredPeriod = shiftYearMonth({ year: purchaseYear, month: purchaseMonth }, offset);
       const occurredOn = clampDayToMonth(occurredPeriod.year, occurredPeriod.month, purchaseDay);
-      const closingPeriod = shiftYearMonth(
-        { year: firstClosingYear, month: firstClosingMonth },
-        offset,
-      );
+      const closingPeriod = shiftYearMonth({ year: firstClosingYear, month: firstClosingMonth }, offset);
 
       entries.push({
         installmentNumber: offset + 1,
@@ -140,8 +130,5 @@ export function resolveInstallmentSchedule(
   dueDay: number,
   totalInstallments: number,
 ): InstallmentScheduleEntry[] {
-  return BillingCycle.create(closingDay, dueDay).resolveInstallmentSchedule(
-    purchaseIsoDate,
-    totalInstallments,
-  );
+  return BillingCycle.create(closingDay, dueDay).resolveInstallmentSchedule(purchaseIsoDate, totalInstallments);
 }

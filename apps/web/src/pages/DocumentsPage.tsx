@@ -37,15 +37,7 @@ import {
   DocumentPdfRegular,
   DocumentSearchRegular,
 } from '@fluentui/react-icons';
-import {
-  type ChangeEvent,
-  type FormEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImportBatchReviewPanel } from '../components/documents/ImportBatchReviewPanel.js';
 import {
   destinationToIds,
@@ -215,11 +207,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
       setCreditCards(cardList);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setLoadError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível carregar os documentos enviados.',
-      );
+      setLoadError(err instanceof AuthApiError ? err.message : 'Não foi possível carregar os documentos enviados.');
     } finally {
       if (!signal?.aborted) {
         setIsLoading(false);
@@ -300,10 +288,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     setIsUploading(true);
     setFeedback(null);
     try {
-      const result = await uploadImportedDocument(
-        { file: selectedFile, documentType },
-        csrfToken,
-      );
+      const result = await uploadImportedDocument({ file: selectedFile, documentType }, csrfToken);
       if (loadError) {
         void loadData();
       } else {
@@ -328,10 +313,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message:
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível enviar o documento PDF.',
+        message: err instanceof AuthApiError ? err.message : 'Não foi possível enviar o documento PDF.',
       });
     } finally {
       setIsUploading(false);
@@ -356,10 +338,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message:
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível extrair os lançamentos do documento.',
+        message: err instanceof AuthApiError ? err.message : 'Não foi possível extrair os lançamentos do documento.',
       });
     } finally {
       setExtractingDocId(null);
@@ -376,9 +355,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
       setFeedback({
         intent: 'error',
         message:
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível abrir os detalhes do lote de importação.',
+          err instanceof AuthApiError ? err.message : 'Não foi possível abrir os detalhes do lote de importação.',
       });
     } finally {
       setOpeningBatchId(null);
@@ -393,10 +370,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message:
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível baixar o documento.',
+        message: err instanceof AuthApiError ? err.message : 'Não foi possível baixar o documento.',
       });
     } finally {
       setDownloadingId(null);
@@ -420,10 +394,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     } catch (err) {
       setFeedback({
         intent: 'error',
-        message:
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível excluir o documento.',
+        message: err instanceof AuthApiError ? err.message : 'Não foi possível excluir o documento.',
       });
     } finally {
       setIsDeleting(false);
@@ -460,8 +431,8 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
         <div className={sharedStyles.headerText}>
           <h1 className={sharedStyles.pageTitle}>Documentos</h1>
           <span className={sharedStyles.pageSubtitle}>
-            Envie faturas, extratos e cupons fiscais em PDF, revise os lançamentos extraídos e
-            confirme a importação com controle total sobre duplicidades.
+            Envie faturas, extratos e cupons fiscais em PDF, revise os lançamentos extraídos e confirme a importação com
+            controle total sobre duplicidades.
           </span>
         </div>
       </div>
@@ -532,9 +503,9 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
         </form>
 
         <span className={styles.privacyHint}>
-          Privacidade: seus PDFs permanecem estritamente privados na sua conta, são processados
-          localmente (sem envio a serviços externos de IA) e podem ser excluídos fisicamente a
-          qualquer momento sem afetar transações já confirmadas.
+          Privacidade: seus PDFs permanecem estritamente privados na sua conta, são processados localmente (sem envio a
+          serviços externos de IA) e podem ser excluídos fisicamente a qualquer momento sem afetar transações já
+          confirmadas.
         </span>
       </section>
 
@@ -554,18 +525,12 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
             >
               <Option value="none">Definir na revisão</Option>
               {activeAccounts.map((acc) => (
-                <Option
-                  key={acc.id}
-                  value={serializeDestinationChoice({ kind: 'account', id: acc.id })}
-                >
+                <Option key={acc.id} value={serializeDestinationChoice({ kind: 'account', id: acc.id })}>
                   {`Conta: ${acc.name}`}
                 </Option>
               ))}
               {activeCards.map((card) => (
-                <Option
-                  key={card.id}
-                  value={serializeDestinationChoice({ kind: 'card', id: card.id })}
-                >
+                <Option key={card.id} value={serializeDestinationChoice({ kind: 'card', id: card.id })}>
                   {`Cartão: ${card.name}`}
                 </Option>
               ))}
@@ -586,8 +551,8 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
           </MessageBar>
         ) : documents.length === 0 ? (
           <Body1 className={styles.emptyState}>
-            Nenhum documento PDF enviado até o momento. Utilize o formulário acima para enviar uma
-            fatura, extrato ou cupom fiscal.
+            Nenhum documento PDF enviado até o momento. Utilize o formulário acima para enviar uma fatura, extrato ou
+            cupom fiscal.
           </Body1>
         ) : (
           documents.map((doc) => {
@@ -599,9 +564,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
                   <div className={styles.rowText}>
                     <div className={styles.titleLine}>
                       <span className={sharedStyles.rowTitle}>{doc.originalFilename}</span>
-                      <span className={sharedStyles.infoBadge}>
-                        {IMPORTED_DOCUMENT_TYPE_LABELS[doc.documentType]}
-                      </span>
+                      <span className={sharedStyles.infoBadge}>{IMPORTED_DOCUMENT_TYPE_LABELS[doc.documentType]}</span>
                       {existingBatch && (
                         <span className={sharedStyles.infoBadge}>
                           {IMPORT_BATCH_STATUS_LABELS[existingBatch.status]}
@@ -609,8 +572,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
                       )}
                     </div>
                     <span className={sharedStyles.rowMeta}>
-                      {formatFileSizeBr(doc.sizeBytes)} • Enviado em{' '}
-                      {formatUploadedAt(doc.createdAt)}
+                      {formatFileSizeBr(doc.sizeBytes)} • Enviado em {formatUploadedAt(doc.createdAt)}
                     </span>
                   </div>
                 </div>
@@ -624,9 +586,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
                       disabled={openingBatchId === existingBatch.id}
                       onClick={() => void handleOpenBatch(existingBatch.id)}
                     >
-                      {existingBatch.status === 'ready_for_review'
-                        ? 'Revisar lote'
-                        : 'Ver lote'}
+                      {existingBatch.status === 'ready_for_review' ? 'Revisar lote' : 'Ver lote'}
                     </Button>
                   ) : (
                     <Button
@@ -667,9 +627,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
       {batches.length > 0 && (
         <section className={sharedStyles.listCard} aria-label="Lotes de importação">
           <div className={sharedStyles.headerRow}>
-            <span className={sharedStyles.rowTitle}>
-              Lotes de importação ({batches.length})
-            </span>
+            <span className={sharedStyles.rowTitle}>Lotes de importação ({batches.length})</span>
           </div>
 
           {batches.map((batch) => (
@@ -678,9 +636,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
                 <div className={styles.rowText}>
                   <div className={styles.titleLine}>
                     <span className={sharedStyles.rowTitle}>{batch.documentFilename}</span>
-                    <span className={sharedStyles.infoBadge}>
-                      {IMPORT_BATCH_STATUS_LABELS[batch.status]}
-                    </span>
+                    <span className={sharedStyles.infoBadge}>{IMPORT_BATCH_STATUS_LABELS[batch.status]}</span>
                     {batch.possibleDuplicatesCount > 0 && (
                       <span className={sharedStyles.warningBadge}>
                         {batch.possibleDuplicatesCount} possível(is) duplicidade(s)
@@ -688,8 +644,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
                     )}
                   </div>
                   <span className={sharedStyles.rowMeta}>
-                    {batch.totalItemsCount} lançamento(s) • Criado em{' '}
-                    {formatUploadedAt(batch.createdAt)}
+                    {batch.totalItemsCount} lançamento(s) • Criado em {formatUploadedAt(batch.createdAt)}
                   </span>
                 </div>
               </div>
@@ -722,17 +677,12 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
             <DialogTitle>Excluir documento permanentemente?</DialogTitle>
             <DialogContent>
               <Body1>
-                O arquivo <strong>{deleteTarget?.originalFilename}</strong> será removido
-                fisicamente do armazenamento privado e não poderá ser recuperado. Eventuais
-                transações já confirmadas permanecerão intactas.
+                O arquivo <strong>{deleteTarget?.originalFilename}</strong> será removido fisicamente do armazenamento
+                privado e não poderá ser recuperado. Eventuais transações já confirmadas permanecerão intactas.
               </Body1>
             </DialogContent>
             <DialogActions>
-              <Button
-                appearance="secondary"
-                disabled={isDeleting}
-                onClick={() => setDeleteTarget(null)}
-              >
+              <Button appearance="secondary" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>
                 Cancelar
               </Button>
               <Button

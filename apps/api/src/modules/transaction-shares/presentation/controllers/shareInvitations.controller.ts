@@ -1,21 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import {
-  AuthGuard,
-  CsrfGuard,
-  type AuthenticatedFastifyRequest,
-} from '../../../auth/index.js';
+import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   ListPendingShareInvitationsUseCase,
   RespondToShareInvitationUseCase,
@@ -58,9 +44,7 @@ export class ShareInvitationsController {
   @Get('share-invitations')
   @UseGuards(AuthGuard)
   public async listPending(@Req() request: AuthenticatedFastifyRequest) {
-    const invitations = await this.listPendingShareInvitationsUseCase.execute(
-      request.authUser!.id,
-    );
+    const invitations = await this.listPendingShareInvitationsUseCase.execute(request.authUser!.id);
     return { invitations };
   }
 
@@ -71,11 +55,7 @@ export class ShareInvitationsController {
     @Req() request: AuthenticatedFastifyRequest,
     @Param(new ZodValidationPipe(shareIdParamSchema)) params: z.infer<typeof shareIdParamSchema>,
   ) {
-    return this.respondToShareInvitationUseCase.execute(
-      request.authUser!.id,
-      params.shareId,
-      'accept',
-    );
+    return this.respondToShareInvitationUseCase.execute(request.authUser!.id, params.shareId, 'accept');
   }
 
   @Post('share-invitations/:shareId/decline')
@@ -85,10 +65,6 @@ export class ShareInvitationsController {
     @Req() request: AuthenticatedFastifyRequest,
     @Param(new ZodValidationPipe(shareIdParamSchema)) params: z.infer<typeof shareIdParamSchema>,
   ) {
-    return this.respondToShareInvitationUseCase.execute(
-      request.authUser!.id,
-      params.shareId,
-      'decline',
-    );
+    return this.respondToShareInvitationUseCase.execute(request.authUser!.id, params.shareId, 'decline');
   }
 }

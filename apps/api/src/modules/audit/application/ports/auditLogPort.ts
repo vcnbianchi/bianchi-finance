@@ -1,9 +1,5 @@
 import type { AuditAction } from '@bianchi-finance/shared';
-import type {
-  AuditEntityType,
-  AuditEntry,
-  StoredAuditChanges,
-} from '../../domain/entities/auditEntry.js';
+import type { AuditEntityType, AuditEntry, StoredAuditChanges } from '../../domain/entities/auditEntry.js';
 import type { ScrubAuditUserPiiInput } from '../../domain/repositories/auditEntryRepository.js';
 
 export interface RecordAuditEntryInput {

@@ -104,10 +104,7 @@ describe('Shared Kernel — Error Formatting (#15) and ZodValidationPipe', () =>
     expect(tooLarge.statusCode).toBe(413);
     expect(tooLarge.body.code).toBe(ERROR_CODES.PAYLOAD_TOO_LARGE);
 
-    const rateLimited = formatApiError(
-      Object.assign(new Error('Rate limit exceeded'), { statusCode: 429 }),
-      'req-429',
-    );
+    const rateLimited = formatApiError(Object.assign(new Error('Rate limit exceeded'), { statusCode: 429 }), 'req-429');
     expect(rateLimited.statusCode).toBe(429);
     expect(rateLimited.body.code).toBe(ERROR_CODES.RATE_LIMIT_EXCEEDED);
   });

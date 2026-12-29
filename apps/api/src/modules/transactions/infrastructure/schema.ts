@@ -1,16 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  bigint,
-  char,
-  date,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { bigint, char, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const transactions = pgTable(
   'transactions',
@@ -39,23 +28,13 @@ export const transactions = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('transactions_owner_occurred_idx').on(
-      table.ownerUserId,
-      table.occurredOn,
-      table.createdAt,
-    ),
+    index('transactions_owner_occurred_idx').on(table.ownerUserId, table.occurredOn, table.createdAt),
     index('transactions_owner_type_idx').on(table.ownerUserId, table.type),
     index('transactions_owner_account_idx').on(table.ownerUserId, table.financialAccountId),
-    index('transactions_owner_dest_account_idx').on(
-      table.ownerUserId,
-      table.destinationFinancialAccountId,
-    ),
+    index('transactions_owner_dest_account_idx').on(table.ownerUserId, table.destinationFinancialAccountId),
     index('transactions_owner_statement_idx').on(table.ownerUserId, table.statementId),
     index('transactions_owner_category_idx').on(table.ownerUserId, table.categoryId),
-    index('transactions_owner_installment_purchase_idx').on(
-      table.ownerUserId,
-      table.installmentPurchaseId,
-    ),
+    index('transactions_owner_installment_purchase_idx').on(table.ownerUserId, table.installmentPurchaseId),
     index('transactions_owner_imported_doc_idx')
       .on(table.ownerUserId, table.importedDocumentId)
       .where(sql`${table.importedDocumentId} IS NOT NULL`),

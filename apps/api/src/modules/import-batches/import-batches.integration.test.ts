@@ -18,14 +18,10 @@ import {
   registerTestUser,
 } from '../../test/testHelpers.js';
 import { createS3FileStorageFromEnv } from '../imported-documents/index.js';
-import {
-  CleanupAbandonedImportBatchesUseCase,
-  type DocumentExtractorPort,
-} from './index.js';
+import { CleanupAbandonedImportBatchesUseCase, type DocumentExtractorPort } from './index.js';
 
 const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ??
-  'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
 const env = loadEnv();
 const TEST_S3_BUCKET = 'bianchi-finance-documents-test';
@@ -457,10 +453,9 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
     expect(detail.items).toHaveLength(0);
 
     // Backdate created_at by 10 days and run DP-03 abandoned cleanup
-    await pool.query(
-      `UPDATE import_batches SET created_at = NOW() - INTERVAL '10 days' WHERE id = $1`,
-      [detail.batch.id],
-    );
+    await pool.query(`UPDATE import_batches SET created_at = NOW() - INTERVAL '10 days' WHERE id = $1`, [
+      detail.batch.id,
+    ]);
     const cleanupUseCase = app.get(CleanupAbandonedImportBatchesUseCase);
     const cleanupResult = await cleanupUseCase.execute();
     expect(cleanupResult.cleanedBatchesCount).toBe(1);

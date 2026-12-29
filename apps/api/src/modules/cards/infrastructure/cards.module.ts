@@ -46,12 +46,8 @@ import { DrizzleCardRepository } from './repositories/drizzleCardRepository.js';
     {
       provide: CreateCardUseCase,
       inject: [CARD_REPOSITORY, UNIT_OF_WORK, DOMAIN_EVENT_BUS, CLOCK],
-      useFactory: (
-        repo: CardRepository,
-        uow: UnitOfWork,
-        eventBus: DomainEventBus,
-        clock: Clock,
-      ) => new CreateCardUseCase(repo, uow, eventBus, clock),
+      useFactory: (repo: CardRepository, uow: UnitOfWork, eventBus: DomainEventBus, clock: Clock) =>
+        new CreateCardUseCase(repo, uow, eventBus, clock),
     },
     {
       provide: UpdateCardUseCase,

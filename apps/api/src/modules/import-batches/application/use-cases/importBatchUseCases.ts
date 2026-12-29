@@ -9,25 +9,15 @@ import type {
 } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { AccountPort } from '../../../accounts/index.js';
 import type { AuditLogPort } from '../../../audit/index.js';
 import type { CardPort } from '../../../cards/index.js';
 import type { CategoryPort } from '../../../categories/index.js';
-import type {
-  ImportedDocumentHeader,
-  ImportedDocumentPort,
-} from '../../../imported-documents/index.js';
+import type { ImportedDocumentHeader, ImportedDocumentPort } from '../../../imported-documents/index.js';
 import type { StatementPort } from '../../../statements/index.js';
 import type { TransactionPort } from '../../../transactions/index.js';
-import {
-  ABANDONED_BATCH_RETENTION_DAYS,
-  ImportBatch,
-} from '../../domain/entities/importBatch.js';
+import { ABANDONED_BATCH_RETENTION_DAYS, ImportBatch } from '../../domain/entities/importBatch.js';
 import { ImportBatchItem } from '../../domain/entities/importBatchItem.js';
 import type { ImportBatchItemRepository } from '../../domain/repositories/importBatchItemRepository.js';
 import type { ImportBatchRepository } from '../../domain/repositories/importBatchRepository.js';
@@ -94,9 +84,7 @@ function toImportBatchItemDto(
     categoryId: item.categoryId,
     possibleDuplicate: item.possibleDuplicate,
     candidateTransactionId: item.candidateTransactionId,
-    candidateTransaction: item.candidateTransactionId
-      ? (candidatesMap.get(item.candidateTransactionId) ?? null)
-      : null,
+    candidateTransaction: item.candidateTransactionId ? (candidatesMap.get(item.candidateTransactionId) ?? null) : null,
     action: item.action,
     linkedTransactionId: item.linkedTransactionId,
     createdTransactionId: item.createdTransactionId,
@@ -148,10 +136,7 @@ export class CreateImportBatchUseCase {
       );
     }
 
-    const doc = await this.importedDocumentPort.findActiveForExtraction(
-      input.importedDocumentId,
-      input.ownerUserId,
-    );
+    const doc = await this.importedDocumentPort.findActiveForExtraction(input.importedDocumentId, input.ownerUserId);
 
     const duplicateDocumentId = await this.importedDocumentPort.findDuplicateDocumentId(
       input.ownerUserId,
@@ -182,15 +167,9 @@ export class CreateImportBatchUseCase {
       validated = validateExtractionOutput(rawOutput);
     } catch (error) {
       const cleanMessage =
-        error instanceof DocumentExtractionError
-          ? error.message
-          : 'Não foi possível extrair os lançamentos deste PDF.';
+        error instanceof DocumentExtractionError ? error.message : 'Não foi possível extrair os lançamentos deste PDF.';
 
-      const failedBatch = await this.batchRepository.markFailed(
-        batch.id,
-        cleanMessage,
-        this.clock.now(),
-      );
+      const failedBatch = await this.batchRepository.markFailed(batch.id, cleanMessage, this.clock.now());
 
       return {
         batch: toImportBatchSummaryDto(failedBatch, doc, {
@@ -242,11 +221,7 @@ export class CreateImportBatchUseCase {
     });
 
     const insertedItems = await this.itemRepository.createMany(itemEntities);
-    const readyBatch = await this.batchRepository.markReadyForReview(
-      batch.id,
-      validated.warnings,
-      this.clock.now(),
-    );
+    const readyBatch = await this.batchRepository.markReadyForReview(batch.id, validated.warnings, this.clock.now());
 
     const possibleDuplicatesCount = insertedItems.filter((item) => item.possibleDuplicate).length;
 
@@ -311,14 +286,9 @@ export class GetImportBatchDetailUseCase {
     }
 
     const items = await this.itemRepository.findByBatchAndOwner(batch.id, ownerUserId);
-    const candidateIds = items
-      .map((item) => item.candidateTransactionId)
-      .filter((id): id is string => id !== null);
+    const candidateIds = items.map((item) => item.candidateTransactionId).filter((id): id is string => id !== null);
 
-    const candidatesMap = await this.transactionPort.getSummariesByIds(
-      ownerUserId,
-      candidateIds,
-    );
+    const candidatesMap = await this.transactionPort.getSummariesByIds(ownerUserId, candidateIds);
     const possibleDuplicatesCount = items.filter((item) => item.possibleDuplicate).length;
 
     return {
@@ -364,43 +334,28 @@ export class UpdateImportBatchItemUseCase {
     }
 
     if (!batch.isReadyForReview()) {
-      throw new ConflictError(
-        'Apenas itens de lotes em revisão podem ser editados.',
-        'IMPORT_BATCH_NOT_IN_REVIEW',
-      );
+      throw new ConflictError('Apenas itens de lotes em revisão podem ser editados.', 'IMPORT_BATCH_NOT_IN_REVIEW');
     }
 
-    const existing = await this.itemRepository.findByIdAndBatchAndOwner(
-      input.itemId,
-      batch.id,
-      input.ownerUserId,
-    );
+    const existing = await this.itemRepository.findByIdAndBatchAndOwner(input.itemId, batch.id, input.ownerUserId);
     if (!existing) {
       throw new NotFoundError('Item do lote não encontrado.', 'IMPORT_BATCH_ITEM_NOT_FOUND');
     }
 
     const nextType = input.type ?? existing.type;
     const nextDescription =
-      input.description !== undefined
-        ? sanitizeExtractedText(input.description)
-        : existing.description;
+      input.description !== undefined ? sanitizeExtractedText(input.description) : existing.description;
 
     if (!nextDescription) {
-      throw new ValidationError(
-        'Informe uma descrição válida para o lançamento.',
-        'INVALID_ITEM_DESCRIPTION',
-      );
+      throw new ValidationError('Informe uma descrição válida para o lançamento.', 'INVALID_ITEM_DESCRIPTION');
     }
 
     const nextAmountCents = input.amountCents ?? existing.amountCents;
     const nextOccurredOn = input.occurredOn ?? existing.occurredOn;
 
     let nextFinancialAccountId =
-      input.financialAccountId !== undefined
-        ? input.financialAccountId
-        : existing.financialAccountId;
-    let nextCreditCardId =
-      input.creditCardId !== undefined ? input.creditCardId : existing.creditCardId;
+      input.financialAccountId !== undefined ? input.financialAccountId : existing.financialAccountId;
+    let nextCreditCardId = input.creditCardId !== undefined ? input.creditCardId : existing.creditCardId;
 
     if (input.financialAccountId && input.creditCardId === undefined) {
       nextCreditCardId = null;
@@ -463,9 +418,7 @@ export class UpdateImportBatchItemUseCase {
     }
 
     let nextLinkedTransactionId =
-      input.linkedTransactionId !== undefined
-        ? input.linkedTransactionId
-        : existing.linkedTransactionId;
+      input.linkedTransactionId !== undefined ? input.linkedTransactionId : existing.linkedTransactionId;
 
     if (nextAction === 'link') {
       if (!nextLinkedTransactionId && nextCandidateTransactionId) {
@@ -492,10 +445,7 @@ export class UpdateImportBatchItemUseCase {
     }
 
     if (nextAction === 'link' && nextLinkedTransactionId) {
-      await this.transactionPort.assertOwnedForLinking(
-        input.ownerUserId,
-        nextLinkedTransactionId,
-      );
+      await this.transactionPort.assertOwnedForLinking(input.ownerUserId, nextLinkedTransactionId);
     }
 
     const updated = await this.itemRepository.updateFields(existing.id, {
@@ -514,9 +464,7 @@ export class UpdateImportBatchItemUseCase {
     });
 
     const candidatesMap = updated.candidateTransactionId
-      ? await this.transactionPort.getSummariesByIds(input.ownerUserId, [
-          updated.candidateTransactionId,
-        ])
+      ? await this.transactionPort.getSummariesByIds(input.ownerUserId, [updated.candidateTransactionId])
       : new Map<string, DuplicateCandidateTransactionDto>();
 
     return toImportBatchItemDto(updated, candidatesMap);
@@ -567,17 +515,11 @@ export class ConfirmImportBatchUseCase {
             alreadyConfirmed: true,
           };
         }
-        throw new ConflictError(
-          'Este lote de importação já foi confirmado.',
-          'IMPORT_BATCH_ALREADY_CONFIRMED',
-        );
+        throw new ConflictError('Este lote de importação já foi confirmado.', 'IMPORT_BATCH_ALREADY_CONFIRMED');
       }
 
       if (!batch.isReadyForReview()) {
-        throw new ConflictError(
-          'Apenas lotes em revisão podem ser confirmados.',
-          'IMPORT_BATCH_NOT_IN_REVIEW',
-        );
+        throw new ConflictError('Apenas lotes em revisão podem ser confirmados.', 'IMPORT_BATCH_NOT_IN_REVIEW');
       }
 
       if (docInfo.deletedAt !== null) {
@@ -612,12 +554,11 @@ export class ConfirmImportBatchUseCase {
             );
           }
 
-          const { previousImportedDocumentId } =
-            await this.transactionPort.linkDocumentToTransaction(
-              ownerUserId,
-              targetTxId,
-              batch.importedDocumentId,
-            );
+          const { previousImportedDocumentId } = await this.transactionPort.linkDocumentToTransaction(
+            ownerUserId,
+            targetTxId,
+            batch.importedDocumentId,
+          );
           await this.auditLogPort.record({
             entityType: 'transaction',
             entityId: targetTxId,
@@ -692,11 +633,7 @@ export class ConfirmImportBatchUseCase {
         await this.statementPort.reconcileStatuses(affectedStatementIds, ownerUserId);
       }
 
-      const confirmedBatch = await this.batchRepository.markConfirmed(
-        batch.id,
-        idempotencyKey,
-        this.clock.now(),
-      );
+      const confirmedBatch = await this.batchRepository.markConfirmed(batch.id, idempotencyKey, this.clock.now());
 
       return {
         batch: toImportBatchSummaryDto(confirmedBatch, docInfo, {
@@ -721,20 +658,13 @@ export class CancelImportBatchUseCase {
     private readonly clock: Clock,
   ) {}
 
-  public async cancelSingleAtomically(params: {
-    batchId: string;
-    actorUserId?: string;
-    now: Date;
-  }): Promise<{
+  public async cancelSingleAtomically(params: { batchId: string; actorUserId?: string; now: Date }): Promise<{
     summary: ImportBatchSummaryDto | null;
     cancelled: boolean;
     deletedObject: boolean;
   }> {
     return this.unitOfWork.runInTransaction(async () => {
-      const batch = await this.batchRepository.findByIdForUpdate(
-        params.batchId,
-        params.actorUserId,
-      );
+      const batch = await this.batchRepository.findByIdForUpdate(params.batchId, params.actorUserId);
 
       if (!batch) {
         if (params.actorUserId) {
@@ -753,10 +683,7 @@ export class CancelImportBatchUseCase {
 
       if (batch.isConfirmed()) {
         if (params.actorUserId) {
-          throw new ConflictError(
-            'Não é possível cancelar um lote já confirmado.',
-            'IMPORT_BATCH_ALREADY_CONFIRMED',
-          );
+          throw new ConflictError('Não é possível cancelar um lote já confirmado.', 'IMPORT_BATCH_ALREADY_CONFIRMED');
         }
         return { summary: null, cancelled: false, deletedObject: false };
       }
@@ -770,10 +697,7 @@ export class CancelImportBatchUseCase {
         };
       }
 
-      const { deletedObject } = await this.importedDocumentPort.deleteBinaryAndMarkDeletedById(
-        doc.id,
-        params.now,
-      );
+      const { deletedObject } = await this.importedDocumentPort.deleteBinaryAndMarkDeletedById(doc.id, params.now);
 
       const cancelledBatch = await this.batchRepository.markCancelledIfOpen(batch.id, params.now);
 

@@ -1,29 +1,12 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
-import {
-  AuthGuard,
-  CsrfGuard,
-  type AuthenticatedFastifyRequest,
-} from '../../../auth/index.js';
+import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CreateExpenseAdjustmentUseCase,
   ListExpenseAdjustmentsUseCase,
 } from '../../application/use-cases/expenseAdjustmentUseCases.js';
-import {
-  createAdjustmentBodySchema,
-  type CreateAdjustmentBodyDto,
-} from '../schemas/expenseAdjustmentSchemas.js';
+import { createAdjustmentBodySchema, type CreateAdjustmentBodyDto } from '../schemas/expenseAdjustmentSchemas.js';
 
 @Controller('transactions')
 export class ExpenseAdjustmentsController {
@@ -36,19 +19,9 @@ export class ExpenseAdjustmentsController {
 
   @Get(':id/adjustments')
   @UseGuards(AuthGuard)
-  public async listAdjustments(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param('id') rawId: string,
-  ) {
-    const transactionId = parseUuidOrNotFound(
-      rawId,
-      'Transação não encontrada.',
-      'TRANSACTION_NOT_FOUND',
-    );
-    const adjustments = await this.listAdjustmentsUseCase.execute(
-      request.authUser!.id,
-      transactionId,
-    );
+  public async listAdjustments(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+    const transactionId = parseUuidOrNotFound(rawId, 'Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
+    const adjustments = await this.listAdjustmentsUseCase.execute(request.authUser!.id, transactionId);
     return { adjustments };
   }
 
@@ -60,11 +33,7 @@ export class ExpenseAdjustmentsController {
     @Param('id') rawId: string,
     @Body(new ZodValidationPipe(createAdjustmentBodySchema)) body: CreateAdjustmentBodyDto,
   ) {
-    const transactionId = parseUuidOrNotFound(
-      rawId,
-      'Transação não encontrada.',
-      'TRANSACTION_NOT_FOUND',
-    );
+    const transactionId = parseUuidOrNotFound(rawId, 'Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
     const adjustment = await this.createAdjustmentUseCase.execute({
       ownerUserId: request.authUser!.id,
       transactionId,

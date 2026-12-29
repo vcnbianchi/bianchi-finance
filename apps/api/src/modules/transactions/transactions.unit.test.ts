@@ -21,9 +21,7 @@ describe('Transactions Module — Pure DDD Domain (unit)', () => {
       categoryId: 'cat-1',
     });
 
-    expect(
-      mergePatchTransactionLinks(existing, { occurredOn: '2026-06-20' }).statementId,
-    ).toBeNull();
+    expect(mergePatchTransactionLinks(existing, { occurredOn: '2026-06-20' }).statementId).toBeNull();
 
     expect(mergePatchTransactionLinks(existing, { financialAccountId: 'acc-1' })).toEqual({
       financialAccountId: 'acc-1',

@@ -1,10 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { DomainEventBus } from '../../../shared/domain/events/domainEvent.js';
 import { DOMAIN_EVENT_BUS } from '../../../shared/infrastructure/database/databaseTokens.js';
-import {
-  ACCOUNT_DELETION_REQUESTED_EVENT,
-  type AccountDeletionRequestedEvent,
-} from '../../auth/index.js';
+import { ACCOUNT_DELETION_REQUESTED_EVENT, type AccountDeletionRequestedEvent } from '../../auth/index.js';
 import { CleanupUserImportedDocumentsUseCase } from '../application/use-cases/cleanupUserImportedDocumentsUseCase.js';
 
 @Injectable()

@@ -8,10 +8,7 @@ import { installmentPurchases } from '../schema.js';
 export class DrizzleInstallmentPurchaseRepository implements InstallmentPurchaseRepository {
   constructor(private readonly unitOfWork: DrizzleUnitOfWork) {}
 
-  public async findByIdAndOwner(
-    id: string,
-    ownerUserId: string,
-  ): Promise<InstallmentPurchase | null> {
+  public async findByIdAndOwner(id: string, ownerUserId: string): Promise<InstallmentPurchase | null> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db
       .select()
@@ -22,10 +19,7 @@ export class DrizzleInstallmentPurchaseRepository implements InstallmentPurchase
     return row ? InstallmentPurchaseMapper.toDomain(row) : null;
   }
 
-  public async findByIdAndOwnerForUpdate(
-    id: string,
-    ownerUserId: string,
-  ): Promise<InstallmentPurchase | null> {
+  public async findByIdAndOwnerForUpdate(id: string, ownerUserId: string): Promise<InstallmentPurchase | null> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db
       .select()
@@ -69,10 +63,7 @@ export class DrizzleInstallmentPurchaseRepository implements InstallmentPurchase
       .update(installmentPurchases)
       .set({ categoryId: toCategoryId, updatedAt })
       .where(
-        and(
-          eq(installmentPurchases.ownerUserId, ownerUserId),
-          eq(installmentPurchases.categoryId, fromCategoryId),
-        ),
+        and(eq(installmentPurchases.ownerUserId, ownerUserId), eq(installmentPurchases.categoryId, fromCategoryId)),
       );
   }
 
@@ -80,9 +71,7 @@ export class DrizzleInstallmentPurchaseRepository implements InstallmentPurchase
     const db = this.unitOfWork.getExecutor();
     await db
       .delete(installmentPurchases)
-      .where(
-        and(eq(installmentPurchases.id, id), eq(installmentPurchases.ownerUserId, ownerUserId)),
-      );
+      .where(and(eq(installmentPurchases.id, id), eq(installmentPurchases.ownerUserId, ownerUserId)));
   }
 
   public async deleteAllByOwner(ownerUserId: string): Promise<void> {

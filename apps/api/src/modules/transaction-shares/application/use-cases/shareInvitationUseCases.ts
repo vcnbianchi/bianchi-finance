@@ -8,11 +8,7 @@ import type {
 } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { Email } from '../../../../shared/domain/value-objects/email.js';
 import type { AuditLogPort, StoredAuditShareDiff } from '../../../audit/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
@@ -51,19 +47,13 @@ export class ShareTransactionUseCase {
 
   public async execute(input: ShareTransactionInput): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
-      const txRow = await this.transactionPort.findByIdAndOwnerForUpdate(
-        input.transactionId,
-        input.actorUserId,
-      );
+      const txRow = await this.transactionPort.findByIdAndOwnerForUpdate(input.transactionId, input.actorUserId);
       if (!txRow) {
         throw new NotFoundError('Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
       }
 
       if (txRow.cancelledAt !== null) {
-        throw new ConflictError(
-          'Esta transação já foi cancelada.',
-          'SHARED_TRANSACTION_CANCELLED',
-        );
+        throw new ConflictError('Esta transação já foi cancelada.', 'SHARED_TRANSACTION_CANCELLED');
       }
 
       if (txRow.type !== 'income' && txRow.type !== 'expense') {
@@ -97,10 +87,7 @@ export class ShareTransactionUseCase {
       const normalizedParticipants = input.participants.map((participant) => {
         const emailNormalized = Email.create(participant.email).toString();
         if (emailNormalized === ownerUser.emailNormalized) {
-          throw new ValidationError(
-            'Não é possível convidar o próprio e-mail do proprietário.',
-            'CANNOT_INVITE_SELF',
-          );
+          throw new ValidationError('Não é possível convidar o próprio e-mail do proprietário.', 'CANNOT_INVITE_SELF');
         }
         if (seenEmails.has(emailNormalized)) {
           throw new ValidationError(
@@ -125,13 +112,11 @@ export class ShareTransactionUseCase {
           role: participant.role,
           visibilityScope,
           shareAmountCents: participant.shareAmountCents,
-          sharePercentageBps:
-            input.splitRule === 'percentage' ? (participant.sharePercentageBps ?? null) : null,
+          sharePercentageBps: input.splitRule === 'percentage' ? (participant.sharePercentageBps ?? null) : null,
         };
       });
 
-      const ownerSharePercentageBps =
-        input.splitRule === 'percentage' ? (input.ownerSharePercentageBps ?? null) : null;
+      const ownerSharePercentageBps = input.splitRule === 'percentage' ? (input.ownerSharePercentageBps ?? null) : null;
 
       validateSplitShares(txRow.amountCents, input.splitRule, [
         {
@@ -254,8 +239,7 @@ export class ListPendingShareInvitationsUseCase {
 }
 
 export type RespondToShareInvitationResult =
-  | { status: 'accepted'; transaction: SharedTransactionViewDto }
-  | { status: 'declined'; shareId: string };
+  { status: 'accepted'; transaction: SharedTransactionViewDto } | { status: 'declined'; shareId: string };
 
 export class RespondToShareInvitationUseCase {
   constructor(
@@ -276,29 +260,17 @@ export class RespondToShareInvitationUseCase {
     return this.unitOfWork.runInTransaction(async () => {
       const shareRef = await this.shareRepository.findById(shareId);
       if (!shareRef || shareRef.participantUserId !== actorUserId || shareRef.role === 'owner') {
-        throw new NotFoundError(
-          'Convite de compartilhamento não encontrado.',
-          'SHARE_INVITATION_NOT_FOUND',
-        );
+        throw new NotFoundError('Convite de compartilhamento não encontrado.', 'SHARE_INVITATION_NOT_FOUND');
       }
 
       const lockedTx = await this.transactionPort.lockByIdForUpdate(shareRef.transactionId);
       if (!lockedTx) {
-        throw new NotFoundError(
-          'Convite de compartilhamento não encontrado.',
-          'SHARE_INVITATION_NOT_FOUND',
-        );
+        throw new NotFoundError('Convite de compartilhamento não encontrado.', 'SHARE_INVITATION_NOT_FOUND');
       }
 
-      const share = await this.shareRepository.findByIdAndParticipantNonOwnerForUpdate(
-        shareId,
-        actorUserId,
-      );
+      const share = await this.shareRepository.findByIdAndParticipantNonOwnerForUpdate(shareId, actorUserId);
       if (!share) {
-        throw new NotFoundError(
-          'Convite de compartilhamento não encontrado.',
-          'SHARE_INVITATION_NOT_FOUND',
-        );
+        throw new NotFoundError('Convite de compartilhamento não encontrado.', 'SHARE_INVITATION_NOT_FOUND');
       }
 
       if (lockedTx.cancelledAt !== null) {
@@ -309,10 +281,7 @@ export class RespondToShareInvitationUseCase {
       }
 
       if (!share.isPendingInvitation()) {
-        throw new ConflictError(
-          'Este convite já foi respondido anteriormente.',
-          'SHARE_INVITATION_ALREADY_RESPONDED',
-        );
+        throw new ConflictError('Este convite já foi respondido anteriormente.', 'SHARE_INVITATION_ALREADY_RESPONDED');
       }
 
       const actorUser = await this.userDirectoryPort.findById(actorUserId);
@@ -358,10 +327,7 @@ export class RespondToShareInvitationUseCase {
         return { status: 'declined', shareId: share.id };
       }
 
-      const transaction = await this.loader.loadAndProjectForActor(
-        actorUserId,
-        share.transactionId,
-      );
+      const transaction = await this.loader.loadAndProjectForActor(actorUserId, share.transactionId);
       return { status: 'accepted', transaction };
     });
   }

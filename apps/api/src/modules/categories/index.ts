@@ -10,8 +10,5 @@ export {
   type CategoryUsageProvider,
 } from './application/ports/categoryPort.js';
 export { CategoriesModule } from './infrastructure/categories.module.js';
-export {
-  CATEGORY_PORT,
-  CATEGORY_USAGE_REGISTRY,
-} from './infrastructure/categoriesTokens.js';
+export { CATEGORY_PORT, CATEGORY_USAGE_REGISTRY } from './infrastructure/categoriesTokens.js';
 export { categories, type CategoryRecord } from './infrastructure/schema.js';

@@ -47,9 +47,7 @@ export class LoginUserUseCase {
 
     // Rotate any previous session cookie to prevent session fixation.
     if (input.previousSessionToken) {
-      await this.sessionRepository.deleteByTokenHash(
-        this.tokenService.sha256Hex(input.previousSessionToken),
-      );
+      await this.sessionRepository.deleteByTokenHash(this.tokenService.sha256Hex(input.previousSessionToken));
     }
 
     const sessionToken = this.tokenService.generateOpaqueToken();

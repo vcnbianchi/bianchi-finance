@@ -1,24 +1,12 @@
 import { Module } from '@nestjs/common';
-import {
-  ACCOUNT_PORT,
-  AccountsModule,
-  type AccountPort,
-} from '../../../modules/accounts/index.js';
-import {
-  CATEGORY_PORT,
-  CategoriesModule,
-  type CategoryPort,
-} from '../../../modules/categories/index.js';
+import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../../modules/accounts/index.js';
+import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../../modules/categories/index.js';
 import {
   SETTLEMENT_QUERY_PORT,
   SettlementsModule,
   type SettlementQueryPort,
 } from '../../../modules/settlements/index.js';
-import {
-  STATEMENT_PORT,
-  StatementsModule,
-  type StatementPort,
-} from '../../../modules/statements/index.js';
+import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../../modules/statements/index.js';
 import {
   TRANSACTION_SHARE_PORT,
   TransactionSharesModule,

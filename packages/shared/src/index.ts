@@ -38,13 +38,7 @@ export interface UploadImportedDocumentResponse {
   duplicateOfDocumentId: string | null;
 }
 
-export const IMPORT_BATCH_STATUSES = [
-  'processing',
-  'ready_for_review',
-  'confirmed',
-  'cancelled',
-  'failed',
-] as const;
+export const IMPORT_BATCH_STATUSES = ['processing', 'ready_for_review', 'confirmed', 'cancelled', 'failed'] as const;
 
 export type ImportBatchStatus = (typeof IMPORT_BATCH_STATUSES)[number];
 
@@ -162,12 +156,7 @@ export const VISIBILITY_SCOPE_LABELS: Record<VisibilityScope, string> = {
   restricted: 'Restrita à própria cota',
 };
 
-export const INVITATION_STATUSES = [
-  'accepted',
-  'pending',
-  'declined',
-  'pending_reconfirmation',
-] as const;
+export const INVITATION_STATUSES = ['accepted', 'pending', 'declined', 'pending_reconfirmation'] as const;
 export type InvitationStatus = (typeof INVITATION_STATUSES)[number];
 
 export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
@@ -352,9 +341,7 @@ export interface SharedTransactionRestrictedViewerDto {
 }
 
 export type SharedTransactionViewDto =
-  | SharedTransactionOwnerViewDto
-  | SharedTransactionFullParticipantViewDto
-  | SharedTransactionRestrictedViewerDto;
+  SharedTransactionOwnerViewDto | SharedTransactionFullParticipantViewDto | SharedTransactionRestrictedViewerDto;
 
 export interface ShareInvitationFullDto {
   shareId: string;
@@ -419,12 +406,7 @@ export interface AuthSessionResponse {
   csrfToken: string;
 }
 
-export const FINANCIAL_ACCOUNT_TYPES = [
-  'checking',
-  'savings',
-  'cash',
-  'digital_wallet',
-] as const;
+export const FINANCIAL_ACCOUNT_TYPES = ['checking', 'savings', 'cash', 'digital_wallet'] as const;
 
 export type FinancialAccountType = (typeof FINANCIAL_ACCOUNT_TYPES)[number];
 
@@ -465,14 +447,7 @@ export const BANK_LABELS: Record<BankCode, string> = {
   other: 'Outro banco / instituição',
 };
 
-export const CARD_BRANDS = [
-  'mastercard',
-  'visa',
-  'elo',
-  'amex',
-  'hipercard',
-  'other',
-] as const;
+export const CARD_BRANDS = ['mastercard', 'visa', 'elo', 'amex', 'hipercard', 'other'] as const;
 
 export type CardBrand = (typeof CARD_BRANDS)[number];
 
@@ -540,12 +515,7 @@ export interface CategoryDto {
   updatedAt: string;
 }
 
-export const TRANSACTION_TYPES = [
-  'income',
-  'expense',
-  'transfer',
-  'statement_payment',
-] as const;
+export const TRANSACTION_TYPES = ['income', 'expense', 'transfer', 'statement_payment'] as const;
 
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
@@ -853,11 +823,7 @@ export function isValidIsoCalendarDate(value: string): boolean {
     return false;
   }
   const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 /**
@@ -873,10 +839,7 @@ export function formatIsoDateBr(isoDate: string): string {
  * Splits a total integer amount in cents across N installments deterministically,
  * allocating any remainder cents to the first installment so the sum equals totalAmountCents exactly.
  */
-export function splitInstallmentCents(
-  totalAmountCents: number,
-  totalInstallments: number,
-): number[] {
+export function splitInstallmentCents(totalAmountCents: number, totalInstallments: number): number[] {
   if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) {
     throw new RangeError('Total amount must be a positive safe integer in cents.');
   }
@@ -885,9 +848,7 @@ export function splitInstallmentCents(
     totalInstallments < MIN_INSTALLMENTS ||
     totalInstallments > MAX_INSTALLMENTS
   ) {
-    throw new RangeError(
-      `Total installments must be an integer between ${MIN_INSTALLMENTS} and ${MAX_INSTALLMENTS}.`,
-    );
+    throw new RangeError(`Total installments must be an integer between ${MIN_INSTALLMENTS} and ${MAX_INSTALLMENTS}.`);
   }
   if (totalAmountCents < totalInstallments) {
     throw new RangeError('Total amount in cents must be at least 1 cent per installment.');
@@ -1004,10 +965,7 @@ export function parsePercentToBps(raw: string): number | null {
 /**
  * Validates that every share is a positive integer in cents and their exact sum equals totalAmountCents.
  */
-export function validateExactSplitSum(
-  totalAmountCents: number,
-  shareAmountsCents: readonly number[],
-): boolean {
+export function validateExactSplitSum(totalAmountCents: number, shareAmountsCents: readonly number[]): boolean {
   if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) return false;
   if (shareAmountsCents.length < 2) return false;
   let sum = 0;

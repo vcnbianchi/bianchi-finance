@@ -17,10 +17,6 @@ export interface ImportBatchRepository {
   markReadyForReview(id: string, warnings: string[], updatedAt: Date): Promise<ImportBatch>;
   markConfirmed(id: string, idempotencyKey: string, confirmedAt: Date): Promise<ImportBatch>;
   markCancelledIfOpen(id: string, cancelledAt: Date): Promise<ImportBatch | null>;
-  cancelOpenByDocumentId(
-    importedDocumentId: string,
-    ownerUserId: string,
-    cancelledAt: Date,
-  ): Promise<void>;
+  cancelOpenByDocumentId(importedDocumentId: string, ownerUserId: string, cancelledAt: Date): Promise<void>;
   deleteAllByOwner(ownerUserId: string): Promise<void>;
 }

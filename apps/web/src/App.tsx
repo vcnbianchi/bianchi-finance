@@ -105,9 +105,7 @@ export function App() {
   }
 
   if (user) {
-    const activeRoute: AppRoutePath = AUTH_PATHS.has(path as AppRoutePath)
-      ? (path as AppRoutePath)
-      : '/';
+    const activeRoute: AppRoutePath = AUTH_PATHS.has(path as AppRoutePath) ? (path as AppRoutePath) : '/';
 
     let pageContent: JSX.Element;
     switch (activeRoute) {
@@ -151,30 +149,15 @@ export function App() {
     }
 
     return (
-      <AppShell
-        user={user}
-        currentPath={activeRoute}
-        onNavigate={navigate}
-        onLogout={handleLogout}
-      >
+      <AppShell user={user} currentPath={activeRoute} onNavigate={navigate} onLogout={handleLogout}>
         {pageContent}
       </AppShell>
     );
   }
 
   if (path === '/register') {
-    return (
-      <RegisterPage
-        onSuccess={handleAuthSuccess}
-        onNavigateLogin={() => navigate('/login')}
-      />
-    );
+    return <RegisterPage onSuccess={handleAuthSuccess} onNavigateLogin={() => navigate('/login')} />;
   }
 
-  return (
-    <LoginPage
-      onSuccess={handleAuthSuccess}
-      onNavigateRegister={() => navigate('/register')}
-    />
-  );
+  return <LoginPage onSuccess={handleAuthSuccess} onNavigateRegister={() => navigate('/register')} />;
 }

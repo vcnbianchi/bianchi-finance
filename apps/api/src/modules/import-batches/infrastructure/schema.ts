@@ -27,7 +27,10 @@ export const importBatches = pgTable(
     defaultCreditCardId: uuid('default_credit_card_id'),
     idempotencyKey: text('idempotency_key'),
     errorMessage: text('error_message'),
-    warnings: jsonb('warnings_json').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    warnings: jsonb('warnings_json')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

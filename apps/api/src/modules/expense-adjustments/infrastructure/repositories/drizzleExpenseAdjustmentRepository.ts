@@ -11,10 +11,7 @@ import { expenseAdjustments } from '../schema.js';
 export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepository {
   constructor(private readonly unitOfWork: DrizzleUnitOfWork) {}
 
-  public async findByTransactionIdAndOwner(
-    transactionId: string,
-    ownerUserId: string,
-  ): Promise<ExpenseAdjustment[]> {
+  public async findByTransactionIdAndOwner(transactionId: string, ownerUserId: string): Promise<ExpenseAdjustment[]> {
     const db = this.unitOfWork.getExecutor();
     const rows = await db
       .select()
@@ -46,10 +43,7 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       })
       .from(expenseAdjustments)
       .where(
-        and(
-          eq(expenseAdjustments.ownerUserId, ownerUserId),
-          inArray(expenseAdjustments.originalTransactionId, unique),
-        ),
+        and(eq(expenseAdjustments.ownerUserId, ownerUserId), inArray(expenseAdjustments.originalTransactionId, unique)),
       )
       .groupBy(expenseAdjustments.originalTransactionId);
 
@@ -107,10 +101,7 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       .select({ statementId: expenseAdjustments.statementId })
       .from(expenseAdjustments)
       .where(
-        and(
-          eq(expenseAdjustments.originalTransactionId, transactionId),
-          isNotNull(expenseAdjustments.statementId),
-        ),
+        and(eq(expenseAdjustments.originalTransactionId, transactionId), isNotNull(expenseAdjustments.statementId)),
       );
 
     return rows.map((r) => r.statementId).filter((id): id is string => id !== null);
@@ -119,9 +110,7 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
   public async findAccountEntriesByOwner(
     ownerUserId: string,
     accountId?: string,
-  ): Promise<
-    Array<{ originalTransactionId: string; financialAccountId: string; amountCents: number }>
-  > {
+  ): Promise<Array<{ originalTransactionId: string; financialAccountId: string; amountCents: number }>> {
     const db = this.unitOfWork.getExecutor();
     const conditions: SQL[] = [
       eq(expenseAdjustments.ownerUserId, ownerUserId),
@@ -140,7 +129,10 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       .where(and(...conditions));
 
     return rows
-      .filter((r): r is { originalTransactionId: string; financialAccountId: string; amountCents: number } => r.financialAccountId !== null)
+      .filter(
+        (r): r is { originalTransactionId: string; financialAccountId: string; amountCents: number } =>
+          r.financialAccountId !== null,
+      )
       .map((r) => ({
         originalTransactionId: r.originalTransactionId,
         financialAccountId: r.financialAccountId,
@@ -172,7 +164,9 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       );
 
     return rows
-      .filter((r): r is { originalTransactionId: string; statementId: string; amountCents: number } => r.statementId !== null)
+      .filter(
+        (r): r is { originalTransactionId: string; statementId: string; amountCents: number } => r.statementId !== null,
+      )
       .map((r) => ({
         originalTransactionId: r.originalTransactionId,
         statementId: r.statementId,
@@ -201,20 +195,14 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
     return ExpenseAdjustmentMapper.toDomain(inserted!, adjustment.creditCardId);
   }
 
-  public async deleteByOwnerAndTransactionIds(
-    ownerUserId: string,
-    transactionIds: readonly string[],
-  ): Promise<void> {
+  public async deleteByOwnerAndTransactionIds(ownerUserId: string, transactionIds: readonly string[]): Promise<void> {
     const unique = Array.from(new Set(transactionIds));
     if (unique.length === 0) return;
     const db = this.unitOfWork.getExecutor();
     await db
       .delete(expenseAdjustments)
       .where(
-        and(
-          eq(expenseAdjustments.ownerUserId, ownerUserId),
-          inArray(expenseAdjustments.originalTransactionId, unique),
-        ),
+        and(eq(expenseAdjustments.ownerUserId, ownerUserId), inArray(expenseAdjustments.originalTransactionId, unique)),
       );
   }
 

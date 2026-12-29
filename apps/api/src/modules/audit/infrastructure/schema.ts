@@ -13,17 +13,17 @@ export const auditEntries = pgTable(
     transactionId: uuid('transaction_id'),
     actorUserId: uuid('actor_user_id'),
     action: text('action').notNull(),
-    changes: jsonb('changes').$type<StoredAuditChanges>().notNull().default(sql`'{}'::jsonb`),
+    changes: jsonb('changes')
+      .$type<StoredAuditChanges>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index('audit_entries_transaction_created_idx').on(table.transactionId, table.createdAt),
     index('audit_entries_entity_created_idx').on(table.entityType, table.entityId, table.createdAt),
     index('audit_entries_actor_idx').on(table.actorUserId),
-    check(
-      'audit_entries_entity_type_valid',
-      sql`${table.entityType} IN ('transaction', 'import_batch')`,
-    ),
+    check('audit_entries_entity_type_valid', sql`${table.entityType} IN ('transaction', 'import_batch')`),
     check(
       'audit_entries_action_valid',
       sql`${table.action} IN (

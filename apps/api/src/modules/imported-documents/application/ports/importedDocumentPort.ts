@@ -13,19 +13,9 @@ export interface ActiveImportedDocumentForExtraction extends ImportedDocumentHea
 }
 
 export interface ImportedDocumentPort {
-  findActiveForExtraction(
-    documentId: string,
-    ownerUserId: string,
-  ): Promise<ActiveImportedDocumentForExtraction>;
-  findDuplicateDocumentId(
-    ownerUserId: string,
-    sha256Hash: string,
-    excludeDocumentId: string,
-  ): Promise<string | null>;
+  findActiveForExtraction(documentId: string, ownerUserId: string): Promise<ActiveImportedDocumentForExtraction>;
+  findDuplicateDocumentId(ownerUserId: string, sha256Hash: string, excludeDocumentId: string): Promise<string | null>;
   getHeaderById(documentId: string): Promise<ImportedDocumentHeader | null>;
   getHeadersByIds(documentIds: readonly string[]): Promise<Map<string, ImportedDocumentHeader>>;
-  deleteBinaryAndMarkDeletedById(
-    documentId: string,
-    deletedAt: Date,
-  ): Promise<{ deletedObject: boolean }>;
+  deleteBinaryAndMarkDeletedById(documentId: string, deletedAt: Date): Promise<{ deletedObject: boolean }>;
 }

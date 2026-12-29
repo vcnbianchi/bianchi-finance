@@ -1,8 +1,4 @@
-import {
-  DEFAULT_CURRENCY_CODE,
-  MAX_INSTALLMENTS,
-  MIN_INSTALLMENTS,
-} from '@bianchi-finance/shared';
+import { DEFAULT_CURRENCY_CODE, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
@@ -62,10 +58,7 @@ export class InstallmentPurchase extends AggregateRoot {
   }): InstallmentPurchase {
     const trimmedDescription = input.description.trim();
     if (!trimmedDescription || trimmedDescription.length > 200) {
-      throw new ValidationError(
-        'Informe a descrição da compra parcelada.',
-        'INVALID_INSTALLMENT_DESCRIPTION',
-      );
+      throw new ValidationError('Informe a descrição da compra parcelada.', 'INVALID_INSTALLMENT_DESCRIPTION');
     }
 
     const totalAmount = MoneyCents.positive(input.totalAmountCents, 'O valor total');

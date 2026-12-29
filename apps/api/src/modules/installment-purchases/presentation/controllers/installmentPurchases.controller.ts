@@ -1,22 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrNotFound } from '../../../../shared/presentation/schemas/commonSchemas.js';
-import {
-  AuthGuard,
-  CsrfGuard,
-  type AuthenticatedFastifyRequest,
-} from '../../../auth/index.js';
+import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CreateInstallmentPurchaseUseCase,
   DeleteInstallmentPurchaseUseCase,
@@ -40,15 +25,8 @@ export class InstallmentPurchasesController {
 
   @Get(':id')
   @UseGuards(AuthGuard)
-  public async getOne(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param('id') rawId: string,
-  ) {
-    const purchaseId = parseUuidOrNotFound(
-      rawId,
-      'Compra parcelada não encontrada.',
-      'INSTALLMENT_PURCHASE_NOT_FOUND',
-    );
+  public async getOne(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
+    const purchaseId = parseUuidOrNotFound(rawId, 'Compra parcelada não encontrada.', 'INSTALLMENT_PURCHASE_NOT_FOUND');
     return this.getUseCase.execute(request.authUser!.id, purchaseId);
   }
 
@@ -74,15 +52,8 @@ export class InstallmentPurchasesController {
   @Delete(':id')
   @HttpCode(204)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async remove(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param('id') rawId: string,
-  ): Promise<void> {
-    const purchaseId = parseUuidOrNotFound(
-      rawId,
-      'Compra parcelada não encontrada.',
-      'INSTALLMENT_PURCHASE_NOT_FOUND',
-    );
+  public async remove(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string): Promise<void> {
+    const purchaseId = parseUuidOrNotFound(rawId, 'Compra parcelada não encontrada.', 'INSTALLMENT_PURCHASE_NOT_FOUND');
     await this.deleteUseCase.execute(request.authUser!.id, purchaseId);
   }
 }

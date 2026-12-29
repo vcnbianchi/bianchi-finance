@@ -5,8 +5,5 @@ export {
   type AccountPort,
 } from './application/ports/accountPort.js';
 export { AccountsModule } from './infrastructure/accounts.module.js';
-export {
-  ACCOUNT_BALANCE_FLOW_REGISTRY,
-  ACCOUNT_PORT,
-} from './infrastructure/accountsTokens.js';
+export { ACCOUNT_BALANCE_FLOW_REGISTRY, ACCOUNT_PORT } from './infrastructure/accountsTokens.js';
 export { accounts, type AccountRecord } from './infrastructure/schema.js';

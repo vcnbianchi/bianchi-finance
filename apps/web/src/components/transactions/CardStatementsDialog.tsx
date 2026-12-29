@@ -23,11 +23,7 @@ import {
 } from '@fluentui/react-components';
 import { DismissRegular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  listCardStatements,
-  listCategories,
-  listTransactions,
-} from '../../services/ledgerClient.js';
+import { listCardStatements, listCategories, listTransactions } from '../../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 import { InstallmentBadgeButton } from './InstallmentBadgeButton.js';
 import { InstallmentPurchaseDetailsDialog } from './InstallmentPurchaseDetailsDialog.js';
@@ -164,19 +160,13 @@ export function CardStatementsDialog({
     transactionId: string;
   } | null>(null);
 
-  const categoryNameById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
-    [categories],
-  );
+  const categoryNameById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
   const loadStatements = useCallback(async (cardId: string) => {
     setIsLoadingStatements(true);
     setStatementsError(null);
     try {
-      const [stmtsData, catsData] = await Promise.all([
-        listCardStatements(cardId),
-        listCategories(),
-      ]);
+      const [stmtsData, catsData] = await Promise.all([listCardStatements(cardId), listCategories()]);
       setStatements(stmtsData);
       setCategories(catsData);
     } catch (error) {
@@ -231,9 +221,7 @@ export function CardStatementsDialog({
         if (error instanceof DOMException && error.name === 'AbortError') return;
         setStatementTxs([]);
         setStatementTxTotalItems(0);
-        setStatementTxsError(
-          error instanceof Error ? error.message : 'Erro ao carregar lançamentos da fatura.',
-        );
+        setStatementTxsError(error instanceof Error ? error.message : 'Erro ao carregar lançamentos da fatura.');
       })
       .finally(() => {
         if (active) setIsLoadingStatementTxs(false);
@@ -251,14 +239,7 @@ export function CardStatementsDialog({
         <DialogSurface className={mergeClasses(sharedStyles.dialogSurface, styles.dialogCompact)}>
           <DialogBody>
             <DialogTitle
-              action={
-                <Button
-                  appearance="subtle"
-                  aria-label="Fechar"
-                  icon={<DismissRegular />}
-                  onClick={onClose}
-                />
-              }
+              action={<Button appearance="subtle" aria-label="Fechar" icon={<DismissRegular />} onClick={onClose} />}
             >
               Faturas — {card?.name}
             </DialogTitle>
@@ -284,13 +265,11 @@ export function CardStatementsDialog({
                         <div className={styles.statementRowHeader}>
                           <div>
                             <div className={sharedStyles.rowTitle}>
-                              Fatura {String(stmt.referenceMonth).padStart(2, '0')}/
-                              {stmt.referenceYear}
+                              Fatura {String(stmt.referenceMonth).padStart(2, '0')}/{stmt.referenceYear}
                             </div>
                             <div className={sharedStyles.rowMeta}>
-                              Fecha em {formatIsoDateBr(stmt.closingDate)} · Vence em{' '}
-                              {formatIsoDateBr(stmt.dueDate)} · Compras:{' '}
-                              {formatCentsBrl(stmt.totalExpensesCents)} · Pago:{' '}
+                              Fecha em {formatIsoDateBr(stmt.closingDate)} · Vence em {formatIsoDateBr(stmt.dueDate)} ·
+                              Compras: {formatCentsBrl(stmt.totalExpensesCents)} · Pago:{' '}
                               {formatCentsBrl(stmt.paidAmountCents)} · Em aberto:{' '}
                               {formatCentsBrl(stmt.remainingBalanceCents)}
                             </div>
@@ -306,9 +285,7 @@ export function CardStatementsDialog({
                             <span
                               className={mergeClasses(
                                 styles.statementBadge,
-                                stmt.status === 'open'
-                                  ? styles.statementBadgeOpen
-                                  : styles.statementBadgeNeutral,
+                                stmt.status === 'open' ? styles.statementBadgeOpen : styles.statementBadgeNeutral,
                               )}
                             >
                               {STATEMENT_STATUS_LABELS[stmt.status]}
@@ -325,9 +302,7 @@ export function CardStatementsDialog({
                             ) : isLoadingStatementTxs ? (
                               <Spinner size="tiny" label="Carregando lançamentos..." />
                             ) : statementTxs.length === 0 ? (
-                              <span className={sharedStyles.rowMeta}>
-                                Nenhum lançamento nesta fatura.
-                              </span>
+                              <span className={sharedStyles.rowMeta}>Nenhum lançamento nesta fatura.</span>
                             ) : (
                               <>
                                 {statementTxs.map((tx) => {
@@ -336,18 +311,10 @@ export function CardStatementsDialog({
                                   return (
                                     <div key={tx.id} className={styles.statementTxItem}>
                                       <div className={styles.statementTxLeft}>
-                                        <span className={sharedStyles.rowTitle}>
-                                          {tx.description}
-                                        </span>
-                                        <span className={sharedStyles.rowMeta}>
-                                          {formatIsoDateBr(tx.occurredOn)}
-                                        </span>
-                                        {isPayment ? (
-                                          <span className={styles.paymentBadge}>{meta.label}</span>
-                                        ) : null}
-                                        {tx.installmentPurchaseId &&
-                                        tx.installmentNumber &&
-                                        tx.totalInstallments ? (
+                                        <span className={sharedStyles.rowTitle}>{tx.description}</span>
+                                        <span className={sharedStyles.rowMeta}>{formatIsoDateBr(tx.occurredOn)}</span>
+                                        {isPayment ? <span className={styles.paymentBadge}>{meta.label}</span> : null}
+                                        {tx.installmentPurchaseId && tx.installmentNumber && tx.totalInstallments ? (
                                           <InstallmentBadgeButton
                                             installmentNumber={tx.installmentNumber}
                                             totalInstallments={tx.totalInstallments}

@@ -65,10 +65,7 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
   return payload.user;
 }
 
-export async function loginWithPassword(
-  email: string,
-  password: string,
-): Promise<AuthSessionResponse> {
+export async function loginWithPassword(email: string, password: string): Promise<AuthSessionResponse> {
   const response = await fetch('/auth/login', {
     method: 'POST',
     credentials: 'include',
@@ -80,20 +77,13 @@ export async function loginWithPassword(
   });
 
   if (!response.ok) {
-    throw new AuthApiError(
-      await parseErrorMessage(response, 'E-mail ou senha inválidos.'),
-      response.status,
-    );
+    throw new AuthApiError(await parseErrorMessage(response, 'E-mail ou senha inválidos.'), response.status);
   }
 
   return (await response.json()) as AuthSessionResponse;
 }
 
-export async function registerAccount(
-  name: string,
-  email: string,
-  password: string,
-): Promise<AuthSessionResponse> {
+export async function registerAccount(name: string, email: string, password: string): Promise<AuthSessionResponse> {
   const response = await fetch('/auth/register', {
     method: 'POST',
     credentials: 'include',
@@ -126,17 +116,11 @@ export async function logoutSession(csrfTokenOverride?: string | null): Promise<
   });
 
   if (!response.ok && response.status !== 401) {
-    throw new AuthApiError(
-      await parseErrorMessage(response, 'Não foi possível encerrar a sessão.'),
-      response.status,
-    );
+    throw new AuthApiError(await parseErrorMessage(response, 'Não foi possível encerrar a sessão.'), response.status);
   }
 }
 
-export async function deleteAccountPermanently(
-  password: string,
-  csrfTokenOverride?: string | null,
-): Promise<void> {
+export async function deleteAccountPermanently(password: string, csrfTokenOverride?: string | null): Promise<void> {
   const csrfToken = csrfTokenOverride ?? getCsrfTokenFromDocument();
   const response = await fetch('/auth/account/delete', {
     method: 'POST',
@@ -150,9 +134,6 @@ export async function deleteAccountPermanently(
   });
 
   if (!response.ok) {
-    throw new AuthApiError(
-      await parseErrorMessage(response, 'Não foi possível excluir sua conta.'),
-      response.status,
-    );
+    throw new AuthApiError(await parseErrorMessage(response, 'Não foi possível excluir sua conta.'), response.status);
   }
 }

@@ -1,8 +1,5 @@
 import { AuditEntry } from '../../domain/entities/auditEntry.js';
-import type {
-  AuditEntryRepository,
-  ScrubAuditUserPiiInput,
-} from '../../domain/repositories/auditEntryRepository.js';
+import type { AuditEntryRepository, ScrubAuditUserPiiInput } from '../../domain/repositories/auditEntryRepository.js';
 import type { AuditLogPort, RecordAuditEntryInput } from '../ports/auditLogPort.js';
 
 export class RecordAuditEntryUseCase implements AuditLogPort {

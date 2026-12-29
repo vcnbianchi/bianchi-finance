@@ -1,16 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  bigint,
-  char,
-  check,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { bigint, char, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const transactionShares = pgTable(
   'transaction_shares',
@@ -25,9 +14,7 @@ export const transactionShares = pgTable(
     invitationStatus: text('invitation_status').notNull().default('pending'),
     shareAmountCents: bigint('share_amount_cents', { mode: 'number' }).notNull(),
     confirmedShareAmountCents: bigint('confirmed_share_amount_cents', { mode: 'number' }),
-    refundedShareAmountCents: bigint('refunded_share_amount_cents', { mode: 'number' })
-      .notNull()
-      .default(0),
+    refundedShareAmountCents: bigint('refunded_share_amount_cents', { mode: 'number' }).notNull().default(0),
     sharePercentageBps: integer('share_percentage_bps'),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     categoryId: uuid('category_id'),
@@ -37,29 +24,20 @@ export const transactionShares = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex('transaction_shares_tx_email_uidx').on(
-      table.transactionId,
-      table.invitedEmailNormalized,
-    ),
+    uniqueIndex('transaction_shares_tx_email_uidx').on(table.transactionId, table.invitedEmailNormalized),
     uniqueIndex('transaction_shares_tx_participant_uidx')
       .on(table.transactionId, table.participantUserId)
       .where(sql`${table.participantUserId} IS NOT NULL`),
     uniqueIndex('transaction_shares_tx_owner_role_uidx')
       .on(table.transactionId)
       .where(sql`${table.role} = 'owner'`),
-    index('transaction_shares_participant_status_idx').on(
-      table.participantUserId,
-      table.invitationStatus,
-    ),
+    index('transaction_shares_participant_status_idx').on(table.participantUserId, table.invitationStatus),
     index('transaction_shares_invited_email_unlinked_idx')
       .on(table.invitedEmailNormalized)
       .where(sql`${table.participantUserId} IS NULL`),
     index('transaction_shares_owner_idx').on(table.ownerUserId),
     check('transaction_shares_role_valid', sql`${table.role} IN ('owner', 'editor', 'viewer')`),
-    check(
-      'transaction_shares_visibility_valid',
-      sql`${table.visibilityScope} IN ('full', 'restricted')`,
-    ),
+    check('transaction_shares_visibility_valid', sql`${table.visibilityScope} IN ('full', 'restricted')`),
     check(
       'transaction_shares_visibility_by_role',
       sql`(${table.role} = 'viewer' OR ${table.visibilityScope} = 'full')`,

@@ -20,10 +20,7 @@ export const loginBodySchema = z.object({
 export type LoginBodyDto = z.infer<typeof loginBodySchema>;
 
 export const deleteAccountBodySchema = z.object({
-  password: z
-    .string()
-    .min(1, 'Informe sua senha atual para confirmar a exclusão da conta.')
-    .max(128),
+  password: z.string().min(1, 'Informe sua senha atual para confirmar a exclusão da conta.').max(128),
 });
 
 export type DeleteAccountBodyDto = z.infer<typeof deleteAccountBodySchema>;

@@ -1,9 +1,6 @@
 import { TRANSACTION_TYPES, UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
 import { z } from 'zod';
-import {
-  isoDateSchema,
-  optionalUuidOrNull,
-} from '../../../../shared/presentation/schemas/commonSchemas.js';
+import { isoDateSchema, optionalUuidOrNull } from '../../../../shared/presentation/schemas/commonSchemas.js';
 
 export const createTransactionSchema = z.object({
   type: z.enum(TRANSACTION_TYPES, { error: 'Tipo de transação inválido.' }),
@@ -51,9 +48,7 @@ export const listTransactionsQuerySchema = z.object({
   financialAccountId: z.string().uuid('Conta financeira inválida.').optional(),
   creditCardId: z.string().uuid('Cartão de crédito inválido.').optional(),
   statementId: z.string().uuid('Fatura inválida.').optional(),
-  categoryId: z
-    .union([z.literal(UNCATEGORIZED_CATEGORY_FILTER), z.string().uuid('Categoria inválida.')])
-    .optional(),
+  categoryId: z.union([z.literal(UNCATEGORIZED_CATEGORY_FILTER), z.string().uuid('Categoria inválida.')]).optional(),
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

@@ -18,17 +18,9 @@ export interface ImportBatchItemUpdateFields {
 
 export interface ImportBatchItemRepository {
   findByBatchAndOwner(batchId: string, ownerUserId: string): Promise<ImportBatchItem[]>;
-  findByIdAndBatchAndOwner(
-    itemId: string,
-    batchId: string,
-    ownerUserId: string,
-  ): Promise<ImportBatchItem | null>;
+  findByIdAndBatchAndOwner(itemId: string, batchId: string, ownerUserId: string): Promise<ImportBatchItem | null>;
   countByBatch(batchId: string): Promise<{ totalItemsCount: number; possibleDuplicatesCount: number }>;
   createMany(items: readonly ImportBatchItem[]): Promise<ImportBatchItem[]>;
   updateFields(itemId: string, fields: ImportBatchItemUpdateFields): Promise<ImportBatchItem>;
-  setCreatedTransactionId(
-    itemId: string,
-    createdTransactionId: string,
-    updatedAt: Date,
-  ): Promise<void>;
+  setCreatedTransactionId(itemId: string, createdTransactionId: string, updatedAt: Date): Promise<void>;
 }

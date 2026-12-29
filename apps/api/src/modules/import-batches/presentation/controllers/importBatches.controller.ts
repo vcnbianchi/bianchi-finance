@@ -1,22 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Patch,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
-import {
-  AuthGuard,
-  CsrfGuard,
-  type AuthenticatedFastifyRequest,
-} from '../../../auth/index.js';
+import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CancelImportBatchUseCase,
   ConfirmImportBatchUseCase,
@@ -55,10 +40,7 @@ export class ImportBatchesController {
 
   @Get(':id')
   @UseGuards(AuthGuard)
-  public async getDetail(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param('id') rawId: string,
-  ) {
+  public async getDetail(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
     const batchId = parseUuidOrBadRequest(rawId, 'Identificador de lote inválido.');
     return this.getDetailUseCase.execute(request.authUser!.id, batchId);
   }
@@ -97,10 +79,7 @@ export class ImportBatchesController {
   @Post(':id/cancel')
   @HttpCode(200)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async cancel(
-    @Req() request: AuthenticatedFastifyRequest,
-    @Param('id') rawId: string,
-  ) {
+  public async cancel(@Req() request: AuthenticatedFastifyRequest, @Param('id') rawId: string) {
     const batchId = parseUuidOrBadRequest(rawId, 'Identificador de lote inválido.');
     const batch = await this.cancelUseCase.execute(request.authUser!.id, batchId);
     return { batch };

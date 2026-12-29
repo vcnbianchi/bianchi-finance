@@ -77,26 +77,11 @@ export class AuthModule {
             uow: UnitOfWork,
             eventBus: DomainEventBus,
             clock: Clock,
-          ) =>
-            new RegisterUserUseCase(
-              userRepo,
-              sessionRepo,
-              hasher,
-              tokenService,
-              uow,
-              eventBus,
-              clock,
-            ),
+          ) => new RegisterUserUseCase(userRepo, sessionRepo, hasher, tokenService, uow, eventBus, clock),
         },
         {
           provide: LoginUserUseCase,
-          inject: [
-            USER_REPOSITORY,
-            SESSION_REPOSITORY,
-            PASSWORD_HASHER_PORT,
-            TOKEN_SERVICE_PORT,
-            CLOCK,
-          ],
+          inject: [USER_REPOSITORY, SESSION_REPOSITORY, PASSWORD_HASHER_PORT, TOKEN_SERVICE_PORT, CLOCK],
           useFactory: (
             userRepo: UserRepository,
             sessionRepo: SessionRepository,
@@ -122,14 +107,7 @@ export class AuthModule {
         },
         {
           provide: DeleteAccountUseCase,
-          inject: [
-            USER_REPOSITORY,
-            SESSION_REPOSITORY,
-            PASSWORD_HASHER_PORT,
-            UNIT_OF_WORK,
-            DOMAIN_EVENT_BUS,
-            CLOCK,
-          ],
+          inject: [USER_REPOSITORY, SESSION_REPOSITORY, PASSWORD_HASHER_PORT, UNIT_OF_WORK, DOMAIN_EVENT_BUS, CLOCK],
           useFactory: (
             userRepo: UserRepository,
             sessionRepo: SessionRepository,
@@ -152,14 +130,7 @@ export class AuthModule {
         CsrfGuard,
         AuthRateLimitGuard,
       ],
-      exports: [
-        AUTH_CONFIG,
-        TOKEN_SERVICE_PORT,
-        USER_DIRECTORY_PORT,
-        AuthenticateSessionUseCase,
-        AuthGuard,
-        CsrfGuard,
-      ],
+      exports: [AUTH_CONFIG, TOKEN_SERVICE_PORT, USER_DIRECTORY_PORT, AuthenticateSessionUseCase, AuthGuard, CsrfGuard],
     };
   }
 }

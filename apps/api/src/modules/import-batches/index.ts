@@ -10,10 +10,7 @@ export {
   DeterministicPdfExtractor,
   parseFinancialLinesFromText,
 } from './infrastructure/adapters/deterministicPdfExtractor.js';
-export {
-  ImportBatchesModule,
-  type ImportBatchesModuleOptions,
-} from './infrastructure/importBatches.module.js';
+export { ImportBatchesModule, type ImportBatchesModuleOptions } from './infrastructure/importBatches.module.js';
 export { DOCUMENT_EXTRACTOR_PORT } from './infrastructure/importBatchesTokens.js';
 export {
   importBatchItems,

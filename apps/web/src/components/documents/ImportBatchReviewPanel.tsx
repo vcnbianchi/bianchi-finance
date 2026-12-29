@@ -119,17 +119,13 @@ export function ImportBatchReviewPanel({
         if (controller.signal.aborted) return;
         setCategories(cats);
         if (txRes) {
-          setRecentTransactions(
-            txRes.transactions.filter((tx) => tx.type === 'income' || tx.type === 'expense'),
-          );
+          setRecentTransactions(txRes.transactions.filter((tx) => tx.type === 'income' || tx.type === 'expense'));
         }
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setPanelError(
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível carregar categorias e transações para vínculo.',
+          err instanceof AuthApiError ? err.message : 'Não foi possível carregar categorias e transações para vínculo.',
         );
       });
     return () => controller.abort();
@@ -175,9 +171,7 @@ export function ImportBatchReviewPanel({
       try {
         const updatedItem = await updateImportBatchItem(batch.id, itemId, patch, csrfToken);
         const current = detailRef.current;
-        const nextItems = current.items.map((item) =>
-          item.id === updatedItem.id ? updatedItem : item,
-        );
+        const nextItems = current.items.map((item) => (item.id === updatedItem.id ? updatedItem : item));
         const nextDuplicatesCount = nextItems.filter((item) => item.possibleDuplicate).length;
         onDetailUpdated({
           batch: {
@@ -187,11 +181,7 @@ export function ImportBatchReviewPanel({
           items: nextItems,
         });
       } catch (err) {
-        setPanelError(
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível salvar a alteração do item.',
-        );
+        setPanelError(err instanceof AuthApiError ? err.message : 'Não foi possível salvar a alteração do item.');
       } finally {
         setSavingItemId((prev) => (prev === itemId ? null : prev));
       }
@@ -212,20 +202,12 @@ export function ImportBatchReviewPanel({
       if (pendingSavesRef.current.size > 0) {
         await Promise.allSettled(Array.from(pendingSavesRef.current));
       }
-      const result = await confirmImportBatch(
-        batch.id,
-        idempotencyKeyRef.current.key,
-        csrfToken,
-      );
+      const result = await confirmImportBatch(batch.id, idempotencyKeyRef.current.key, csrfToken);
       onBatchFinalized(
         `Lote confirmado: ${result.importedCount} importado(s), ${result.linkedCount} vinculado(s) e ${result.ignoredCount} ignorado(s).`,
       );
     } catch (err) {
-      setPanelError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível confirmar o lote de importação.',
-      );
+      setPanelError(err instanceof AuthApiError ? err.message : 'Não foi possível confirmar o lote de importação.');
     } finally {
       setIsConfirming(false);
     }
@@ -237,15 +219,9 @@ export function ImportBatchReviewPanel({
     try {
       await cancelImportBatch(batch.id, csrfToken);
       setCancelDialogOpen(false);
-      onBatchFinalized(
-        `Lote cancelado e PDF "${batch.documentFilename}" removido fisicamente do armazenamento.`,
-      );
+      onBatchFinalized(`Lote cancelado e PDF "${batch.documentFilename}" removido fisicamente do armazenamento.`);
     } catch (err) {
-      setPanelError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível cancelar o lote de importação.',
-      );
+      setPanelError(err instanceof AuthApiError ? err.message : 'Não foi possível cancelar o lote de importação.');
     } finally {
       setIsCancelling(false);
     }
@@ -256,24 +232,15 @@ export function ImportBatchReviewPanel({
       <div className={sharedStyles.headerRow}>
         <div className={sharedStyles.headerText}>
           <div className={styles.metaBadges}>
-            <Button
-              appearance="subtle"
-              size="small"
-              icon={<ArrowLeftRegular />}
-              onClick={onBack}
-            >
+            <Button appearance="subtle" size="small" icon={<ArrowLeftRegular />} onClick={onBack}>
               Voltar para Documentos
             </Button>
           </div>
           <h1 className={sharedStyles.pageTitle}>Revisão de Importação</h1>
           <div className={styles.metaBadges}>
             <span className={sharedStyles.pageSubtitle}>{batch.documentFilename}</span>
-            <span className={sharedStyles.infoBadge}>
-              {IMPORTED_DOCUMENT_TYPE_LABELS[batch.documentType]}
-            </span>
-            <span className={sharedStyles.infoBadge}>
-              {IMPORT_BATCH_STATUS_LABELS[batch.status]}
-            </span>
+            <span className={sharedStyles.infoBadge}>{IMPORTED_DOCUMENT_TYPE_LABELS[batch.documentType]}</span>
+            <span className={sharedStyles.infoBadge}>{IMPORT_BATCH_STATUS_LABELS[batch.status]}</span>
           </div>
         </div>
       </div>
@@ -281,9 +248,8 @@ export function ImportBatchReviewPanel({
       {batch.isDuplicateDocument && (
         <MessageBar intent="warning">
           <MessageBarBody>
-            Atenção: este PDF possui o mesmo hash SHA-256 de um documento enviado anteriormente.
-            Revise os itens abaixo com cuidado e use &ldquo;Ignorar&rdquo; ou &ldquo;Vincular&rdquo;
-            para evitar duplicidades.
+            Atenção: este PDF possui o mesmo hash SHA-256 de um documento enviado anteriormente. Revise os itens abaixo
+            com cuidado e use &ldquo;Ignorar&rdquo; ou &ldquo;Vincular&rdquo; para evitar duplicidades.
           </MessageBarBody>
         </MessageBar>
       )}
@@ -308,9 +274,7 @@ export function ImportBatchReviewPanel({
 
       <section className={sharedStyles.listCard} aria-label="Itens extraídos para revisão">
         <div className={sharedStyles.headerRow}>
-          <span className={sharedStyles.rowTitle}>
-            Lançamentos detectados ({items.length})
-          </span>
+          <span className={sharedStyles.rowTitle}>Lançamentos detectados ({items.length})</span>
           <span className={sharedStyles.rowMeta}>
             Importar: {counts.toImport} • Vincular: {counts.toLink} • Ignorar: {counts.toIgnore}
           </span>
@@ -318,8 +282,7 @@ export function ImportBatchReviewPanel({
 
         {items.length === 0 ? (
           <Body1 className={sharedStyles.pageSubtitle}>
-            Nenhum item disponível neste lote. Você pode cancelar o lote para remover o PDF
-            enviado.
+            Nenhum item disponível neste lote. Você pode cancelar o lote para remover o PDF enviado.
           </Body1>
         ) : (
           items.map((item) => (
@@ -343,8 +306,7 @@ export function ImportBatchReviewPanel({
         {(isEditable || batch.status === 'failed') && (
           <div className={styles.footerBar}>
             <span className={sharedStyles.rowMeta}>
-              Nenhuma transação entra no seu financeiro antes de você clicar em Confirmar
-              importação.
+              Nenhuma transação entra no seu financeiro antes de você clicar em Confirmar importação.
             </span>
             <div className={styles.footerActions}>
               <Button
@@ -383,23 +345,14 @@ export function ImportBatchReviewPanel({
             <DialogContent>
               <Body1>
                 Nenhuma transação será gravada. Conforme a política de privacidade, o arquivo{' '}
-                <strong>{batch.documentFilename}</strong> será removido fisicamente do armazenamento
-                de imediato.
+                <strong>{batch.documentFilename}</strong> será removido fisicamente do armazenamento de imediato.
               </Body1>
             </DialogContent>
             <DialogActions>
-              <Button
-                appearance="secondary"
-                disabled={isCancelling}
-                onClick={() => setCancelDialogOpen(false)}
-              >
+              <Button appearance="secondary" disabled={isCancelling} onClick={() => setCancelDialogOpen(false)}>
                 Voltar
               </Button>
-              <Button
-                className={sharedStyles.dangerButton}
-                disabled={isCancelling}
-                onClick={() => void handleCancel()}
-              >
+              <Button className={sharedStyles.dangerButton} disabled={isCancelling} onClick={() => void handleCancel()}>
                 {isCancelling ? 'Cancelando...' : 'Confirmar cancelamento'}
               </Button>
             </DialogActions>

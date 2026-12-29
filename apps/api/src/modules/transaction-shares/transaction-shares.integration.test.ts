@@ -14,8 +14,7 @@ import { buildApp } from '../../app.js';
 import { TEST_ORIGIN, registerTestUser } from '../../test/testHelpers.js';
 
 const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ??
-  'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
 describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (Invites, SEC-04, DP-01, DP-02, Settlements, LGPD Deletion)', () => {
   const pool = new Pool({

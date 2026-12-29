@@ -1,21 +1,13 @@
 import { Module } from '@nestjs/common';
 import type { Clock } from '../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../shared/application/ports/unitOfWork.js';
-import {
-  CLOCK,
-  DRIZZLE_UNIT_OF_WORK,
-  UNIT_OF_WORK,
-} from '../../../shared/infrastructure/database/databaseTokens.js';
+import { CLOCK, DRIZZLE_UNIT_OF_WORK, UNIT_OF_WORK } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from '../../audit/index.js';
 import { USER_DIRECTORY_PORT, type UserDirectoryPort } from '../../auth/index.js';
 import { CATEGORY_PORT, CategoriesModule, type CategoryPort } from '../../categories/index.js';
 import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
-import {
-  TRANSACTION_PORT,
-  TransactionsModule,
-  type TransactionPort,
-} from '../../transactions/index.js';
+import { TRANSACTION_PORT, TransactionsModule, type TransactionPort } from '../../transactions/index.js';
 import { ParticipantRemovalGuardRegistry } from '../application/ports/participantRemovalGuardPort.js';
 import { SharedTransactionLoader } from '../application/services/sharedTransactionLoader.js';
 import { TransactionSharePortService } from '../application/services/transactionSharePortService.js';
@@ -72,8 +64,7 @@ import {
     {
       provide: TransactionSharePortService,
       inject: [TRANSACTION_SHARE_REPOSITORY],
-      useFactory: (shareRepo: TransactionShareRepository) =>
-        new TransactionSharePortService(shareRepo),
+      useFactory: (shareRepo: TransactionShareRepository) => new TransactionSharePortService(shareRepo),
     },
     {
       provide: TRANSACTION_SHARE_PORT,
@@ -82,11 +73,8 @@ import {
     {
       provide: SharedTransactionLoader,
       inject: [TRANSACTION_SHARE_REPOSITORY, TRANSACTION_PORT, USER_DIRECTORY_PORT],
-      useFactory: (
-        shareRepo: TransactionShareRepository,
-        txPort: TransactionPort,
-        userDirectory: UserDirectoryPort,
-      ) => new SharedTransactionLoader(shareRepo, txPort, userDirectory),
+      useFactory: (shareRepo: TransactionShareRepository, txPort: TransactionPort, userDirectory: UserDirectoryPort) =>
+        new SharedTransactionLoader(shareRepo, txPort, userDirectory),
     },
     {
       provide: ShareTransactionUseCase,
@@ -107,16 +95,7 @@ import {
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
         clock: Clock,
-      ) =>
-        new ShareTransactionUseCase(
-          shareRepo,
-          txPort,
-          userDirectory,
-          auditLog,
-          loader,
-          uow,
-          clock,
-        ),
+      ) => new ShareTransactionUseCase(shareRepo, txPort, userDirectory, auditLog, loader, uow, clock),
     },
     {
       provide: ListPendingShareInvitationsUseCase,
@@ -143,16 +122,7 @@ import {
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
         clock: Clock,
-      ) =>
-        new RespondToShareInvitationUseCase(
-          shareRepo,
-          txPort,
-          userDirectory,
-          auditLog,
-          loader,
-          uow,
-          clock,
-        ),
+      ) => new RespondToShareInvitationUseCase(shareRepo, txPort, userDirectory, auditLog, loader, uow, clock),
     },
     {
       provide: ListSharedTransactionsUseCase,
@@ -168,11 +138,8 @@ import {
     {
       provide: ListSharedTransactionAuditUseCase,
       inject: [SharedTransactionLoader, AUDIT_LOG_PORT, USER_DIRECTORY_PORT],
-      useFactory: (
-        loader: SharedTransactionLoader,
-        auditLog: AuditLogPort,
-        userDirectory: UserDirectoryPort,
-      ) => new ListSharedTransactionAuditUseCase(loader, auditLog, userDirectory),
+      useFactory: (loader: SharedTransactionLoader, auditLog: AuditLogPort, userDirectory: UserDirectoryPort) =>
+        new ListSharedTransactionAuditUseCase(loader, auditLog, userDirectory),
     },
     {
       provide: UpdateSharedTransactionUseCase,
@@ -193,16 +160,7 @@ import {
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
         clock: Clock,
-      ) =>
-        new UpdateSharedTransactionUseCase(
-          shareRepo,
-          txPort,
-          stmtPort,
-          auditLog,
-          loader,
-          uow,
-          clock,
-        ),
+      ) => new UpdateSharedTransactionUseCase(shareRepo, txPort, stmtPort, auditLog, loader, uow, clock),
     },
     {
       provide: ReconfirmSharedTransactionUseCase,
@@ -223,16 +181,7 @@ import {
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
         clock: Clock,
-      ) =>
-        new ReconfirmSharedTransactionUseCase(
-          shareRepo,
-          txPort,
-          userDirectory,
-          auditLog,
-          loader,
-          uow,
-          clock,
-        ),
+      ) => new ReconfirmSharedTransactionUseCase(shareRepo, txPort, userDirectory, auditLog, loader, uow, clock),
     },
     {
       provide: RemoveSharedParticipantUseCase,
@@ -253,16 +202,7 @@ import {
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
         clock: Clock,
-      ) =>
-        new RemoveSharedParticipantUseCase(
-          shareRepo,
-          removalGuardRegistry,
-          txPort,
-          auditLog,
-          loader,
-          uow,
-          clock,
-        ),
+      ) => new RemoveSharedParticipantUseCase(shareRepo, removalGuardRegistry, txPort, auditLog, loader, uow, clock),
     },
     {
       provide: CancelSharedTransactionUseCase,
@@ -294,16 +234,7 @@ import {
         loader: SharedTransactionLoader,
         uow: UnitOfWork,
         clock: Clock,
-      ) =>
-        new UpdateMyShareMetadataUseCase(
-          shareRepo,
-          categoryPort,
-          txPort,
-          auditLog,
-          loader,
-          uow,
-          clock,
-        ),
+      ) => new UpdateMyShareMetadataUseCase(shareRepo, categoryPort, txPort, auditLog, loader, uow, clock),
     },
     {
       provide: LinkPendingInvitationsOnUserRegisteredUseCase,
@@ -352,8 +283,7 @@ import {
     {
       provide: TransactionSharesDeletionGuardAdapter,
       inject: [TRANSACTION_SHARE_REPOSITORY],
-      useFactory: (shareRepo: TransactionShareRepository) =>
-        new TransactionSharesDeletionGuardAdapter(shareRepo),
+      useFactory: (shareRepo: TransactionShareRepository) => new TransactionSharesDeletionGuardAdapter(shareRepo),
     },
     TransactionSharesEventSubscriber,
   ],

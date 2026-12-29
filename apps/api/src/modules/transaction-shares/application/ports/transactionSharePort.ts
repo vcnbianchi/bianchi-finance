@@ -24,13 +24,8 @@ export interface TransactionShareRelationSnapshot {
  * can read share relationships and confirmed non-owner shares without touching Drizzle schemas.
  */
 export interface TransactionSharePort {
-  findRelationSnapshotsByTransactionIds(
-    transactionIds: readonly string[],
-  ): Promise<TransactionShareRelationSnapshot[]>;
-  findNonOwnerActiveSharesBetween(
-    userA: string,
-    userB: string,
-  ): Promise<TransactionShareRelationSnapshot[]>;
+  findRelationSnapshotsByTransactionIds(transactionIds: readonly string[]): Promise<TransactionShareRelationSnapshot[]>;
+  findNonOwnerActiveSharesBetween(userA: string, userB: string): Promise<TransactionShareRelationSnapshot[]>;
   findConfirmedNonOwnerSharesInvolvingUser(userId: string): Promise<ConfirmedNonOwnerShareSummary[]>;
   findConfirmedNonOwnerSharesByTransactionIds(
     transactionIds: readonly string[],

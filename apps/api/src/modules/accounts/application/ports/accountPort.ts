@@ -18,10 +18,7 @@ export class AccountBalanceFlowRegistry implements AccountBalanceFlowProvider {
     }
   }
 
-  public async getAccountFlowDeltas(
-    ownerUserId: string,
-    accountId?: string,
-  ): Promise<Map<string, number>> {
+  public async getAccountFlowDeltas(ownerUserId: string, accountId?: string): Promise<Map<string, number>> {
     const partials = await Promise.all(
       this.providers.map((provider) => provider.getAccountFlowDeltas(ownerUserId, accountId)),
     );

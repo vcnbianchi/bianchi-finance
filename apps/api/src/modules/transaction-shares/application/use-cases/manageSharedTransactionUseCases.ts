@@ -13,11 +13,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../../../shared/domain/errors/domainError.js';
-import type {
-  AuditLogPort,
-  StoredAuditChanges,
-  StoredAuditShareDiff,
-} from '../../../audit/index.js';
+import type { AuditLogPort, StoredAuditChanges, StoredAuditShareDiff } from '../../../audit/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
 import type { CategoryPort } from '../../../categories/index.js';
 import type { StatementPort } from '../../../statements/index.js';
@@ -73,10 +69,7 @@ export class ListSharedTransactionsUseCase {
 export class GetSharedTransactionUseCase {
   constructor(private readonly loader: SharedTransactionLoader) {}
 
-  public async execute(
-    actorUserId: string,
-    transactionId: string,
-  ): Promise<SharedTransactionViewDto> {
+  public async execute(actorUserId: string, transactionId: string): Promise<SharedTransactionViewDto> {
     return this.loader.loadAndProjectForActor(actorUserId, transactionId);
   }
 }
@@ -88,31 +81,20 @@ export class ListSharedTransactionAuditUseCase {
     private readonly userDirectoryPort: UserDirectoryPort,
   ) {}
 
-  public async execute(
-    actorUserId: string,
-    transactionId: string,
-  ): Promise<SharedAuditEntryDto[]> {
+  public async execute(actorUserId: string, transactionId: string): Promise<SharedAuditEntryDto[]> {
     const sources = await this.loader.loadSourcesForActor(actorUserId, [transactionId]);
     const source = sources.get(transactionId);
     if (!source) {
-      throw new NotFoundError(
-        'Transação compartilhada não encontrada.',
-        'SHARED_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
     }
 
     const access = authorizeSharedTransactionAccess(actorUserId, source.shares);
     if (!access) {
-      throw new NotFoundError(
-        'Transação compartilhada não encontrada.',
-        'SHARED_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
     }
 
     const auditEntries = await this.auditLogPort.findByTransactionId(source.id);
-    const actorIds = auditEntries
-      .map((e) => e.actorUserId)
-      .filter((id): id is string => id !== null);
+    const actorIds = auditEntries.map((e) => e.actorUserId).filter((id): id is string => id !== null);
     const usersById = await this.userDirectoryPort.findByIds(actorIds);
 
     return projectAuditEntries(
@@ -156,10 +138,7 @@ export class UpdateSharedTransactionUseCase {
 
   public async execute(input: UpdateSharedFieldsInput): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
-      const { source, access } = await this.loader.lockAndAuthorize(
-        input.actorUserId,
-        input.transactionId,
-      );
+      const { source, access } = await this.loader.lockAndAuthorize(input.actorUserId, input.transactionId);
 
       if (source.cancelledAt !== null) {
         throw new ConflictError(
@@ -249,10 +228,7 @@ export class UpdateSharedTransactionUseCase {
         const seenIds = new Set<string>();
         for (const sharePatch of input.shares) {
           if (!existingById.has(sharePatch.shareId) || seenIds.has(sharePatch.shareId)) {
-            throw new ValidationError(
-              'Lista de participantes da divisão inválida.',
-              'INVALID_SHARES_LIST',
-            );
+            throw new ValidationError('Lista de participantes da divisão inválida.', 'INVALID_SHARES_LIST');
           }
           seenIds.add(sharePatch.shareId);
         }
@@ -271,8 +247,7 @@ export class UpdateSharedTransactionUseCase {
             nextSplitRule,
             input.shares.map((s) => ({
               shareAmountCents: s.shareAmountCents,
-              sharePercentageBps:
-                nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
+              sharePercentageBps: nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
             })),
           );
         }
@@ -282,8 +257,7 @@ export class UpdateSharedTransactionUseCase {
         if (
           ownerPatch &&
           ownerPrev &&
-          ownerPatch.shareAmountCents - ownerPrev.refundedShareAmountCents <
-            existingReimbursementsCents
+          ownerPatch.shareAmountCents - ownerPrev.refundedShareAmountCents < existingReimbursementsCents
         ) {
           throw new ConflictError(
             'A cota líquida do proprietário não pode ficar menor do que o valor já reembolsado nesta transação.',
@@ -322,18 +296,12 @@ export class UpdateSharedTransactionUseCase {
             nextConfirmedAmount = ownerEntersPendingReconfirmation
               ? (prev.confirmedShareAmountCents ?? prev.shareAmountCents)
               : sharePatch.shareAmountCents;
-          } else if (
-            prev.participantUserId === null &&
-            isAnonymizedPlaceholderEmail(prev.invitedEmailNormalized)
-          ) {
+          } else if (prev.participantUserId === null && isAnonymizedPlaceholderEmail(prev.invitedEmailNormalized)) {
             nextStatus = prev.role === 'owner' ? 'accepted' : prev.invitationStatus;
             nextConfirmedAmount =
-              prev.invitationStatus === 'accepted'
-                ? sharePatch.shareAmountCents
-                : prev.confirmedShareAmountCents;
+              prev.invitationStatus === 'accepted' ? sharePatch.shareAmountCents : prev.confirmedShareAmountCents;
           } else if (
-            (prev.invitationStatus === 'accepted' ||
-              prev.invitationStatus === 'pending_reconfirmation') &&
+            (prev.invitationStatus === 'accepted' || prev.invitationStatus === 'pending_reconfirmation') &&
             (totalChanged || shareAmountChanged)
           ) {
             nextStatus = 'pending_reconfirmation';
@@ -412,28 +380,16 @@ export class ReconfirmSharedTransactionUseCase {
     private readonly clock: Clock,
   ) {}
 
-  public async execute(
-    actorUserId: string,
-    transactionId: string,
-  ): Promise<SharedTransactionViewDto> {
+  public async execute(actorUserId: string, transactionId: string): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
       const lockedTx = await this.transactionPort.lockByIdForUpdate(transactionId);
       if (!lockedTx) {
-        throw new NotFoundError(
-          'Transação compartilhada não encontrada.',
-          'SHARED_TRANSACTION_NOT_FOUND',
-        );
+        throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
       }
 
-      const share = await this.shareRepository.findByTransactionIdAndParticipantForUpdate(
-        transactionId,
-        actorUserId,
-      );
+      const share = await this.shareRepository.findByTransactionIdAndParticipantForUpdate(transactionId, actorUserId);
       if (!share) {
-        throw new NotFoundError(
-          'Transação compartilhada não encontrada.',
-          'SHARED_TRANSACTION_NOT_FOUND',
-        );
+        throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
       }
 
       if (lockedTx.cancelledAt !== null) {
@@ -452,9 +408,7 @@ export class ReconfirmSharedTransactionUseCase {
 
       const actorUser = await this.userDirectoryPort.findById(actorUserId);
       const previousConfirmedCents =
-        share.confirmedShareAmountCents !== null
-          ? share.confirmedShareAmountCents
-          : share.shareAmountCents;
+        share.confirmedShareAmountCents !== null ? share.confirmedShareAmountCents : share.shareAmountCents;
       const nextConfirmedCents = share.shareAmountCents;
       const now = this.clock.now();
 
@@ -523,10 +477,7 @@ export class RemoveSharedParticipantUseCase {
 
   public async execute(input: RemoveParticipantInput): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
-      const { source, access } = await this.loader.lockAndAuthorize(
-        input.actorUserId,
-        input.transactionId,
-      );
+      const { source, access } = await this.loader.lockAndAuthorize(input.actorUserId, input.transactionId);
 
       if (!access.canManageParticipants) {
         throw new ForbiddenError(
@@ -544,10 +495,7 @@ export class RemoveSharedParticipantUseCase {
 
       const targetShare = source.shares.find((s) => s.id === input.targetShareId);
       if (!targetShare) {
-        throw new NotFoundError(
-          'Participante não encontrado nesta transação.',
-          'SHARED_PARTICIPANT_NOT_FOUND',
-        );
+        throw new NotFoundError('Participante não encontrado nesta transação.', 'SHARED_PARTICIPANT_NOT_FOUND');
       }
 
       if (targetShare.role === 'owner') {
@@ -565,8 +513,7 @@ export class RemoveSharedParticipantUseCase {
       }
 
       const isAnonymizedTarget =
-        targetShare.participantUserId === null &&
-        isAnonymizedPlaceholderEmail(targetShare.invitedEmailNormalized);
+        targetShare.participantUserId === null && isAnonymizedPlaceholderEmail(targetShare.invitedEmailNormalized);
 
       if (targetShare.participantUserId !== null || isAnonymizedTarget) {
         const hasLinkedSettlement = await this.removalGuardRegistry.hasLinkedSettlement(
@@ -601,10 +548,7 @@ export class RemoveSharedParticipantUseCase {
         const seenIds = new Set<string>();
         for (const patch of input.shares) {
           if (!remainingIds.has(patch.shareId) || seenIds.has(patch.shareId)) {
-            throw new ValidationError(
-              'Lista de participantes restantes inválida.',
-              'INVALID_REMAINING_SHARES',
-            );
+            throw new ValidationError('Lista de participantes restantes inválida.', 'INVALID_REMAINING_SHARES');
           }
           seenIds.add(patch.shareId);
         }
@@ -628,24 +572,17 @@ export class RemoveSharedParticipantUseCase {
             nextSplitRule,
             input.shares.map((s) => ({
               shareAmountCents: s.shareAmountCents,
-              sharePercentageBps:
-                nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
+              sharePercentageBps: nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
             })),
           );
           recalculated = input.shares.map((s) => ({
             shareId: s.shareId,
             shareAmountCents: s.shareAmountCents,
-            sharePercentageBps:
-              nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
+            sharePercentageBps: nextSplitRule === 'percentage' ? (s.sharePercentageBps ?? null) : null,
           }));
         }
       } else {
-        recalculated = computeAutomaticRemainingSplit(
-          source.amountCents,
-          nextSplitRule,
-          targetShare,
-          remainingShares,
-        );
+        recalculated = computeAutomaticRemainingSplit(source.amountCents, nextSplitRule, targetShare, remainingShares);
       }
 
       const now = this.clock.now();
@@ -663,8 +600,7 @@ export class RemoveSharedParticipantUseCase {
         }
         if (
           prev.role === 'owner' &&
-          nextShare.shareAmountCents - prev.refundedShareAmountCents <
-            existingReimbursementsForRemoval
+          nextShare.shareAmountCents - prev.refundedShareAmountCents < existingReimbursementsForRemoval
         ) {
           throw new ConflictError(
             'A cota líquida do proprietário não pode ficar abaixo do valor já reembolsado.',
@@ -701,8 +637,7 @@ export class RemoveSharedParticipantUseCase {
           nextStatus = 'accepted';
           nextConfirmedAmount = nextShare.shareAmountCents;
         } else if (
-          (prev.invitationStatus === 'accepted' ||
-            prev.invitationStatus === 'pending_reconfirmation') &&
+          (prev.invitationStatus === 'accepted' || prev.invitationStatus === 'pending_reconfirmation') &&
           shareAmountChanged
         ) {
           nextStatus = 'pending_reconfirmation';
@@ -853,23 +788,15 @@ export class UpdateMyShareMetadataUseCase {
 
   public async execute(input: UpdateMyShareMetadataInput): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
-      const sources = await this.loader.loadSourcesForActor(input.actorUserId, [
-        input.transactionId,
-      ]);
+      const sources = await this.loader.loadSourcesForActor(input.actorUserId, [input.transactionId]);
       const source = sources.get(input.transactionId);
       if (!source) {
-        throw new NotFoundError(
-          'Transação compartilhada não encontrada.',
-          'SHARED_TRANSACTION_NOT_FOUND',
-        );
+        throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
       }
 
       const access = authorizeSharedTransactionAccess(input.actorUserId, source.shares);
       if (!access) {
-        throw new NotFoundError(
-          'Transação compartilhada não encontrada.',
-          'SHARED_TRANSACTION_NOT_FOUND',
-        );
+        throw new NotFoundError('Transação compartilhada não encontrada.', 'SHARED_TRANSACTION_NOT_FOUND');
       }
 
       if (source.cancelledAt !== null) {
@@ -879,12 +806,9 @@ export class UpdateMyShareMetadataUseCase {
         );
       }
 
-      const nextCategoryId =
-        input.categoryId !== undefined ? input.categoryId : access.actorShare.categoryId;
+      const nextCategoryId = input.categoryId !== undefined ? input.categoryId : access.actorShare.categoryId;
       const nextPrivateNotes =
-        input.privateNotes !== undefined
-          ? input.privateNotes?.trim() || null
-          : access.actorShare.privateNotes;
+        input.privateNotes !== undefined ? input.privateNotes?.trim() || null : access.actorShare.privateNotes;
 
       if (nextCategoryId !== null) {
         await this.categoryPort.assertOwned(nextCategoryId, input.actorUserId);

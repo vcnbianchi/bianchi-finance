@@ -141,9 +141,7 @@ export function RegisterPage({ onSuccess, onNavigateLogin }: RegisterPageProps) 
       onSuccess(session);
     } catch (error) {
       setErrorMessage(
-        error instanceof AuthApiError
-          ? error.message
-          : 'Não foi possível concluir o cadastro com os dados informados.',
+        error instanceof AuthApiError ? error.message : 'Não foi possível concluir o cadastro com os dados informados.',
       );
     } finally {
       setIsSubmitting(false);
@@ -209,9 +207,7 @@ export function RegisterPage({ onSuccess, onNavigateLogin }: RegisterPageProps) 
                   value={password}
                   onChange={(_e, data) => setPassword(data.value)}
                 />
-                <span className={styles.hint}>
-                  Use pelo menos {PASSWORD_MIN_LENGTH} caracteres
-                </span>
+                <span className={styles.hint}>Use pelo menos {PASSWORD_MIN_LENGTH} caracteres</span>
               </div>
             </div>
 
@@ -221,12 +217,7 @@ export function RegisterPage({ onSuccess, onNavigateLogin }: RegisterPageProps) 
               </div>
             ) : null}
 
-            <Button
-              type="submit"
-              appearance="primary"
-              className={styles.submitButton}
-              disabled={isSubmitting}
-            >
+            <Button type="submit" appearance="primary" className={styles.submitButton} disabled={isSubmitting}>
               {isSubmitting ? 'Criando conta...' : 'Criar conta'}
             </Button>
           </form>

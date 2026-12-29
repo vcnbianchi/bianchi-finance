@@ -1,8 +1,4 @@
-import {
-  INVITABLE_PARTICIPANT_ROLES,
-  SPLIT_RULES,
-  VISIBILITY_SCOPES,
-} from '@bianchi-finance/shared';
+import { INVITABLE_PARTICIPANT_ROLES, SPLIT_RULES, VISIBILITY_SCOPES } from '@bianchi-finance/shared';
 import { z } from 'zod';
 
 export const uuidParamSchema = z.object({

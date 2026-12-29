@@ -1,10 +1,7 @@
 import { desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import type { AuditEntry } from '../../domain/entities/auditEntry.js';
-import type {
-  AuditEntryRepository,
-  ScrubAuditUserPiiInput,
-} from '../../domain/repositories/auditEntryRepository.js';
+import type { AuditEntryRepository, ScrubAuditUserPiiInput } from '../../domain/repositories/auditEntryRepository.js';
 import { anonymizeAuditChanges } from '../../domain/services/auditAnonymizer.js';
 import { AuditEntryMapper } from '../mappers/auditEntryMapper.js';
 import { auditEntries } from '../schema.js';
@@ -45,10 +42,7 @@ export class DrizzleAuditEntryRepository implements AuditEntryRepository {
       .from(auditEntries)
       .where(
         uniqueCandidateIds.length > 0
-          ? or(
-              eq(auditEntries.actorUserId, input.userId),
-              inArray(auditEntries.transactionId, uniqueCandidateIds),
-            )
+          ? or(eq(auditEntries.actorUserId, input.userId), inArray(auditEntries.transactionId, uniqueCandidateIds))
           : eq(auditEntries.actorUserId, input.userId),
       );
 
@@ -56,8 +50,7 @@ export class DrizzleAuditEntryRepository implements AuditEntryRepository {
     const targetNameLower = input.userName.trim().toLowerCase();
 
     for (const entry of preservedAuditRows) {
-      const stripOwnerPrivate =
-        entry.transactionId !== null && preservedOwnedSet.has(entry.transactionId);
+      const stripOwnerPrivate = entry.transactionId !== null && preservedOwnedSet.has(entry.transactionId);
       const { changed, next } = anonymizeAuditChanges(
         entry.changes,
         input.userId,

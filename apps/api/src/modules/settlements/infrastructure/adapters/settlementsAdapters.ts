@@ -5,10 +5,7 @@ import type { SettlementRepository } from '../../domain/repositories/settlementR
 export class SettlementsAccountFlowAdapter implements AccountBalanceFlowProvider {
   constructor(private readonly settlementRepository: SettlementRepository) {}
 
-  public async getAccountFlowDeltas(
-    ownerUserId: string,
-    accountId?: string,
-  ): Promise<Map<string, number>> {
+  public async getAccountFlowDeltas(ownerUserId: string, accountId?: string): Promise<Map<string, number>> {
     return this.settlementRepository.getAccountFlowDeltas(ownerUserId, accountId);
   }
 }
@@ -16,13 +13,7 @@ export class SettlementsAccountFlowAdapter implements AccountBalanceFlowProvider
 export class SettlementsParticipantRemovalGuardAdapter implements ParticipantRemovalGuardProvider {
   constructor(private readonly settlementRepository: SettlementRepository) {}
 
-  public async hasLinkedSettlement(
-    transactionId: string,
-    participantUserId: string | null,
-  ): Promise<boolean> {
-    return this.settlementRepository.existsLinkedToTransactionAndParticipant(
-      transactionId,
-      participantUserId,
-    );
+  public async hasLinkedSettlement(transactionId: string, participantUserId: string | null): Promise<boolean> {
+    return this.settlementRepository.existsLinkedToTransactionAndParticipant(transactionId, participantUserId);
   }
 }

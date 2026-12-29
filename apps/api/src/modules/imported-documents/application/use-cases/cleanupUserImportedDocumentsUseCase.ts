@@ -12,8 +12,7 @@ export class CleanupUserImportedDocumentsUseCase {
   ) {}
 
   public async execute(ownerUserId: string): Promise<void> {
-    const activeStorageKeys =
-      await this.documentRepository.deleteAllByOwnerReturningActiveStorageKeys(ownerUserId);
+    const activeStorageKeys = await this.documentRepository.deleteAllByOwnerReturningActiveStorageKeys(ownerUserId);
 
     for (const key of activeStorageKeys) {
       await this.fileStorage.deleteObject(key);

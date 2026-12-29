@@ -3,10 +3,7 @@ import { getPgErrorCode } from '../../../../db/pgErrors.js';
 import { ConflictError } from '../../../../shared/domain/errors/domainError.js';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import { CANCELLABLE_BATCH_STATUSES, type ImportBatch } from '../../domain/entities/importBatch.js';
-import type {
-  ImportBatchRepository,
-  ImportBatchSummaryRow,
-} from '../../domain/repositories/importBatchRepository.js';
+import type { ImportBatchRepository, ImportBatchSummaryRow } from '../../domain/repositories/importBatchRepository.js';
 import { ImportBatchMapper } from '../mappers/importBatchMappers.js';
 import { importBatchItems, importBatches } from '../schema.js';
 
@@ -44,12 +41,7 @@ export class DrizzleImportBatchRepository implements ImportBatchRepository {
           .where(and(eq(importBatches.id, id), eq(importBatches.ownerUserId, ownerUserId)))
           .for('update')
           .limit(1)
-      : await db
-          .select()
-          .from(importBatches)
-          .where(eq(importBatches.id, id))
-          .for('update')
-          .limit(1);
+      : await db.select().from(importBatches).where(eq(importBatches.id, id)).for('update').limit(1);
 
     return row ? ImportBatchMapper.toDomain(row) : null;
   }
@@ -80,12 +72,7 @@ export class DrizzleImportBatchRepository implements ImportBatchRepository {
     const rows = await db
       .select({ id: importBatches.id })
       .from(importBatches)
-      .where(
-        and(
-          inArray(importBatches.status, [...CANCELLABLE_BATCH_STATUSES]),
-          lt(importBatches.createdAt, cutoff),
-        ),
-      );
+      .where(and(inArray(importBatches.status, [...CANCELLABLE_BATCH_STATUSES]), lt(importBatches.createdAt, cutoff)));
     return rows.map((r) => r.id);
   }
 
@@ -119,11 +106,7 @@ export class DrizzleImportBatchRepository implements ImportBatchRepository {
     }
   }
 
-  public async markFailed(
-    id: string,
-    errorMessage: string,
-    updatedAt: Date,
-  ): Promise<ImportBatch> {
+  public async markFailed(id: string, errorMessage: string, updatedAt: Date): Promise<ImportBatch> {
     const db = this.unitOfWork.getExecutor();
     const [updated] = await db
       .update(importBatches)
@@ -134,11 +117,7 @@ export class DrizzleImportBatchRepository implements ImportBatchRepository {
     return ImportBatchMapper.toDomain(updated!);
   }
 
-  public async markReadyForReview(
-    id: string,
-    warnings: string[],
-    updatedAt: Date,
-  ): Promise<ImportBatch> {
+  public async markReadyForReview(id: string, warnings: string[], updatedAt: Date): Promise<ImportBatch> {
     const db = this.unitOfWork.getExecutor();
     const [updated] = await db
       .update(importBatches)
@@ -149,11 +128,7 @@ export class DrizzleImportBatchRepository implements ImportBatchRepository {
     return ImportBatchMapper.toDomain(updated!);
   }
 
-  public async markConfirmed(
-    id: string,
-    idempotencyKey: string,
-    confirmedAt: Date,
-  ): Promise<ImportBatch> {
+  public async markConfirmed(id: string, idempotencyKey: string, confirmedAt: Date): Promise<ImportBatch> {
     const db = this.unitOfWork.getExecutor();
     try {
       const [updated] = await db
@@ -188,12 +163,7 @@ export class DrizzleImportBatchRepository implements ImportBatchRepository {
         cancelledAt,
         updatedAt: cancelledAt,
       })
-      .where(
-        and(
-          eq(importBatches.id, id),
-          inArray(importBatches.status, [...CANCELLABLE_BATCH_STATUSES]),
-        ),
-      )
+      .where(and(eq(importBatches.id, id), inArray(importBatches.status, [...CANCELLABLE_BATCH_STATUSES])))
       .returning();
 
     return updated ? ImportBatchMapper.toDomain(updated) : null;

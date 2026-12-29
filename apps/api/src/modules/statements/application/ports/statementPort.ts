@@ -18,10 +18,7 @@ export interface AggregatedStatementFlow {
  * `expense-adjustments` (refund credits) so Statements stays decoupled (DAG Level 1, ADR-0007).
  */
 export interface StatementFlowProvider {
-  getStatementFlows(
-    ownerUserId: string,
-    statementIds: readonly string[],
-  ): Promise<Map<string, StatementFlowDelta>>;
+  getStatementFlows(ownerUserId: string, statementIds: readonly string[]): Promise<Map<string, StatementFlowDelta>>;
 }
 
 export class StatementFlowRegistry {
@@ -84,10 +81,7 @@ export interface StatementPort {
     ownerUserId: string,
     cycles: readonly StatementCycleInfo[],
   ): Promise<StatementSummary[]>;
-  reconcileStatuses(
-    statementIds: readonly string[],
-    ownerUserId: string,
-  ): Promise<Map<string, StatementStatus>>;
+  reconcileStatuses(statementIds: readonly string[], ownerUserId: string): Promise<Map<string, StatementStatus>>;
   listDashboardStatementsForMonth(
     ownerUserId: string,
     referenceYear: number,

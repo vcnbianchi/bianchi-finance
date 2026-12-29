@@ -92,8 +92,7 @@ export function authorizeSharedTransactionAccess(
   const actorShare = shares.find(
     (share) =>
       share.participantUserId === actorUserId &&
-      (share.invitationStatus === 'accepted' ||
-        share.invitationStatus === 'pending_reconfirmation'),
+      (share.invitationStatus === 'accepted' || share.invitationStatus === 'pending_reconfirmation'),
   );
 
   if (!actorShare) {
@@ -105,8 +104,7 @@ export function authorizeSharedTransactionAccess(
     role: actorShare.role,
     visibilityScope: actorShare.visibilityScope,
     canEditSharedFields:
-      (actorShare.role === 'owner' || actorShare.role === 'editor') &&
-      actorShare.invitationStatus === 'accepted',
+      (actorShare.role === 'owner' || actorShare.role === 'editor') && actorShare.invitationStatus === 'accepted',
     canManageParticipants: actorShare.role === 'owner',
   };
 }
@@ -116,11 +114,8 @@ function projectParticipantSummaries(
   viewerIsOwner: boolean,
 ): SharedParticipantSummaryDto[] {
   return shares.map((share) => {
-    const isAnonymized =
-      share.participantUserId === null && isAnonymizedPlaceholderEmail(share.invitedEmailNormalized);
-    const hasAccepted =
-      share.invitationStatus === 'accepted' ||
-      share.invitationStatus === 'pending_reconfirmation';
+    const isAnonymized = share.participantUserId === null && isAnonymizedPlaceholderEmail(share.invitedEmailNormalized);
+    const hasAccepted = share.invitationStatus === 'accepted' || share.invitationStatus === 'pending_reconfirmation';
 
     const displayName = isAnonymized
       ? ANONYMIZED_USER_LABEL
@@ -181,10 +176,7 @@ export function projectSharedTransaction(
         shareAmountCents: actorShare.shareAmountCents,
         confirmedShareAmountCents: actorShare.confirmedShareAmountCents,
         refundedShareAmountCents: actorShare.refundedShareAmountCents,
-        netShareAmountCents: Math.max(
-          0,
-          actorShare.shareAmountCents - actorShare.refundedShareAmountCents,
-        ),
+        netShareAmountCents: Math.max(0, actorShare.shareAmountCents - actorShare.refundedShareAmountCents),
         sharePercentageBps: actorShare.sharePercentageBps,
         invitationStatus: actorShare.invitationStatus,
         needsReconfirmation,
@@ -223,10 +215,7 @@ export function projectSharedTransaction(
         shareAmountCents: actorShare.shareAmountCents,
         confirmedShareAmountCents: actorShare.confirmedShareAmountCents,
         refundedShareAmountCents: actorShare.refundedShareAmountCents,
-        netShareAmountCents: Math.max(
-          0,
-          actorShare.shareAmountCents - actorShare.refundedShareAmountCents,
-        ),
+        netShareAmountCents: Math.max(0, actorShare.shareAmountCents - actorShare.refundedShareAmountCents),
         invitationStatus: actorShare.invitationStatus,
         needsReconfirmation,
         categoryId: actorShare.categoryId,
@@ -256,10 +245,7 @@ export function projectSharedTransaction(
       shareAmountCents: actorShare.shareAmountCents,
       confirmedShareAmountCents: actorShare.confirmedShareAmountCents,
       refundedShareAmountCents: actorShare.refundedShareAmountCents,
-      netShareAmountCents: Math.max(
-        0,
-        actorShare.shareAmountCents - actorShare.refundedShareAmountCents,
-      ),
+      netShareAmountCents: Math.max(0, actorShare.shareAmountCents - actorShare.refundedShareAmountCents),
       sharePercentageBps: actorShare.sharePercentageBps,
       invitationStatus: actorShare.invitationStatus,
       needsReconfirmation,
@@ -280,10 +266,7 @@ export function projectShareInvitation(
   source: SharedTransactionProjectionSource,
 ): ShareInvitationDto {
   const sharedBy = { id: source.ownerUserId, name: source.ownerName };
-  const myNetShareAmountCents = Math.max(
-    0,
-    pendingShare.shareAmountCents - pendingShare.refundedShareAmountCents,
-  );
+  const myNetShareAmountCents = Math.max(0, pendingShare.shareAmountCents - pendingShare.refundedShareAmountCents);
 
   if (pendingShare.role === 'viewer' && pendingShare.visibilityScope === 'restricted') {
     return {
@@ -340,19 +323,13 @@ export function projectAuditEntries(
       if (raw.shares && raw.shares.length > 0) {
         projectedChanges.shares = raw.shares.map((s): AuditShareDiffDto => ({
           shareId: s.shareId,
-          displayName: isAnonymizedPlaceholderEmail(s.displayName)
-            ? ANONYMIZED_USER_LABEL
-            : s.displayName,
+          displayName: isAnonymizedPlaceholderEmail(s.displayName) ? ANONYMIZED_USER_LABEL : s.displayName,
           role: s.role,
           visibilityScope: s.visibilityScope,
           shareAmountCentsBefore: s.shareAmountCentsBefore,
           shareAmountCentsAfter: s.shareAmountCentsAfter,
-          ...(s.sharePercentageBpsBefore !== undefined
-            ? { sharePercentageBpsBefore: s.sharePercentageBpsBefore }
-            : {}),
-          ...(s.sharePercentageBpsAfter !== undefined
-            ? { sharePercentageBpsAfter: s.sharePercentageBpsAfter }
-            : {}),
+          ...(s.sharePercentageBpsBefore !== undefined ? { sharePercentageBpsBefore: s.sharePercentageBpsBefore } : {}),
+          ...(s.sharePercentageBpsAfter !== undefined ? { sharePercentageBpsAfter: s.sharePercentageBpsAfter } : {}),
           ...(s.statusBefore !== undefined ? { statusBefore: s.statusBefore } : {}),
           ...(s.statusAfter !== undefined ? { statusAfter: s.statusAfter } : {}),
         }));
@@ -387,10 +364,7 @@ export function projectAuditEntries(
       continue;
     }
 
-    if (
-      entry.action === 'imported_transaction_created' ||
-      entry.action === 'imported_transaction_updated'
-    ) {
+    if (entry.action === 'imported_transaction_created' || entry.action === 'imported_transaction_updated') {
       continue;
     }
 
@@ -413,12 +387,8 @@ export function projectAuditEntries(
               visibilityScope: ownShareDiff.visibilityScope,
               shareAmountCentsBefore: ownShareDiff.shareAmountCentsBefore,
               shareAmountCentsAfter: ownShareDiff.shareAmountCentsAfter,
-              ...(ownShareDiff.statusBefore !== undefined
-                ? { statusBefore: ownShareDiff.statusBefore }
-                : {}),
-              ...(ownShareDiff.statusAfter !== undefined
-                ? { statusAfter: ownShareDiff.statusAfter }
-                : {}),
+              ...(ownShareDiff.statusBefore !== undefined ? { statusBefore: ownShareDiff.statusBefore } : {}),
+              ...(ownShareDiff.statusAfter !== undefined ? { statusAfter: ownShareDiff.statusAfter } : {}),
             },
           ];
         }
@@ -444,8 +414,7 @@ export function projectAuditEntries(
         actorDisplayName = access.actorShare.participantName ?? 'Você';
       }
 
-      const projectedAction: AuditAction =
-        entry.action === 'participant_removed' ? 'shared_updated' : entry.action;
+      const projectedAction: AuditAction = entry.action === 'participant_removed' ? 'shared_updated' : entry.action;
 
       result.push({
         id: entry.id,
@@ -463,9 +432,7 @@ export function projectAuditEntries(
     if (raw.totalAmountCents) projectedChanges.totalAmountCents = { ...raw.totalAmountCents };
     if (raw.splitRule) projectedChanges.splitRule = { ...raw.splitRule };
 
-    const isUnacceptedShareDiff = (
-      s: NonNullable<StoredAuditChanges['shares']>[number],
-    ): boolean => {
+    const isUnacceptedShareDiff = (s: NonNullable<StoredAuditChanges['shares']>[number]): boolean => {
       if (s.statusAfter === 'pending' || s.statusAfter === 'declined') return true;
       if (
         (s.statusAfter === 'removed' || s.statusAfter === undefined) &&
@@ -479,9 +446,7 @@ export function projectAuditEntries(
 
     if (raw.shares && raw.shares.length > 0) {
       projectedChanges.shares = raw.shares.map((s): AuditShareDiffDto => {
-        const safeDisplayName = isUnacceptedShareDiff(s)
-          ? 'Participante convidado'
-          : s.displayName;
+        const safeDisplayName = isUnacceptedShareDiff(s) ? 'Participante convidado' : s.displayName;
         return {
           shareId: s.shareId,
           displayName: safeDisplayName,
@@ -489,21 +454,15 @@ export function projectAuditEntries(
           visibilityScope: s.visibilityScope,
           shareAmountCentsBefore: s.shareAmountCentsBefore,
           shareAmountCentsAfter: s.shareAmountCentsAfter,
-          ...(s.sharePercentageBpsBefore !== undefined
-            ? { sharePercentageBpsBefore: s.sharePercentageBpsBefore }
-            : {}),
-          ...(s.sharePercentageBpsAfter !== undefined
-            ? { sharePercentageBpsAfter: s.sharePercentageBpsAfter }
-            : {}),
+          ...(s.sharePercentageBpsBefore !== undefined ? { sharePercentageBpsBefore: s.sharePercentageBpsBefore } : {}),
+          ...(s.sharePercentageBpsAfter !== undefined ? { sharePercentageBpsAfter: s.sharePercentageBpsAfter } : {}),
           ...(s.statusBefore !== undefined ? { statusBefore: s.statusBefore } : {}),
           ...(s.statusAfter !== undefined ? { statusAfter: s.statusAfter } : {}),
         };
       });
     }
     if (raw.removedParticipant) {
-      const removedShareDiff = raw.shares?.find(
-        (s) => s.shareId === raw.removedParticipant!.shareId,
-      );
+      const removedShareDiff = raw.shares?.find((s) => s.shareId === raw.removedParticipant!.shareId);
       const removedDisplayName =
         removedShareDiff && isUnacceptedShareDiff(removedShareDiff)
           ? 'Participante convidado'

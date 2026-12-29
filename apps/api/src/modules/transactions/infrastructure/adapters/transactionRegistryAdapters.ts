@@ -6,10 +6,7 @@ import type { TransactionRepository } from '../../domain/repositories/transactio
 export class TransactionAccountFlowAdapter implements AccountBalanceFlowProvider {
   constructor(private readonly transactionRepository: TransactionRepository) {}
 
-  public async getAccountFlowDeltas(
-    ownerUserId: string,
-    accountId?: string,
-  ): Promise<Map<string, number>> {
+  public async getAccountFlowDeltas(ownerUserId: string, accountId?: string): Promise<Map<string, number>> {
     return this.transactionRepository.getAccountFlowDeltas(ownerUserId, accountId);
   }
 }

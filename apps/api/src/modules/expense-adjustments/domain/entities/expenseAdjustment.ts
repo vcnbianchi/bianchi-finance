@@ -63,10 +63,7 @@ export class ExpenseAdjustment extends AggregateRoot {
   }): ExpenseAdjustment {
     const trimmedDesc = input.description.trim();
     if (!trimmedDesc || trimmedDesc.length > 200) {
-      throw new ValidationError(
-        'Informe uma descrição para o ajuste.',
-        'INVALID_ADJUSTMENT_DESCRIPTION',
-      );
+      throw new ValidationError('Informe uma descrição para o ajuste.', 'INVALID_ADJUSTMENT_DESCRIPTION');
     }
 
     const amount = MoneyCents.positive(input.amountCents, 'O valor do ajuste');

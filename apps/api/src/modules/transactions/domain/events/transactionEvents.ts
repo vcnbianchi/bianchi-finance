@@ -1,8 +1,7 @@
 import type { DomainEvent } from '../../../../shared/domain/events/domainEvent.js';
 
 export const TRANSACTION_CATEGORY_UPDATED_EVENT = 'transactions.category_updated' as const;
-export const PRESERVED_SHARED_TRANSACTIONS_DETACHED_EVENT =
-  'transactions.preserved_shared_detached' as const;
+export const PRESERVED_SHARED_TRANSACTIONS_DETACHED_EVENT = 'transactions.preserved_shared_detached' as const;
 
 export interface TransactionCategoryUpdatedPayload {
   ownerUserId: string;

@@ -18,9 +18,7 @@ function toRelationSnapshot(share: TransactionShare): TransactionShareRelationSn
   };
 }
 
-function toConfirmedSummaries(
-  shares: readonly TransactionShare[],
-): ConfirmedNonOwnerShareSummary[] {
+function toConfirmedSummaries(shares: readonly TransactionShare[]): ConfirmedNonOwnerShareSummary[] {
   return shares
     .filter((s) => s.participantUserId !== null && s.confirmedShareAmountCents !== null)
     .map((s) => ({
@@ -52,9 +50,7 @@ export class TransactionSharePortService implements TransactionSharePort {
     return shares.map(toRelationSnapshot);
   }
 
-  public async findConfirmedNonOwnerSharesInvolvingUser(
-    userId: string,
-  ): Promise<ConfirmedNonOwnerShareSummary[]> {
+  public async findConfirmedNonOwnerSharesInvolvingUser(userId: string): Promise<ConfirmedNonOwnerShareSummary[]> {
     const shares = await this.shareRepository.findConfirmedNonOwnerSharesInvolvingUser(userId);
     return toConfirmedSummaries(shares);
   }
@@ -63,17 +59,12 @@ export class TransactionSharePortService implements TransactionSharePort {
     transactionIds: readonly string[],
   ): Promise<ConfirmedNonOwnerShareSummary[]> {
     if (transactionIds.length === 0) return [];
-    const shares =
-      await this.shareRepository.findConfirmedNonOwnerSharesByTransactionIds(transactionIds);
+    const shares = await this.shareRepository.findConfirmedNonOwnerSharesByTransactionIds(transactionIds);
     return toConfirmedSummaries(shares);
   }
 
-  public async findConfirmedGuestSharesForUser(
-    userId: string,
-  ): Promise<ConfirmedNonOwnerShareSummary[]> {
+  public async findConfirmedGuestSharesForUser(userId: string): Promise<ConfirmedNonOwnerShareSummary[]> {
     const shares = await this.shareRepository.findConfirmedNonOwnerSharesInvolvingUser(userId);
-    return toConfirmedSummaries(
-      shares.filter((s) => s.participantUserId === userId && s.role !== 'owner'),
-    );
+    return toConfirmedSummaries(shares.filter((s) => s.participantUserId === userId && s.role !== 'owner'));
   }
 }

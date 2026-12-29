@@ -1,11 +1,7 @@
 import { Module } from '@nestjs/common';
 import type { Clock } from '../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../shared/application/ports/unitOfWork.js';
-import {
-  CLOCK,
-  DRIZZLE_UNIT_OF_WORK,
-  UNIT_OF_WORK,
-} from '../../../shared/infrastructure/database/databaseTokens.js';
+import { CLOCK, DRIZZLE_UNIT_OF_WORK, UNIT_OF_WORK } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
 import { USER_DIRECTORY_PORT, type UserDirectoryPort } from '../../auth/index.js';
@@ -14,11 +10,7 @@ import {
   TransactionSharesModule,
   type TransactionSharePort,
 } from '../../transaction-shares/index.js';
-import {
-  TRANSACTION_PORT,
-  TransactionsModule,
-  type TransactionPort,
-} from '../../transactions/index.js';
+import { TRANSACTION_PORT, TransactionsModule, type TransactionPort } from '../../transactions/index.js';
 import { AnonymizeUserSettlementsOnAccountDeletionUseCase } from '../application/use-cases/anonymizeUserSettlementsUseCase.js';
 import {
   CreateSettlementUseCase,
@@ -47,24 +39,13 @@ import { SETTLEMENT_QUERY_PORT, SETTLEMENT_REPOSITORY } from './settlementsToken
     },
     {
       provide: ParticipantBalanceService,
-      inject: [
-        TRANSACTION_SHARE_PORT,
-        SETTLEMENT_REPOSITORY,
-        TRANSACTION_PORT,
-        USER_DIRECTORY_PORT,
-      ],
+      inject: [TRANSACTION_SHARE_PORT, SETTLEMENT_REPOSITORY, TRANSACTION_PORT, USER_DIRECTORY_PORT],
       useFactory: (
         transactionSharePort: TransactionSharePort,
         settlementRepo: SettlementRepository,
         txPort: TransactionPort,
         userDirectory: UserDirectoryPort,
-      ) =>
-        new ParticipantBalanceService(
-          transactionSharePort,
-          settlementRepo,
-          txPort,
-          userDirectory,
-        ),
+      ) => new ParticipantBalanceService(transactionSharePort, settlementRepo, txPort, userDirectory),
     },
     {
       provide: SETTLEMENT_QUERY_PORT,
@@ -73,10 +54,8 @@ import { SETTLEMENT_QUERY_PORT, SETTLEMENT_REPOSITORY } from './settlementsToken
     {
       provide: ListSharedBalancesAndSettlementsUseCase,
       inject: [SETTLEMENT_REPOSITORY, ParticipantBalanceService],
-      useFactory: (
-        settlementRepo: SettlementRepository,
-        balanceService: ParticipantBalanceService,
-      ) => new ListSharedBalancesAndSettlementsUseCase(settlementRepo, balanceService),
+      useFactory: (settlementRepo: SettlementRepository, balanceService: ParticipantBalanceService) =>
+        new ListSharedBalancesAndSettlementsUseCase(settlementRepo, balanceService),
     },
     {
       provide: CreateSettlementUseCase,
@@ -127,8 +106,7 @@ import { SETTLEMENT_QUERY_PORT, SETTLEMENT_REPOSITORY } from './settlementsToken
     {
       provide: SettlementsAccountFlowAdapter,
       inject: [SETTLEMENT_REPOSITORY],
-      useFactory: (settlementRepo: SettlementRepository) =>
-        new SettlementsAccountFlowAdapter(settlementRepo),
+      useFactory: (settlementRepo: SettlementRepository) => new SettlementsAccountFlowAdapter(settlementRepo),
     },
     {
       provide: SettlementsParticipantRemovalGuardAdapter,

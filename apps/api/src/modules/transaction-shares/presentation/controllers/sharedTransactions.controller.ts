@@ -1,23 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Patch,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
-import {
-  AuthGuard,
-  CsrfGuard,
-  type AuthenticatedFastifyRequest,
-} from '../../../auth/index.js';
+import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
 import {
   CancelSharedTransactionUseCase,
   GetSharedTransactionUseCase,
@@ -71,10 +55,7 @@ export class SharedTransactionsController {
     @Req() request: AuthenticatedFastifyRequest,
     @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
   ) {
-    const transaction = await this.getSharedTransactionUseCase.execute(
-      request.authUser!.id,
-      params.id,
-    );
+    const transaction = await this.getSharedTransactionUseCase.execute(request.authUser!.id, params.id);
     return { transaction };
   }
 
@@ -84,10 +65,7 @@ export class SharedTransactionsController {
     @Req() request: AuthenticatedFastifyRequest,
     @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
   ) {
-    const entries = await this.listSharedTransactionAuditUseCase.execute(
-      request.authUser!.id,
-      params.id,
-    );
+    const entries = await this.listSharedTransactionAuditUseCase.execute(request.authUser!.id, params.id);
     return { entries };
   }
 
@@ -114,10 +92,7 @@ export class SharedTransactionsController {
     @Req() request: AuthenticatedFastifyRequest,
     @Param(new ZodValidationPipe(uuidParamSchema)) params: z.infer<typeof uuidParamSchema>,
   ) {
-    const transaction = await this.reconfirmSharedTransactionUseCase.execute(
-      request.authUser!.id,
-      params.id,
-    );
+    const transaction = await this.reconfirmSharedTransactionUseCase.execute(request.authUser!.id, params.id);
     return { transaction };
   }
 

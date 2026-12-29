@@ -5,14 +5,7 @@ import type { DatabaseClient } from '../../../db/client.js';
 import * as schema from '../../../db/schema.js';
 import { SystemClock } from '../clock/systemClock.js';
 import { InProcessDomainEventBus } from '../events/inProcessDomainEventBus.js';
-import {
-  CLOCK,
-  DOMAIN_EVENT_BUS,
-  DRIZZLE_DB,
-  DRIZZLE_UNIT_OF_WORK,
-  PG_POOL,
-  UNIT_OF_WORK,
-} from './databaseTokens.js';
+import { CLOCK, DOMAIN_EVENT_BUS, DRIZZLE_DB, DRIZZLE_UNIT_OF_WORK, PG_POOL, UNIT_OF_WORK } from './databaseTokens.js';
 import { DrizzleUnitOfWork } from './drizzleUnitOfWork.js';
 
 export interface DatabaseModuleOptions {

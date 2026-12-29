@@ -1,9 +1,6 @@
 import { MAX_IMPORTED_DOCUMENT_SIZE_BYTES } from '@bianchi-finance/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  PayloadTooLargeError,
-  ValidationError,
-} from '../../shared/domain/errors/domainError.js';
+import { PayloadTooLargeError, ValidationError } from '../../shared/domain/errors/domainError.js';
 import { createMinimalValidPdf } from '../../test/testHelpers.js';
 import {
   buildContentDispositionHeader,
@@ -25,10 +22,7 @@ describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
     expect(validatePdfBuffer(validPdf).sha256Hash).toMatch(/^[0-9a-f]{64}$/);
     expect(() => validatePdfBuffer(Buffer.from('not a pdf'))).toThrow(ValidationError);
 
-    const encrypted = Buffer.from(
-      '%PDF-1.4\n1 0 obj\n<< /Encrypt 2 0 R >>\nendobj\n%%EOF',
-      'latin1',
-    );
+    const encrypted = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Encrypt 2 0 R >>\nendobj\n%%EOF', 'latin1');
     expect(() => validatePdfBuffer(encrypted)).toThrow(ValidationError);
 
     const oversized = Buffer.alloc(MAX_IMPORTED_DOCUMENT_SIZE_BYTES + 1);

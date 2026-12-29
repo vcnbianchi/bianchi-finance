@@ -16,10 +16,7 @@ export interface ShareAmountPatch {
 export interface TransactionShareRepository {
   createMany(shares: readonly TransactionShare[]): Promise<TransactionShare[]>;
   findById(shareId: string): Promise<TransactionShare | null>;
-  findByIdAndParticipantNonOwnerForUpdate(
-    shareId: string,
-    participantUserId: string,
-  ): Promise<TransactionShare | null>;
+  findByIdAndParticipantNonOwnerForUpdate(shareId: string, participantUserId: string): Promise<TransactionShare | null>;
   findByTransactionIdAndParticipantForUpdate(
     transactionId: string,
     participantUserId: string,
@@ -27,33 +24,18 @@ export interface TransactionShareRepository {
   findByTransactionIds(transactionIds: readonly string[]): Promise<TransactionShare[]>;
   findPendingByParticipant(participantUserId: string): Promise<TransactionShare[]>;
   findActiveByParticipant(participantUserId: string): Promise<TransactionShare[]>;
-  findNonOwnerActiveSharesBetween(
-    userA: string,
-    userB: string,
-  ): Promise<TransactionShare[]>;
+  findNonOwnerActiveSharesBetween(userA: string, userB: string): Promise<TransactionShare[]>;
   findConfirmedNonOwnerSharesInvolvingUser(userId: string): Promise<TransactionShare[]>;
-  findConfirmedNonOwnerSharesByTransactionIds(
-    transactionIds: readonly string[],
-  ): Promise<TransactionShare[]>;
-  findTransactionIdsByParticipantOrEmail(
-    userId: string,
-    emailNormalized: string,
-  ): Promise<string[]>;
+  findConfirmedNonOwnerSharesByTransactionIds(transactionIds: readonly string[]): Promise<TransactionShare[]>;
+  findTransactionIdsByParticipantOrEmail(userId: string, emailNormalized: string): Promise<string[]>;
   findPreservedOwnedSharedTransactionIds(ownerUserId: string): Promise<string[]>;
   findOwnerlessOrphanTransactionIds(): Promise<string[]>;
   updateById(shareId: string, patch: ShareAmountPatch): Promise<void>;
   commitAcceptedGuestConfirmedAmounts(transactionId: string, updatedAt: Date): Promise<void>;
   deleteByIdAndTransaction(shareId: string, transactionId: string): Promise<void>;
   linkPendingByEmail(userId: string, emailNormalized: string, updatedAt: Date): Promise<void>;
-  anonymizeOwnerSharesForTransactions(
-    transactionIds: readonly string[],
-    updatedAt: Date,
-  ): Promise<void>;
-  anonymizeNonOwnerSharesForUser(
-    userId: string,
-    emailNormalized: string,
-    updatedAt: Date,
-  ): Promise<void>;
+  anonymizeOwnerSharesForTransactions(transactionIds: readonly string[], updatedAt: Date): Promise<void>;
+  anonymizeNonOwnerSharesForUser(userId: string, emailNormalized: string, updatedAt: Date): Promise<void>;
   hasAcceptedGuestShares(transactionIds: readonly string[]): Promise<boolean>;
   findNonOwnerCategorizedShares(
     participantUserId: string,

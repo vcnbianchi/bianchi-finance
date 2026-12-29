@@ -30,14 +30,11 @@ export async function shareTransaction(
   payload: ShareTransactionPayload,
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
-    `/transactions/${transactionId}/share`,
-    {
-      method: 'POST',
-      body: payload,
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(`/transactions/${transactionId}/share`, {
+    method: 'POST',
+    body: payload,
+    csrfTokenOverride,
+  });
   return data.transaction;
 }
 
@@ -63,27 +60,16 @@ export async function acceptShareInvitation(
   return data.transaction;
 }
 
-export async function declineShareInvitation(
-  shareId: string,
-  csrfTokenOverride?: string | null,
-): Promise<void> {
-  await requestJson<{ status: 'declined'; shareId: string }>(
-    `/share-invitations/${shareId}/decline`,
-    {
-      method: 'POST',
-      body: {},
-      csrfTokenOverride,
-    },
-  );
+export async function declineShareInvitation(shareId: string, csrfTokenOverride?: string | null): Promise<void> {
+  await requestJson<{ status: 'declined'; shareId: string }>(`/share-invitations/${shareId}/decline`, {
+    method: 'POST',
+    body: {},
+    csrfTokenOverride,
+  });
 }
 
-export async function listSharedTransactions(
-  signal?: AbortSignal,
-): Promise<SharedTransactionViewDto[]> {
-  const data = await requestJson<{ transactions: SharedTransactionViewDto[] }>(
-    '/shared-transactions',
-    { signal },
-  );
+export async function listSharedTransactions(signal?: AbortSignal): Promise<SharedTransactionViewDto[]> {
+  const data = await requestJson<{ transactions: SharedTransactionViewDto[] }>('/shared-transactions', { signal });
   return data.transactions;
 }
 
@@ -101,14 +87,11 @@ export async function updateSharedTransactionFields(
   },
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
-  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
-    `/shared-transactions/${transactionId}`,
-    {
-      method: 'PATCH',
-      body: payload,
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson<{ transaction: SharedTransactionViewDto }>(`/shared-transactions/${transactionId}`, {
+    method: 'PATCH',
+    body: payload,
+    csrfTokenOverride,
+  });
   return data.transaction;
 }
 
@@ -116,10 +99,9 @@ export async function listSharedTransactionAuditEntries(
   transactionId: string,
   signal?: AbortSignal,
 ): Promise<SharedAuditEntryDto[]> {
-  const data = await requestJson<{ entries: SharedAuditEntryDto[] }>(
-    `/shared-transactions/${transactionId}/audit`,
-    { signal },
-  );
+  const data = await requestJson<{ entries: SharedAuditEntryDto[] }>(`/shared-transactions/${transactionId}/audit`, {
+    signal,
+  });
   return data.entries;
 }
 
@@ -204,14 +186,11 @@ export async function createSettlement(
   },
   csrfTokenOverride?: string | null,
 ): Promise<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }> {
-  return requestJson<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }>(
-    '/settlements',
-    {
-      method: 'POST',
-      body: payload,
-      csrfTokenOverride,
-    },
-  );
+  return requestJson<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }>('/settlements', {
+    method: 'POST',
+    body: payload,
+    csrfTokenOverride,
+  });
 }
 
 export async function updateMySettlementAccount(
@@ -219,13 +198,10 @@ export async function updateMySettlementAccount(
   financialAccountId: string | null,
   csrfTokenOverride?: string | null,
 ): Promise<SettlementDto> {
-  const data = await requestJson<{ settlement: SettlementDto }>(
-    `/settlements/${settlementId}/my-account`,
-    {
-      method: 'PATCH',
-      body: { financialAccountId },
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson<{ settlement: SettlementDto }>(`/settlements/${settlementId}/my-account`, {
+    method: 'PATCH',
+    body: { financialAccountId },
+    csrfTokenOverride,
+  });
   return data.settlement;
 }

@@ -8,7 +8,4 @@ export interface CategoryDeletedPayload {
   replacementCategoryId: string | null;
 }
 
-export type CategoryDeletedEvent = DomainEvent<
-  typeof CATEGORY_DELETED_EVENT,
-  CategoryDeletedPayload
->;
+export type CategoryDeletedEvent = DomainEvent<typeof CATEGORY_DELETED_EVENT, CategoryDeletedPayload>;

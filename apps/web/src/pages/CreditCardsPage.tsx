@@ -45,10 +45,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CardBrandLogo } from '../components/BrandLogos.js';
 import { CardStatementsDialog } from '../components/transactions/CardStatementsDialog.js';
-import {
-  STATEMENT_STATUS_LABELS,
-  selectCurrentOpenStatement,
-} from '../components/transactions/transactionMetadata.js';
+import { STATEMENT_STATUS_LABELS, selectCurrentOpenStatement } from '../components/transactions/transactionMetadata.js';
 import {
   archiveCreditCard,
   createCreditCard,
@@ -144,9 +141,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
   const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
   const [cards, setCards] = useState<CreditCardDto[]>([]);
-  const [latestStatementsByCard, setLatestStatementsByCard] = useState<
-    Record<string, StatementDto | null>
-  >({});
+  const [latestStatementsByCard, setLatestStatementsByCard] = useState<Record<string, StatementDto | null>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -191,14 +186,8 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
     void loadCards();
   }, [loadCards]);
 
-  const activeCards = useMemo(
-    () => cards.filter((item) => item.archivedAt === null),
-    [cards],
-  );
-  const cardNameById = useMemo(
-    () => new Map(cards.map((c) => [c.id, c.name])),
-    [cards],
-  );
+  const activeCards = useMemo(() => cards.filter((item) => item.archivedAt === null), [cards]);
+  const cardNameById = useMemo(() => new Map(cards.map((c) => [c.id, c.name])), [cards]);
 
   function openCreateDialog() {
     setEditingCard(null);
@@ -318,8 +307,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                     <div className={styles.rowInfo}>
                       <span className={sharedStyles.rowTitle}>{card.name}</span>
                       <span className={sharedStyles.rowMeta}>
-                        {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia{' '}
-                        {card.dueDay} · BRL
+                        {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia {card.dueDay} · BRL
                       </span>
                     </div>
                   </div>
@@ -335,19 +323,13 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                     </MenuTrigger>
                     <MenuPopover className={sharedStyles.actionPopover}>
                       <MenuList>
-                        <MenuItem
-                          icon={<ReceiptRegular />}
-                          onClick={() => setStatementsCard(card)}
-                        >
+                        <MenuItem icon={<ReceiptRegular />} onClick={() => setStatementsCard(card)}>
                           Ver faturas
                         </MenuItem>
                         <MenuItem icon={<EditRegular />} onClick={() => openEditDialog(card)}>
                           Editar
                         </MenuItem>
-                        <MenuItem
-                          icon={<ArchiveRegular />}
-                          onClick={() => void handleArchive(card)}
-                        >
+                        <MenuItem icon={<ArchiveRegular />} onClick={() => void handleArchive(card)}>
                           Arquivar
                         </MenuItem>
                       </MenuList>
@@ -358,18 +340,15 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                 {currentStatement ? (
                   <div className={styles.inlineStatementBox}>
                     <span className={styles.inlineStatementText}>
-                      Fatura {String(currentStatement.referenceMonth).padStart(2, '0')}/
-                      {currentStatement.referenceYear} (Fecha{' '}
-                      {formatIsoDateBr(currentStatement.closingDate)} · Vence{' '}
+                      Fatura {String(currentStatement.referenceMonth).padStart(2, '0')}/{currentStatement.referenceYear}{' '}
+                      (Fecha {formatIsoDateBr(currentStatement.closingDate)} · Vence{' '}
                       {formatIsoDateBr(currentStatement.dueDate)}) · Em aberto:{' '}
                       {formatCentsBrl(currentStatement.remainingBalanceCents)}
                     </span>
                     <span
                       className={mergeClasses(
                         styles.statementBadge,
-                        currentStatement.status === 'open'
-                          ? styles.statementBadgeOpen
-                          : styles.statementBadgeNeutral,
+                        currentStatement.status === 'open' ? styles.statementBadgeOpen : styles.statementBadgeNeutral,
                       )}
                     >
                       {STATEMENT_STATUS_LABELS[currentStatement.status]}
@@ -417,11 +396,7 @@ export function CreditCardsPage({ csrfToken }: CreditCardsPageProps) {
                     }}
                   >
                     {CARD_BRANDS.map((itemBrand) => (
-                      <Option
-                        key={itemBrand}
-                        value={itemBrand}
-                        text={CARD_BRAND_LABELS[itemBrand]}
-                      >
+                      <Option key={itemBrand} value={itemBrand} text={CARD_BRAND_LABELS[itemBrand]}>
                         <span className={styles.optionRow}>
                           <CardBrandLogo brand={itemBrand} size={20} />
                           <span>{CARD_BRAND_LABELS[itemBrand]}</span>

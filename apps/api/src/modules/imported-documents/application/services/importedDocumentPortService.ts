@@ -34,10 +34,7 @@ export class ImportedDocumentPortService implements ImportedDocumentPort {
 
     const stored = await this.fileStorage.getObject(doc.storageKey);
     if (!stored) {
-      throw new NotFoundError(
-        'Documento não encontrado no armazenamento.',
-        'DOCUMENT_STORAGE_NOT_FOUND',
-      );
+      throw new NotFoundError('Documento não encontrado no armazenamento.', 'DOCUMENT_STORAGE_NOT_FOUND');
     }
 
     return {
@@ -65,9 +62,7 @@ export class ImportedDocumentPortService implements ImportedDocumentPort {
     return doc ? toHeader(doc) : null;
   }
 
-  public async getHeadersByIds(
-    documentIds: readonly string[],
-  ): Promise<Map<string, ImportedDocumentHeader>> {
+  public async getHeadersByIds(documentIds: readonly string[]): Promise<Map<string, ImportedDocumentHeader>> {
     const uniqueIds = [...new Set(documentIds)];
     if (uniqueIds.length === 0) return new Map();
 

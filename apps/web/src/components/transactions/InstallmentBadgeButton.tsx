@@ -24,11 +24,7 @@ interface InstallmentBadgeButtonProps {
   onClick: () => void;
 }
 
-export function InstallmentBadgeButton({
-  installmentNumber,
-  totalInstallments,
-  onClick,
-}: InstallmentBadgeButtonProps) {
+export function InstallmentBadgeButton({ installmentNumber, totalInstallments, onClick }: InstallmentBadgeButtonProps) {
   const styles = useStyles();
   return (
     <button type="button" className={styles.badgeButton} onClick={onClick}>

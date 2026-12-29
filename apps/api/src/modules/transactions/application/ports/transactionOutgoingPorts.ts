@@ -41,10 +41,7 @@ export interface TransactionAdjustmentQueryProvider {
     transactionIds: readonly string[],
   ): Promise<Map<string, TransactionAdjustmentTotals>>;
   getTotalsByTransactionId(transactionId: string): Promise<TransactionAdjustmentTotals>;
-  findStatementIdsByTransactionIds(
-    ownerUserId: string,
-    transactionIds: readonly string[],
-  ): Promise<string[]>;
+  findStatementIdsByTransactionIds(ownerUserId: string, transactionIds: readonly string[]): Promise<string[]>;
   findStatementIdsByTransactionId(transactionId: string): Promise<string[]>;
 }
 
@@ -63,9 +60,7 @@ export class TransactionAdjustmentQueryRegistry implements TransactionAdjustment
     return this.provider.getTotalsByTransactionIds(ownerUserId, transactionIds);
   }
 
-  public async getTotalsByTransactionId(
-    transactionId: string,
-  ): Promise<TransactionAdjustmentTotals> {
+  public async getTotalsByTransactionId(transactionId: string): Promise<TransactionAdjustmentTotals> {
     if (!this.provider) return { refundedCents: 0, reimbursedCents: 0 };
     return this.provider.getTotalsByTransactionId(transactionId);
   }

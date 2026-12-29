@@ -1,18 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { DomainEventBus } from '../../../shared/domain/events/domainEvent.js';
 import { DOMAIN_EVENT_BUS } from '../../../shared/infrastructure/database/databaseTokens.js';
-import {
-  ACCOUNT_BALANCE_FLOW_REGISTRY,
-  type AccountBalanceFlowRegistry,
-} from '../../accounts/index.js';
-import {
-  ACCOUNT_DELETION_REQUESTED_EVENT,
-  type AccountDeletionRequestedEvent,
-} from '../../auth/index.js';
-import {
-  STATEMENT_FLOW_REGISTRY,
-  type StatementFlowRegistry,
-} from '../../statements/index.js';
+import { ACCOUNT_BALANCE_FLOW_REGISTRY, type AccountBalanceFlowRegistry } from '../../accounts/index.js';
+import { ACCOUNT_DELETION_REQUESTED_EVENT, type AccountDeletionRequestedEvent } from '../../auth/index.js';
+import { STATEMENT_FLOW_REGISTRY, type StatementFlowRegistry } from '../../statements/index.js';
 import {
   PRESERVED_SHARED_TRANSACTIONS_DETACHED_EVENT,
   TRANSACTION_ADJUSTMENT_QUERY_REGISTRY,

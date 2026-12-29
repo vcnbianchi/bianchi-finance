@@ -1,11 +1,7 @@
 import type { ExpenseAdjustmentDto, ExpenseAdjustmentKind } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
 import type { AccountPort } from '../../../accounts/index.js';
 import type { CardPort } from '../../../cards/index.js';
@@ -18,10 +14,7 @@ import {
 } from '../../domain/events/expenseAdjustmentEvents.js';
 import type { ExpenseAdjustmentRepository } from '../../domain/repositories/expenseAdjustmentRepository.js';
 
-function toExpenseAdjustmentDto(
-  adjustment: ExpenseAdjustment,
-  creditCardId: string | null,
-): ExpenseAdjustmentDto {
+function toExpenseAdjustmentDto(adjustment: ExpenseAdjustment, creditCardId: string | null): ExpenseAdjustmentDto {
   return {
     id: adjustment.id,
     originalTransactionId: adjustment.originalTransactionId,
@@ -44,10 +37,7 @@ export class ListExpenseAdjustmentsUseCase {
     private readonly adjustmentRepository: ExpenseAdjustmentRepository,
   ) {}
 
-  public async execute(
-    ownerUserId: string,
-    transactionId: string,
-  ): Promise<ExpenseAdjustmentDto[]> {
+  public async execute(ownerUserId: string, transactionId: string): Promise<ExpenseAdjustmentDto[]> {
     const tx = await this.transactionPort.findActiveByIdAndOwner(transactionId, ownerUserId);
     if (!tx) {
       throw new NotFoundError('Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
@@ -61,10 +51,7 @@ export class ListExpenseAdjustmentsUseCase {
         : new Map<string, string>();
 
     return rows.map((row) =>
-      toExpenseAdjustmentDto(
-        row,
-        row.statementId ? (cardByStmtId.get(row.statementId) ?? null) : null,
-      ),
+      toExpenseAdjustmentDto(row, row.statementId ? (cardByStmtId.get(row.statementId) ?? null) : null),
     );
   }
 }
@@ -95,10 +82,7 @@ export class CreateExpenseAdjustmentUseCase {
 
   public async execute(input: CreateExpenseAdjustmentInput): Promise<ExpenseAdjustmentDto> {
     return this.unitOfWork.runInTransaction(async () => {
-      const origTx = await this.transactionPort.findByIdAndOwnerForUpdate(
-        input.transactionId,
-        input.ownerUserId,
-      );
+      const origTx = await this.transactionPort.findByIdAndOwnerForUpdate(input.transactionId, input.ownerUserId);
       if (!origTx) {
         throw new NotFoundError('Transação não encontrada.', 'TRANSACTION_NOT_FOUND');
       }
@@ -117,10 +101,7 @@ export class CreateExpenseAdjustmentUseCase {
         );
       }
 
-      const totalsMap = await this.adjustmentRepository.getTotalsByTransactionIds(
-        input.ownerUserId,
-        [origTx.id],
-      );
+      const totalsMap = await this.adjustmentRepository.getTotalsByTransactionIds(input.ownerUserId, [origTx.id]);
       const totals = totalsMap.get(origTx.id);
       const existingRefundsCents = totals?.refundedCents ?? 0;
       const existingReimbursementsCents = totals?.reimbursedCents ?? 0;
@@ -176,11 +157,7 @@ export class CreateExpenseAdjustmentUseCase {
         } else if (input.creditCardId) {
           const card = await this.cardPort.assertOwned(input.creditCardId, input.ownerUserId);
           const cycle = card.billingCycle.resolveCycleForDate(input.occurredOn);
-          const [ensured] = await this.statementPort.ensureForCycles(
-            card.id,
-            input.ownerUserId,
-            [cycle],
-          );
+          const [ensured] = await this.statementPort.ensureForCycles(card.id, input.ownerUserId, [cycle]);
           targetStatementId = ensured!.id;
           targetCreditCardId = card.id;
         } else if (origTx.statementId) {
@@ -247,10 +224,7 @@ export class CleanupUserExpenseAdjustmentsUseCase {
     await this.adjustmentRepository.deleteAllByOwner(ownerUserId);
   }
 
-  public async deleteForPreservedTransactions(
-    ownerUserId: string,
-    transactionIds: readonly string[],
-  ): Promise<void> {
+  public async deleteForPreservedTransactions(ownerUserId: string, transactionIds: readonly string[]): Promise<void> {
     await this.adjustmentRepository.deleteByOwnerAndTransactionIds(ownerUserId, transactionIds);
   }
 }

@@ -18,14 +18,10 @@ export function computeStatementTotals(input: {
   refundCreditsCents: number;
   paidAmountCents: number;
 }): StatementTotals {
-  const remainingBalanceCents =
-    input.totalExpensesCents - input.paidAmountCents - input.refundCreditsCents;
+  const remainingBalanceCents = input.totalExpensesCents - input.paidAmountCents - input.refundCreditsCents;
 
   let status: StatementStatus;
-  if (
-    input.totalExpensesCents > 0 &&
-    input.paidAmountCents + input.refundCreditsCents >= input.totalExpensesCents
-  ) {
+  if (input.totalExpensesCents > 0 && input.paidAmountCents + input.refundCreditsCents >= input.totalExpensesCents) {
     status = 'paid';
   } else if (input.todayIsoBrt > input.closingDate) {
     status = 'closed';

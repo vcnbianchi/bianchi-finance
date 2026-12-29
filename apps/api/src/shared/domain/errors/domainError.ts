@@ -75,21 +75,13 @@ export class PayloadTooLargeError extends DomainError {
 }
 
 export class UnprocessableEntityError extends DomainError {
-  constructor(
-    message: string,
-    code: ErrorCode = ERROR_CODES.UNPROCESSABLE_ENTITY,
-    details?: unknown,
-  ) {
+  constructor(message: string, code: ErrorCode = ERROR_CODES.UNPROCESSABLE_ENTITY, details?: unknown) {
     super({ statusCode: 422, code, message, details });
   }
 }
 
 export class TooManyRequestsError extends DomainError {
-  constructor(
-    message: string,
-    code: ErrorCode = ERROR_CODES.RATE_LIMIT_EXCEEDED,
-    details?: unknown,
-  ) {
+  constructor(message: string, code: ErrorCode = ERROR_CODES.RATE_LIMIT_EXCEEDED, details?: unknown) {
     super({ statusCode: 429, code, message, details });
   }
 }

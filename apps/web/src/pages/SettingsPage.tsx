@@ -25,12 +25,7 @@ import {
   makeStyles,
   mergeClasses,
 } from '@fluentui/react-components';
-import {
-  ArchiveFilled,
-  ArrowUndoRegular,
-  DeleteRegular,
-  PersonFilled,
-} from '@fluentui/react-icons';
+import { ArchiveFilled, ArrowUndoRegular, DeleteRegular, PersonFilled } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BankLogo, CardBrandLogo } from '../components/BrandLogos.js';
 import { AuthApiError, deleteAccountPermanently } from '../services/authClient.js';
@@ -336,9 +331,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
       setCards(cardsData);
       setCategories(categoriesData);
     } catch (error) {
-      setArchivedError(
-        error instanceof Error ? error.message : 'Erro ao carregar itens arquivados.',
-      );
+      setArchivedError(error instanceof Error ? error.message : 'Erro ao carregar itens arquivados.');
     } finally {
       setIsLoadingArchived(false);
     }
@@ -350,18 +343,9 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
     }
   }, [section, loadArchivedData]);
 
-  const archivedAccounts = useMemo(
-    () => accounts.filter((item) => item.archivedAt !== null),
-    [accounts],
-  );
-  const archivedCards = useMemo(
-    () => cards.filter((item) => item.archivedAt !== null),
-    [cards],
-  );
-  const archivedCategories = useMemo(
-    () => categories.filter((item) => item.archivedAt !== null),
-    [categories],
-  );
+  const archivedAccounts = useMemo(() => accounts.filter((item) => item.archivedAt !== null), [accounts]);
+  const archivedCards = useMemo(() => cards.filter((item) => item.archivedAt !== null), [cards]);
+  const archivedCategories = useMemo(() => categories.filter((item) => item.archivedAt !== null), [categories]);
 
   async function handleRestoreAccount(account: FinancialAccountDto) {
     setRestoringId(account.id);
@@ -445,10 +429,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
         <nav className={styles.submenuCard} aria-label="Menu de configurações">
           <button
             type="button"
-            className={mergeClasses(
-              styles.submenuItem,
-              section === 'profile' && styles.submenuItemActive,
-            )}
+            className={mergeClasses(styles.submenuItem, section === 'profile' && styles.submenuItemActive)}
             onClick={() => setSection('profile')}
           >
             <PersonFilled style={{ fontSize: '16px' }} />
@@ -457,10 +438,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
 
           <button
             type="button"
-            className={mergeClasses(
-              styles.submenuItem,
-              section === 'archived' && styles.submenuItemActive,
-            )}
+            className={mergeClasses(styles.submenuItem, section === 'archived' && styles.submenuItemActive)}
             onClick={() => setSection('archived')}
           >
             <ArchiveFilled style={{ fontSize: '16px' }} />
@@ -471,53 +449,52 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
         <div className={styles.panelColumn}>
           {section === 'profile' ? (
             <>
-            <section className={styles.panelCard} aria-label="Perfil conectado">
-              <div className={styles.cardHeader}>
-                <h2 className={styles.cardTitle}>Perfil conectado</h2>
-                <span className={styles.authBadge}>Autenticado</span>
-              </div>
-
-              <div className={styles.divider} />
-
-              <div className={styles.rowsStack}>
-                <div className={styles.infoRow}>
-                  <span className={styles.infoLabel}>Nome</span>
-                  <span className={styles.infoValue}>{user.name}</span>
+              <section className={styles.panelCard} aria-label="Perfil conectado">
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>Perfil conectado</h2>
+                  <span className={styles.authBadge}>Autenticado</span>
                 </div>
-                <div className={styles.infoRow}>
-                  <span className={styles.infoLabel}>E-mail</span>
-                  <span className={styles.infoValue}>{user.email}</span>
+
+                <div className={styles.divider} />
+
+                <div className={styles.rowsStack}>
+                  <div className={styles.infoRow}>
+                    <span className={styles.infoLabel}>Nome</span>
+                    <span className={styles.infoValue}>{user.name}</span>
+                  </div>
+                  <div className={styles.infoRow}>
+                    <span className={styles.infoLabel}>E-mail</span>
+                    <span className={styles.infoValue}>{user.email}</span>
+                  </div>
                 </div>
-              </div>
 
-              <span className={styles.footerNote}>Moeda padrão: BRL (R$) · pt-BR</span>
-            </section>
+                <span className={styles.footerNote}>Moeda padrão: BRL (R$) · pt-BR</span>
+              </section>
 
-            <section className={styles.dangerCard} aria-label="Exclusão definitiva da conta">
-              <h2 className={styles.dangerTitle}>Excluir conta definitivamente</h2>
-              <Body1>
-                Esta ação é <strong>irreversível</strong>. Todas as suas contas financeiras,
-                cartões, faturas, categorias, transações privadas, sessões e arquivos PDF enviados
-                serão apagados definitivamente.
-              </Body1>
-              <Body1 className={styles.cardSubtitle}>
-                Em transações compartilhadas mantidas por outras pessoas, sua identificação será
-                anonimizada como &ldquo;Usuário removido&rdquo; para preservar a integridade dos
-                registros delas, sem expor seu nome ou e-mail.
-              </Body1>
-              <Button
-                appearance="primary"
-                icon={<DeleteRegular />}
-                className={styles.dangerButton}
-                onClick={() => {
-                  setDeletePassword('');
-                  setDeleteError(null);
-                  setIsDeleteDialogOpen(true);
-                }}
-              >
-                Excluir minha conta
-              </Button>
-            </section>
+              <section className={styles.dangerCard} aria-label="Exclusão definitiva da conta">
+                <h2 className={styles.dangerTitle}>Excluir conta definitivamente</h2>
+                <Body1>
+                  Esta ação é <strong>irreversível</strong>. Todas as suas contas financeiras, cartões, faturas,
+                  categorias, transações privadas, sessões e arquivos PDF enviados serão apagados definitivamente.
+                </Body1>
+                <Body1 className={styles.cardSubtitle}>
+                  Em transações compartilhadas mantidas por outras pessoas, sua identificação será anonimizada como
+                  &ldquo;Usuário removido&rdquo; para preservar a integridade dos registros delas, sem expor seu nome ou
+                  e-mail.
+                </Body1>
+                <Button
+                  appearance="primary"
+                  icon={<DeleteRegular />}
+                  className={styles.dangerButton}
+                  onClick={() => {
+                    setDeletePassword('');
+                    setDeleteError(null);
+                    setIsDeleteDialogOpen(true);
+                  }}
+                >
+                  Excluir minha conta
+                </Button>
+              </section>
             </>
           ) : (
             <section className={styles.panelCard} aria-label="Itens arquivados">
@@ -534,10 +511,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
                     type="button"
                     role="tab"
                     aria-selected={archivedTab === 'accounts'}
-                    className={mergeClasses(
-                      styles.tabButton,
-                      archivedTab === 'accounts' && styles.tabButtonActive,
-                    )}
+                    className={mergeClasses(styles.tabButton, archivedTab === 'accounts' && styles.tabButtonActive)}
                     onClick={() => setArchivedTab('accounts')}
                   >
                     Contas ({archivedAccounts.length})
@@ -546,10 +520,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
                     type="button"
                     role="tab"
                     aria-selected={archivedTab === 'cards'}
-                    className={mergeClasses(
-                      styles.tabButton,
-                      archivedTab === 'cards' && styles.tabButtonActive,
-                    )}
+                    className={mergeClasses(styles.tabButton, archivedTab === 'cards' && styles.tabButtonActive)}
                     onClick={() => setArchivedTab('cards')}
                   >
                     Cartões ({archivedCards.length})
@@ -558,10 +529,7 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
                     type="button"
                     role="tab"
                     aria-selected={archivedTab === 'categories'}
-                    className={mergeClasses(
-                      styles.tabButton,
-                      archivedTab === 'categories' && styles.tabButtonActive,
-                    )}
+                    className={mergeClasses(styles.tabButton, archivedTab === 'categories' && styles.tabButtonActive)}
                     onClick={() => setArchivedTab('categories')}
                   >
                     Categorias ({archivedCategories.length})
@@ -596,8 +564,8 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
                               <span className={styles.archivedBadge}>Arquivada</span>
                             </div>
                             <span className={styles.cardSubtitle}>
-                              {BANK_LABELS[account.bankCode]} · {FINANCIAL_ACCOUNT_TYPE_LABELS[account.type]} ·
-                              Saldo inicial: {formatCentsBrl(account.initialBalanceCents)}
+                              {BANK_LABELS[account.bankCode]} · {FINANCIAL_ACCOUNT_TYPE_LABELS[account.type]} · Saldo
+                              inicial: {formatCentsBrl(account.initialBalanceCents)}
                             </span>
                           </div>
                         </div>
@@ -629,8 +597,8 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
                               <span className={styles.archivedBadge}>Arquivado</span>
                             </div>
                             <span className={styles.cardSubtitle}>
-                              {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence
-                              dia {card.dueDay} · BRL
+                              {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia {card.dueDay} ·
+                              BRL
                             </span>
                           </div>
                         </div>
@@ -702,8 +670,8 @@ export function SettingsPage({ user, csrfToken, onAccountDeleted }: SettingsPage
                     </MessageBar>
                   ) : null}
                   <Body1>
-                    Para proteger sua conta (<strong>{user.email}</strong>), confirme sua senha
-                    atual antes de apagar definitivamente seus dados privados e arquivos PDF.
+                    Para proteger sua conta (<strong>{user.email}</strong>), confirme sua senha atual antes de apagar
+                    definitivamente seus dados privados e arquivos PDF.
                   </Body1>
                   <Field label="Senha atual">
                     <Input

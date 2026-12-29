@@ -254,9 +254,7 @@ export function HealthStatusPage() {
             <div className={styles.cardHeader}>
               <div className={styles.cardTitleGroup}>
                 <h2 className={styles.cardTitle}>Serviços monitorados</h2>
-                <span className={styles.cardSubtitle}>
-                  Verificação em tempo real dos serviços da Bianchi Finance
-                </span>
+                <span className={styles.cardSubtitle}>Verificação em tempo real dos serviços da Bianchi Finance</span>
               </div>
 
               <Button
@@ -275,33 +273,21 @@ export function HealthStatusPage() {
             <div className={styles.rows}>
               <div className={styles.row}>
                 <span className={styles.rowLabel}>API Backend (bianchi-finance-api)</span>
-                <span
-                  className={mergeClasses(
-                    styles.badge,
-                    vm.apiHealthy ? styles.badgeSuccess : styles.badgeDanger,
-                  )}
-                >
+                <span className={mergeClasses(styles.badge, vm.apiHealthy ? styles.badgeSuccess : styles.badgeDanger)}>
                   {vm.apiLabel}
                 </span>
               </div>
 
               <div className={styles.row}>
                 <span className={styles.rowLabel}>Banco de Dados (PostgreSQL)</span>
-                <span
-                  className={mergeClasses(
-                    styles.badge,
-                    vm.dbHealthy ? styles.badgeSuccess : styles.badgeDanger,
-                  )}
-                >
+                <span className={mergeClasses(styles.badge, vm.dbHealthy ? styles.badgeSuccess : styles.badgeDanger)}>
                   {vm.dbLabel}
                 </span>
               </div>
             </div>
 
             <div className={styles.footer}>
-              <span className={styles.footerText}>
-                Última verificação: {vm.checkedAtLabel}
-              </span>
+              <span className={styles.footerText}>Última verificação: {vm.checkedAtLabel}</span>
             </div>
           </section>
         </div>

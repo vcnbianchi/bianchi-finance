@@ -1,8 +1,4 @@
-import type {
-  DuplicateCandidateTransactionDto,
-  ImportBatchItemType,
-  SplitRule,
-} from '@bianchi-finance/shared';
+import type { DuplicateCandidateTransactionDto, ImportBatchItemType, SplitRule } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
@@ -82,9 +78,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
       stmtIds.length > 0
         ? await this.statementPort.findCreditCardIdsByStatementIds(stmtIds)
         : new Map<string, string>();
-    return txs.map((tx) =>
-      toSnapshot(tx, tx.statementId ? (cardByStmtId.get(tx.statementId) ?? null) : null),
-    );
+    return txs.map((tx) => toSnapshot(tx, tx.statementId ? (cardByStmtId.get(tx.statementId) ?? null) : null));
   }
 
   private async enrichOne(tx: Transaction | null): Promise<TransactionSnapshot | null> {
@@ -93,22 +87,12 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     return enriched ?? null;
   }
 
-  public async findActiveByIdAndOwner(
-    id: string,
-    ownerUserId: string,
-  ): Promise<TransactionSnapshot | null> {
-    return this.enrichOne(
-      await this.transactionRepository.findActiveByIdAndOwner(id, ownerUserId),
-    );
+  public async findActiveByIdAndOwner(id: string, ownerUserId: string): Promise<TransactionSnapshot | null> {
+    return this.enrichOne(await this.transactionRepository.findActiveByIdAndOwner(id, ownerUserId));
   }
 
-  public async findByIdAndOwnerForUpdate(
-    id: string,
-    ownerUserId: string,
-  ): Promise<TransactionSnapshot | null> {
-    return this.enrichOne(
-      await this.transactionRepository.findByIdAndOwnerForUpdate(id, ownerUserId),
-    );
+  public async findByIdAndOwnerForUpdate(id: string, ownerUserId: string): Promise<TransactionSnapshot | null> {
+    return this.enrichOne(await this.transactionRepository.findByIdAndOwnerForUpdate(id, ownerUserId));
   }
 
   public async lockByIdForUpdate(id: string): Promise<TransactionSnapshot | null> {
@@ -175,26 +159,15 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     return this.adjustmentQuery.getTotalsByTransactionId(transactionId);
   }
 
-  public async findAdjustmentStatementIds(
-    ownerUserId: string,
-    transactionIds: readonly string[],
-  ): Promise<string[]> {
+  public async findAdjustmentStatementIds(ownerUserId: string, transactionIds: readonly string[]): Promise<string[]> {
     return this.adjustmentQuery.findStatementIdsByTransactionIds(ownerUserId, transactionIds);
   }
 
-  public async markAsShared(
-    transactionId: string,
-    splitRule: SplitRule,
-    now: Date,
-  ): Promise<void> {
+  public async markAsShared(transactionId: string, splitRule: SplitRule, now: Date): Promise<void> {
     await this.transactionRepository.updateSharedFields(transactionId, { splitRule }, now);
   }
 
-  public async updateSharedFields(
-    transactionId: string,
-    patch: SharedTransactionPatch,
-    now: Date,
-  ): Promise<void> {
+  public async updateSharedFields(transactionId: string, patch: SharedTransactionPatch, now: Date): Promise<void> {
     await this.transactionRepository.updateSharedFields(transactionId, patch, now);
   }
 
@@ -206,12 +179,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     statementId: string | null,
     now: Date,
   ): Promise<void> {
-    await this.transactionRepository.cancelTransaction(
-      transactionId,
-      cancelledByUserId,
-      reason,
-      now,
-    );
+    await this.transactionRepository.cancelTransaction(transactionId, cancelledByUserId, reason, now);
 
     const adjStmtIds = await this.adjustmentQuery.findStatementIdsByTransactionId(transactionId);
     const statementsToReconcile = new Set<string>(adjStmtIds);
@@ -219,10 +187,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
       statementsToReconcile.add(statementId);
     }
     if (ownerUserId && statementsToReconcile.size > 0) {
-      await this.statementPort.reconcileStatuses(
-        Array.from(statementsToReconcile),
-        ownerUserId,
-      );
+      await this.statementPort.reconcileStatuses(Array.from(statementsToReconcile), ownerUserId);
     }
   }
 
@@ -244,11 +209,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     };
     await this.eventBus.publish(event);
 
-    await this.transactionRepository.detachPreservedSharedTransactionsForDeletedOwner(
-      ownerUserId,
-      transactionIds,
-      now,
-    );
+    await this.transactionRepository.detachPreservedSharedTransactionsForDeletedOwner(ownerUserId, transactionIds, now);
   }
 
   public async deleteOwnerlessByIds(transactionIds: readonly string[]): Promise<void> {
@@ -276,10 +237,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     ownerUserId: string,
     transactionIds: readonly string[],
   ): Promise<Map<string, DuplicateCandidateTransactionDto>> {
-    const rows = await this.transactionRepository.findActiveSummariesByIds(
-      ownerUserId,
-      transactionIds,
-    );
+    const rows = await this.transactionRepository.findActiveSummariesByIds(ownerUserId, transactionIds);
     const enriched = await this.enrichMany(rows);
     const map = new Map<string, DuplicateCandidateTransactionDto>();
     for (const tx of enriched) {
@@ -297,15 +255,9 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
   }
 
   public async assertOwnedForLinking(ownerUserId: string, transactionId: string): Promise<void> {
-    const existing = await this.transactionRepository.findActiveByIdAndOwner(
-      transactionId,
-      ownerUserId,
-    );
+    const existing = await this.transactionRepository.findActiveByIdAndOwner(transactionId, ownerUserId);
     if (!existing) {
-      throw new NotFoundError(
-        'Transação para vínculo não encontrada.',
-        'LINK_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação para vínculo não encontrada.', 'LINK_TRANSACTION_NOT_FOUND');
     }
   }
 
@@ -358,15 +310,9 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     transactionId: string,
     importedDocumentId: string,
   ): Promise<{ previousImportedDocumentId: string | null }> {
-    const existing = await this.transactionRepository.findByIdAndOwnerForUpdate(
-      transactionId,
-      ownerUserId,
-    );
+    const existing = await this.transactionRepository.findByIdAndOwnerForUpdate(transactionId, ownerUserId);
     if (!existing || existing.isCancelled()) {
-      throw new NotFoundError(
-        'Transação para vínculo não encontrada.',
-        'LINK_TRANSACTION_NOT_FOUND',
-      );
+      throw new NotFoundError('Transação para vínculo não encontrada.', 'LINK_TRANSACTION_NOT_FOUND');
     }
 
     await this.transactionRepository.setImportedDocumentId(

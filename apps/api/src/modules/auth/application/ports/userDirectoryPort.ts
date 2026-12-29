@@ -12,7 +12,5 @@ export interface UserDirectoryEntry {
 export interface UserDirectoryPort {
   findById(userId: string): Promise<UserDirectoryEntry | null>;
   findByIds(userIds: readonly string[]): Promise<Map<string, UserDirectoryEntry>>;
-  findByNormalizedEmails(
-    emailsNormalized: readonly string[],
-  ): Promise<Map<string, UserDirectoryEntry>>;
+  findByNormalizedEmails(emailsNormalized: readonly string[]): Promise<Map<string, UserDirectoryEntry>>;
 }

@@ -1,7 +1,4 @@
-import type {
-  DashboardCategoryExpenseDto,
-  DashboardMonthlySummaryDto,
-} from '@bianchi-finance/shared';
+import type { DashboardCategoryExpenseDto, DashboardMonthlySummaryDto } from '@bianchi-finance/shared';
 
 export interface OwnerEffectiveAmountInput {
   type: 'income' | 'expense';
@@ -29,16 +26,11 @@ export interface EffectivePersonalEntry {
  */
 export function computeOwnerEffectiveAmountCents(input: OwnerEffectiveAmountInput): number {
   if (!input.isShared) {
-    return input.type === 'expense'
-      ? Math.max(0, input.amountCents - input.totalAdjustmentsCents)
-      : input.amountCents;
+    return input.type === 'expense' ? Math.max(0, input.amountCents - input.totalAdjustmentsCents) : input.amountCents;
   }
 
   if (input.type === 'expense') {
-    return Math.max(
-      0,
-      input.amountCents - input.totalAdjustmentsCents - input.nonOwnerNetConfirmedSharesCents,
-    );
+    return Math.max(0, input.amountCents - input.totalAdjustmentsCents - input.nonOwnerNetConfirmedSharesCents);
   }
 
   return Math.max(0, input.amountCents - input.nonOwnerNetConfirmedSharesCents);

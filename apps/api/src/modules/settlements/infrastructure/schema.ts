@@ -1,15 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  bigint,
-  char,
-  check,
-  date,
-  index,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { bigint, char, check, date, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const settlements = pgTable(
   'settlements',

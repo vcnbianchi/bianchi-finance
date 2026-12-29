@@ -91,16 +91,7 @@ import {
         adjQuery: TransactionAdjustmentQueryProvider,
         eventBus: DomainEventBus,
         clock: Clock,
-      ) =>
-        new TransactionPortService(
-          txRepo,
-          stmtPort,
-          linkResolver,
-          deletionGuard,
-          adjQuery,
-          eventBus,
-          clock,
-        ),
+      ) => new TransactionPortService(txRepo, stmtPort, linkResolver, deletionGuard, adjQuery, eventBus, clock),
     },
     { provide: TRANSACTION_PORT, useExisting: TransactionPortService },
     { provide: TRANSACTION_QUERY_PORT, useExisting: TransactionPortService },
@@ -154,17 +145,7 @@ import {
         uow: UnitOfWork,
         eventBus: DomainEventBus,
         clock: Clock,
-      ) =>
-        new UpdateTransactionUseCase(
-          txRepo,
-          linkResolver,
-          stmtPort,
-          adjQuery,
-          auditLog,
-          uow,
-          eventBus,
-          clock,
-        ),
+      ) => new UpdateTransactionUseCase(txRepo, linkResolver, stmtPort, adjQuery, auditLog, uow, eventBus, clock),
     },
     {
       provide: DeleteTransactionUseCase,

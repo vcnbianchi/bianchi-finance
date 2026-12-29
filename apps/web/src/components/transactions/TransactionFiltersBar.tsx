@@ -103,9 +103,7 @@ export function TransactionFiltersBar({
             className={sharedStyles.fullWidthControl}
             value={filters.type ? TRANSACTION_TYPE_META[filters.type].label : 'Todos'}
             selectedOptions={[filters.type]}
-            onOptionSelect={(_ev, data) =>
-              onPatchFilters({ type: (data.optionValue ?? '') as TransactionType | '' })
-            }
+            onOptionSelect={(_ev, data) => onPatchFilters({ type: (data.optionValue ?? '') as TransactionType | '' })}
           >
             <Option value="" text="Todos">
               Todos
@@ -121,15 +119,9 @@ export function TransactionFiltersBar({
         <Field label="Conta financeira">
           <Dropdown
             className={sharedStyles.fullWidthControl}
-            value={
-              filters.financialAccountId
-                ? (accountNameById.get(filters.financialAccountId) ?? 'Todas')
-                : 'Todas'
-            }
+            value={filters.financialAccountId ? (accountNameById.get(filters.financialAccountId) ?? 'Todas') : 'Todas'}
             selectedOptions={[filters.financialAccountId]}
-            onOptionSelect={(_ev, data) =>
-              onPatchFilters({ financialAccountId: data.optionValue ?? '' })
-            }
+            onOptionSelect={(_ev, data) => onPatchFilters({ financialAccountId: data.optionValue ?? '' })}
           >
             <Option value="" text="Todas">
               Todas
@@ -145,15 +137,9 @@ export function TransactionFiltersBar({
         <Field label="Cartão de crédito">
           <Dropdown
             className={sharedStyles.fullWidthControl}
-            value={
-              filters.creditCardId
-                ? (cardNameById.get(filters.creditCardId) ?? 'Todos')
-                : 'Todos'
-            }
+            value={filters.creditCardId ? (cardNameById.get(filters.creditCardId) ?? 'Todos') : 'Todos'}
             selectedOptions={[filters.creditCardId]}
-            onOptionSelect={(_ev, data) =>
-              onPatchFilters({ creditCardId: data.optionValue ?? '', statementId: '' })
-            }
+            onOptionSelect={(_ev, data) => onPatchFilters({ creditCardId: data.optionValue ?? '', statementId: '' })}
           >
             <Option value="" text="Todos">
               Todos

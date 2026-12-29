@@ -118,11 +118,7 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setError(
-          err instanceof AuthApiError
-            ? err.message
-            : 'Não foi possível carregar o histórico de alterações.',
-        );
+        setError(err instanceof AuthApiError ? err.message : 'Não foi possível carregar o histórico de alterações.');
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -167,12 +163,9 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                       return (
                         <div key={entry.id} className={styles.entryCard}>
                           <div className={styles.entryHeader}>
-                            <span className={styles.entryTitle}>
-                              {AUDIT_ACTION_LABELS[entry.action]}
-                            </span>
+                            <span className={styles.entryTitle}>{AUDIT_ACTION_LABELS[entry.action]}</span>
                             <span className={styles.entryMeta}>
-                              {entry.actorDisplayName} •{' '}
-                              {BRT_DATETIME_FORMATTER.format(new Date(entry.createdAt))}
+                              {entry.actorDisplayName} • {BRT_DATETIME_FORMATTER.format(new Date(entry.createdAt))}
                             </span>
                           </div>
 
@@ -203,19 +196,14 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                             )}
                             {changes.removedParticipant && (
                               <li>
-                                Participante removido:{' '}
-                                <strong>{changes.removedParticipant.displayName}</strong> (cota
-                                anterior:{' '}
-                                {formatCentsBrl(changes.removedParticipant.shareAmountCentsBefore)})
+                                Participante removido: <strong>{changes.removedParticipant.displayName}</strong> (cota
+                                anterior: {formatCentsBrl(changes.removedParticipant.shareAmountCentsBefore)})
                               </li>
                             )}
                             {changes.shares?.map((s) => (
                               <li key={`${entry.id}-${s.shareId}`}>
                                 {s.displayName} ({PARTICIPANT_ROLE_LABELS[s.role]}):{' '}
-                                {s.shareAmountCentsBefore !== null
-                                  ? formatCentsBrl(s.shareAmountCentsBefore)
-                                  : '—'}{' '}
-                                →{' '}
+                                {s.shareAmountCentsBefore !== null ? formatCentsBrl(s.shareAmountCentsBefore) : '—'} →{' '}
                                 <strong>
                                   {s.shareAmountCentsAfter !== null
                                     ? formatCentsBrl(s.shareAmountCentsAfter)
@@ -231,16 +219,11 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                             {changes.cancelled && (
                               <li>
                                 Transação cancelada pelo proprietário
-                                {changes.cancelled.reason
-                                  ? ` — Motivo: "${changes.cancelled.reason}"`
-                                  : '.'}
+                                {changes.cancelled.reason ? ` — Motivo: "${changes.cancelled.reason}"` : '.'}
                               </li>
                             )}
                             {changes.ownerPrivate && (
-                              <li>
-                                Metadados privados do proprietário atualizados (visíveis apenas para
-                                você).
-                              </li>
+                              <li>Metadados privados do proprietário atualizados (visíveis apenas para você).</li>
                             )}
                           </ul>
                         </div>

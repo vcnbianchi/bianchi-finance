@@ -1,9 +1,6 @@
 import { MAX_IMPORTED_DOCUMENT_SIZE_BYTES } from '@bianchi-finance/shared';
 import { createHash } from 'node:crypto';
-import {
-  PayloadTooLargeError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { PayloadTooLargeError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 
 const PDF_MAGIC_BYTES = Buffer.from('%PDF-', 'ascii');
 const PDF_EOF_TAIL_BYTES = 1024;
@@ -48,17 +45,11 @@ export function validateAndSanitizeFilename(rawFilename: string): string {
   }
 
   if (sanitized.length > MAX_FILENAME_LENGTH) {
-    throw new ValidationError(
-      'Nome do arquivo muito longo (máximo de 255 caracteres).',
-      'FILENAME_TOO_LONG',
-    );
+    throw new ValidationError('Nome do arquivo muito longo (máximo de 255 caracteres).', 'FILENAME_TOO_LONG');
   }
 
   if (!/\.pdf$/i.test(sanitized) || sanitized.length <= 4) {
-    throw new ValidationError(
-      'O arquivo enviado deve possuir extensão .pdf.',
-      'INVALID_FILENAME_EXTENSION',
-    );
+    throw new ValidationError('O arquivo enviado deve possuir extensão .pdf.', 'INVALID_FILENAME_EXTENSION');
   }
 
   return sanitized;
@@ -90,10 +81,7 @@ export function validatePdfBuffer(buffer: Buffer): ValidatedPdfMetadata {
   }
 
   if (buffer.length > MAX_IMPORTED_DOCUMENT_SIZE_BYTES) {
-    throw new PayloadTooLargeError(
-      'O arquivo excede o limite máximo de 10 MB.',
-      'PDF_FILE_TOO_LARGE',
-    );
+    throw new PayloadTooLargeError('O arquivo excede o limite máximo de 10 MB.', 'PDF_FILE_TOO_LARGE');
   }
 
   if (buffer.length < PDF_MAGIC_BYTES.length || !buffer.subarray(0, 5).equals(PDF_MAGIC_BYTES)) {
@@ -102,10 +90,7 @@ export function validatePdfBuffer(buffer: Buffer): ValidatedPdfMetadata {
 
   const headerSample = buffer.subarray(0, 16).toString('latin1');
   if (!/^%PDF-[12]\.\d/.test(headerSample)) {
-    throw new ValidationError(
-      'O arquivo PDF está malformado ou corrompido.',
-      'MALFORMED_PDF_HEADER',
-    );
+    throw new ValidationError('O arquivo PDF está malformado ou corrompido.', 'MALFORMED_PDF_HEADER');
   }
 
   // Per PDF specification, the %%EOF marker must appear within the last 1024 bytes.
@@ -114,8 +99,7 @@ export function validatePdfBuffer(buffer: Buffer): ValidatedPdfMetadata {
   const pdfTextView = buffer.toString('latin1');
 
   const hasEofAtTail = tailView.includes('%%EOF');
-  const hasIndirectObject =
-    /\b\d+\s+\d+\s+obj\b/.test(pdfTextView) && /\bendobj\b/.test(pdfTextView);
+  const hasIndirectObject = /\b\d+\s+\d+\s+obj\b/.test(pdfTextView) && /\bendobj\b/.test(pdfTextView);
   if (!hasEofAtTail || !hasIndirectObject) {
     throw new ValidationError(
       'O arquivo PDF está malformado ou incompleto e não pôde ser lido.',

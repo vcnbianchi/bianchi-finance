@@ -228,9 +228,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
       );
       setStatementsByCard(Object.fromEntries(statementEntries));
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Erro ao carregar contas, cartões e categorias.',
-      );
+      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar contas, cartões e categorias.');
     } finally {
       setHasLoadedInitialRefs(true);
     }
@@ -330,18 +328,9 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
     reloadNonce,
   ]);
 
-  const accountNameById = useMemo(
-    () => new Map(accounts.map((a) => [a.id, a.name])),
-    [accounts],
-  );
-  const cardNameById = useMemo(
-    () => new Map(creditCards.map((c) => [c.id, c.name])),
-    [creditCards],
-  );
-  const categoryNameById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
-    [categories],
-  );
+  const accountNameById = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts]);
+  const cardNameById = useMemo(() => new Map(creditCards.map((c) => [c.id, c.name])), [creditCards]);
+  const categoryNameById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const statementById = useMemo(() => {
     const map = new Map<string, StatementDto>();
     for (const list of Object.values(statementsByCard)) {
@@ -402,9 +391,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
       const payer = accountNameById.get(tx.financialAccountId ?? '') ?? 'Conta';
       const stmt = tx.statementId ? statementById.get(tx.statementId) : undefined;
       const cardName = cardNameById.get(tx.creditCardId ?? stmt?.creditCardId ?? '') ?? 'Cartão';
-      const stmtText = stmt
-        ? `Fatura ${String(stmt.referenceMonth).padStart(2, '0')}/${stmt.referenceYear}`
-        : 'Fatura';
+      const stmtText = stmt ? `Fatura ${String(stmt.referenceMonth).padStart(2, '0')}/${stmt.referenceYear}` : 'Fatura';
       parts.push(`${payer} → ${cardName} (${stmtText})`);
       return parts.join(' · ');
     }
@@ -415,9 +402,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
       const stmt = statementById.get(tx.statementId);
       const cardName = cardNameById.get(tx.creditCardId ?? stmt?.creditCardId ?? '') ?? 'Cartão';
       parts.push(
-        stmt
-          ? `${cardName} · Fatura ${String(stmt.referenceMonth).padStart(2, '0')}/${stmt.referenceYear}`
-          : cardName,
+        stmt ? `${cardName} · Fatura ${String(stmt.referenceMonth).padStart(2, '0')}/${stmt.referenceYear}` : cardName,
       );
     }
 
@@ -445,8 +430,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
         <div className={sharedStyles.headerText}>
           <h1 className={sharedStyles.pageTitle}>Transações</h1>
           <span className={sharedStyles.pageSubtitle}>
-            Registre receitas, despesas, transferências e pagamentos de fatura em BRL sem dupla
-            contagem.
+            Registre receitas, despesas, transferências e pagamentos de fatura em BRL sem dupla contagem.
           </span>
         </div>
 
@@ -531,12 +515,8 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                   <div className={styles.rowLeft}>
                     <div className={styles.rowTitleLine}>
                       <span className={sharedStyles.rowTitle}>{tx.description}</span>
-                      <span className={mergeClasses(styles.typeBadge, badgeToneClass[meta.tone])}>
-                        {meta.label}
-                      </span>
-                      {tx.splitRule ? (
-                        <span className={sharedStyles.infoBadge}>Compartilhada</span>
-                      ) : null}
+                      <span className={mergeClasses(styles.typeBadge, badgeToneClass[meta.tone])}>{meta.label}</span>
+                      {tx.splitRule ? <span className={sharedStyles.infoBadge}>Compartilhada</span> : null}
                       {tx.installmentPurchaseId && tx.installmentNumber && tx.totalInstallments ? (
                         <InstallmentBadgeButton
                           installmentNumber={tx.installmentNumber}
@@ -568,9 +548,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                               tx.netAmountCents ??
                                 Math.max(
                                   0,
-                                  tx.amountCents -
-                                    (tx.refundedAmountCents ?? 0) -
-                                    (tx.reimbursedAmountCents ?? 0),
+                                  tx.amountCents - (tx.refundedAmountCents ?? 0) - (tx.reimbursedAmountCents ?? 0),
                                 ),
                             )}
                           </strong>
@@ -603,18 +581,12 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
                             </MenuItem>
                           ) : null}
                           {(tx.type === 'expense' || tx.type === 'income') && !tx.splitRule ? (
-                            <MenuItem
-                              icon={<PeopleRegular />}
-                              onClick={() => setSharingTx(tx)}
-                            >
+                            <MenuItem icon={<PeopleRegular />} onClick={() => setSharingTx(tx)}>
                               Compartilhar
                             </MenuItem>
                           ) : null}
                           {tx.type === 'expense' ? (
-                            <MenuItem
-                              icon={<ArrowUndoRegular />}
-                              onClick={() => setAdjustingTx(tx)}
-                            >
+                            <MenuItem icon={<ArrowUndoRegular />} onClick={() => setAdjustingTx(tx)}>
                               Estorno / Reembolso
                             </MenuItem>
                           ) : null}
@@ -740,8 +712,8 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
             <DialogContent>
               <Body1>
                 Tem certeza que deseja excluir <strong>{deletingTx?.description}</strong> (
-                {deletingTx ? formatCentsBrl(deletingTx.amountCents) : ''})? Os saldos das contas
-                e faturas afetadas serão recalculados automaticamente.
+                {deletingTx ? formatCentsBrl(deletingTx.amountCents) : ''})? Os saldos das contas e faturas afetadas
+                serão recalculados automaticamente.
               </Body1>
             </DialogContent>
             <DialogActions>

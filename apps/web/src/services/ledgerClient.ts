@@ -16,9 +16,7 @@ import type {
 } from '@bianchi-finance/shared';
 import { requestJson } from './httpClient.js';
 
-export async function listFinancialAccounts(
-  signal?: AbortSignal,
-): Promise<FinancialAccountDto[]> {
+export async function listFinancialAccounts(signal?: AbortSignal): Promise<FinancialAccountDto[]> {
   const data = await requestJson<{ accounts: FinancialAccountDto[] }>('/accounts', {
     signal,
   });
@@ -70,10 +68,10 @@ export async function archiveFinancialAccount(
   id: string,
   csrfTokenOverride?: string | null,
 ): Promise<FinancialAccountDto> {
-  const data = await requestJson<{ account: FinancialAccountDto }>(
-    `/accounts/${id}/archive`,
-    { method: 'POST', csrfTokenOverride },
-  );
+  const data = await requestJson<{ account: FinancialAccountDto }>(`/accounts/${id}/archive`, {
+    method: 'POST',
+    csrfTokenOverride,
+  });
   return data.account;
 }
 
@@ -81,10 +79,10 @@ export async function unarchiveFinancialAccount(
   id: string,
   csrfTokenOverride?: string | null,
 ): Promise<FinancialAccountDto> {
-  const data = await requestJson<{ account: FinancialAccountDto }>(
-    `/accounts/${id}/unarchive`,
-    { method: 'POST', csrfTokenOverride },
-  );
+  const data = await requestJson<{ account: FinancialAccountDto }>(`/accounts/${id}/unarchive`, {
+    method: 'POST',
+    csrfTokenOverride,
+  });
   return data.account;
 }
 
@@ -128,10 +126,7 @@ export async function updateCreditCard(
   return data.creditCard;
 }
 
-export async function archiveCreditCard(
-  id: string,
-  csrfTokenOverride?: string | null,
-): Promise<CreditCardDto> {
+export async function archiveCreditCard(id: string, csrfTokenOverride?: string | null): Promise<CreditCardDto> {
   const data = await requestJson<{ creditCard: CreditCardDto }>(`/cards/${id}/archive`, {
     method: 'POST',
     csrfTokenOverride,
@@ -139,10 +134,7 @@ export async function archiveCreditCard(
   return data.creditCard;
 }
 
-export async function unarchiveCreditCard(
-  id: string,
-  csrfTokenOverride?: string | null,
-): Promise<CreditCardDto> {
+export async function unarchiveCreditCard(id: string, csrfTokenOverride?: string | null): Promise<CreditCardDto> {
   const data = await requestJson<{ creditCard: CreditCardDto }>(`/cards/${id}/unarchive`, {
     method: 'POST',
     csrfTokenOverride,
@@ -151,9 +143,7 @@ export async function unarchiveCreditCard(
 }
 
 export async function listCardStatements(creditCardId: string): Promise<StatementDto[]> {
-  const data = await requestJson<{ statements: StatementDto[] }>(
-    `/cards/${creditCardId}/statements`,
-  );
+  const data = await requestJson<{ statements: StatementDto[] }>(`/cards/${creditCardId}/statements`);
   return data.statements;
 }
 
@@ -187,10 +177,7 @@ export async function renameCategory(
   return data.category;
 }
 
-export async function archiveCategory(
-  id: string,
-  csrfTokenOverride?: string | null,
-): Promise<CategoryDto> {
+export async function archiveCategory(id: string, csrfTokenOverride?: string | null): Promise<CategoryDto> {
   const data = await requestJson<{ category: CategoryDto }>(`/categories/${id}/archive`, {
     method: 'POST',
     csrfTokenOverride,
@@ -198,10 +185,7 @@ export async function archiveCategory(
   return data.category;
 }
 
-export async function unarchiveCategory(
-  id: string,
-  csrfTokenOverride?: string | null,
-): Promise<CategoryDto> {
+export async function unarchiveCategory(id: string, csrfTokenOverride?: string | null): Promise<CategoryDto> {
   const data = await requestJson<{ category: CategoryDto }>(`/categories/${id}/unarchive`, {
     method: 'POST',
     csrfTokenOverride,
@@ -297,10 +281,7 @@ export async function updateTransaction(
   return data.transaction;
 }
 
-export async function deleteTransaction(
-  id: string,
-  csrfTokenOverride?: string | null,
-): Promise<void> {
+export async function deleteTransaction(id: string, csrfTokenOverride?: string | null): Promise<void> {
   await requestJson<void>(`/transactions/${id}`, {
     method: 'DELETE',
     csrfTokenOverride,
@@ -334,10 +315,7 @@ export async function getInstallmentPurchase(
   return requestJson<InstallmentPurchaseDetailResponse>(`/installment-purchases/${id}`, { signal });
 }
 
-export async function deleteInstallmentPurchase(
-  id: string,
-  csrfTokenOverride?: string | null,
-): Promise<void> {
+export async function deleteInstallmentPurchase(id: string, csrfTokenOverride?: string | null): Promise<void> {
   await requestJson<void>(`/installment-purchases/${id}`, {
     method: 'DELETE',
     csrfTokenOverride,
@@ -370,13 +348,10 @@ export async function createExpenseAdjustment(
   payload: CreateExpenseAdjustmentPayload,
   csrfTokenOverride?: string | null,
 ): Promise<ExpenseAdjustmentDto> {
-  const data = await requestJson<{ adjustment: ExpenseAdjustmentDto }>(
-    `/transactions/${transactionId}/adjustments`,
-    {
-      method: 'POST',
-      body: payload,
-      csrfTokenOverride,
-    },
-  );
+  const data = await requestJson<{ adjustment: ExpenseAdjustmentDto }>(`/transactions/${transactionId}/adjustments`, {
+    method: 'POST',
+    body: payload,
+    csrfTokenOverride,
+  });
   return data.adjustment;
 }

@@ -32,10 +32,7 @@ export class DrizzleCategoryRepository implements CategoryRepository {
     return row ? CategoryMapper.toDomain(row) : null;
   }
 
-  public async findByIdAndOwnerForUpdate(
-    id: string,
-    ownerUserId: string,
-  ): Promise<Category | null> {
+  public async findByIdAndOwnerForUpdate(id: string, ownerUserId: string): Promise<Category | null> {
     const db = this.unitOfWork.getExecutor();
     const [row] = await db
       .select()
@@ -66,10 +63,7 @@ export class DrizzleCategoryRepository implements CategoryRepository {
       return CategoryMapper.toDomain(inserted!);
     } catch (error) {
       if (getPgErrorCode(error) === '23505') {
-        throw new ConflictError(
-          'Já existe uma categoria ativa com esse nome.',
-          'CATEGORY_NAME_CONFLICT',
-        );
+        throw new ConflictError('Já existe uma categoria ativa com esse nome.', 'CATEGORY_NAME_CONFLICT');
       }
       throw error;
     }
@@ -121,9 +115,7 @@ export class DrizzleCategoryRepository implements CategoryRepository {
 
   public async deleteByIdAndOwner(id: string, ownerUserId: string): Promise<void> {
     const db = this.unitOfWork.getExecutor();
-    await db
-      .delete(categories)
-      .where(and(eq(categories.id, id), eq(categories.ownerUserId, ownerUserId)));
+    await db.delete(categories).where(and(eq(categories.id, id), eq(categories.ownerUserId, ownerUserId)));
   }
 
   public async deleteAllByOwner(ownerUserId: string): Promise<void> {

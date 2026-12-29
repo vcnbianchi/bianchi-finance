@@ -107,10 +107,7 @@ export class CreditCard extends AggregateRoot {
     if (!nextName || nextName.length > 100) {
       throw new ValidationError('Informe o nome do cartão.', 'INVALID_CARD_NAME');
     }
-    const nextCycle = BillingCycle.create(
-      patch.closingDay ?? this.closingDay,
-      patch.dueDay ?? this.dueDay,
-    );
+    const nextCycle = BillingCycle.create(patch.closingDay ?? this.closingDay, patch.dueDay ?? this.dueDay);
 
     return new CreditCard({
       ...this,

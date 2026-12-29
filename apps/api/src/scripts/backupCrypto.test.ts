@@ -107,9 +107,7 @@ describe('Backup Encryption, Binary S3 Bundle & DP-05 Retention (TASK-014)', () 
         version: 1,
         createdAt: createdAt.toISOString(),
         retentionDays: DEFAULT_BACKUP_RETENTION_DAYS,
-        expiresAt: new Date(
-          createdAt.getTime() + DEFAULT_BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000,
-        ).toISOString(),
+        expiresAt: new Date(createdAt.getTime() + DEFAULT_BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
         algorithm: 'aes-256-gcm',
         database: {
           filename: `pg-${stamp}.sql.enc`,
@@ -132,27 +130,17 @@ describe('Backup Encryption, Binary S3 Bundle & DP-05 Retention (TASK-014)', () 
 
       await writeFile(path.join(tempDir, 'pg-old.sql.enc'), 'old-pg');
       await writeFile(path.join(tempDir, 's3-old.bundle.enc'), 'old-s3');
-      await writeFile(
-        path.join(tempDir, 'manifest-old.json'),
-        JSON.stringify(oldManifest, null, 2),
-      );
+      await writeFile(path.join(tempDir, 'manifest-old.json'), JSON.stringify(oldManifest, null, 2));
 
       await writeFile(path.join(tempDir, 'pg-recent.sql.enc'), 'recent-pg');
       await writeFile(path.join(tempDir, 's3-recent.bundle.enc'), 'recent-s3');
-      await writeFile(
-        path.join(tempDir, 'manifest-recent.json'),
-        JSON.stringify(recentManifest, null, 2),
-      );
+      await writeFile(path.join(tempDir, 'manifest-recent.json'), JSON.stringify(recentManifest, null, 2));
 
       const result = await pruneExpiredBackups(tempDir, DEFAULT_BACKUP_RETENTION_DAYS, now);
       expect(result.prunedManifests).toEqual(['manifest-old.json']);
 
       const remaining = (await readdir(tempDir)).sort();
-      expect(remaining).toEqual([
-        'manifest-recent.json',
-        'pg-recent.sql.enc',
-        's3-recent.bundle.enc',
-      ]);
+      expect(remaining).toEqual(['manifest-recent.json', 'pg-recent.sql.enc', 's3-recent.bundle.enc']);
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }

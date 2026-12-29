@@ -1,8 +1,4 @@
-import {
-  DEFAULT_CURRENCY_CODE,
-  type ImportBatchItemAction,
-  type ImportBatchItemType,
-} from '@bianchi-finance/shared';
+import { DEFAULT_CURRENCY_CODE, type ImportBatchItemAction, type ImportBatchItemType } from '@bianchi-finance/shared';
 
 export interface ImportBatchItemProps {
   id: string;

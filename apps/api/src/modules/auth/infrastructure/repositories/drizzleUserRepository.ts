@@ -13,10 +13,7 @@ export class DrizzleUserRepository implements UserRepository {
   public async create(user: User): Promise<User> {
     const db = this.unitOfWork.getExecutor();
     try {
-      const [inserted] = await db
-        .insert(users)
-        .values(UserMapper.toPersistence(user))
-        .returning();
+      const [inserted] = await db.insert(users).values(UserMapper.toPersistence(user)).returning();
 
       if (!inserted) {
         throw new Error('Failed to persist user');
@@ -33,11 +30,7 @@ export class DrizzleUserRepository implements UserRepository {
 
   public async findByEmail(emailNormalized: string): Promise<User | null> {
     const db = this.unitOfWork.getExecutor();
-    const [row] = await db
-      .select()
-      .from(users)
-      .where(eq(users.emailNormalized, emailNormalized))
-      .limit(1);
+    const [row] = await db.select().from(users).where(eq(users.emailNormalized, emailNormalized)).limit(1);
 
     return row ? UserMapper.toDomain(row) : null;
   }
@@ -46,10 +39,7 @@ export class DrizzleUserRepository implements UserRepository {
     const unique = Array.from(new Set(emailsNormalized));
     if (unique.length === 0) return [];
     const db = this.unitOfWork.getExecutor();
-    const rows = await db
-      .select()
-      .from(users)
-      .where(inArray(users.emailNormalized, unique));
+    const rows = await db.select().from(users).where(inArray(users.emailNormalized, unique));
     return rows.map((row) => UserMapper.toDomain(row));
   }
 
@@ -69,12 +59,7 @@ export class DrizzleUserRepository implements UserRepository {
 
   public async findByIdForUpdate(userId: string): Promise<User | null> {
     const db = this.unitOfWork.getExecutor();
-    const [row] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, userId))
-      .for('update')
-      .limit(1);
+    const [row] = await db.select().from(users).where(eq(users.id, userId)).for('update').limit(1);
 
     return row ? UserMapper.toDomain(row) : null;
   }

@@ -1,17 +1,10 @@
 import { DEFAULT_CATEGORY_NAMES, type CategoryDto } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
-import {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../../../shared/domain/errors/domainError.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
 import { Category } from '../../domain/entities/category.js';
-import {
-  CATEGORY_DELETED_EVENT,
-  type CategoryDeletedEvent,
-} from '../../domain/events/categoryEvents.js';
+import { CATEGORY_DELETED_EVENT, type CategoryDeletedEvent } from '../../domain/events/categoryEvents.js';
 import type { CategoryRepository } from '../../domain/repositories/categoryRepository.js';
 import type { CategoryPort, CategoryUsageProvider } from '../ports/categoryPort.js';
 
@@ -55,9 +48,7 @@ export class SeedDefaultCategoriesUseCase {
 
   public async execute(ownerUserId: string): Promise<void> {
     const now = this.clock.now();
-    const defaults = DEFAULT_CATEGORY_NAMES.map((name) =>
-      Category.create({ ownerUserId, name, isDefault: true, now }),
-    );
+    const defaults = DEFAULT_CATEGORY_NAMES.map((name) => Category.create({ ownerUserId, name, isDefault: true, now }));
     await this.categoryRepository.createMany(defaults);
   }
 }
@@ -188,24 +179,15 @@ export class DeleteCategoryUseCase {
     }
 
     await this.unitOfWork.runInTransaction(async () => {
-      const existing = await this.categoryRepository.findByIdAndOwnerForUpdate(
-        input.categoryId,
-        input.ownerUserId,
-      );
+      const existing = await this.categoryRepository.findByIdAndOwnerForUpdate(input.categoryId, input.ownerUserId);
       if (!existing) {
         throw new NotFoundError('Categoria não encontrada.', 'CATEGORY_NOT_FOUND');
       }
 
       if (replacementId) {
-        const replacement = await this.categoryRepository.findByIdAndOwner(
-          replacementId,
-          input.ownerUserId,
-        );
+        const replacement = await this.categoryRepository.findByIdAndOwner(replacementId, input.ownerUserId);
         if (!replacement) {
-          throw new NotFoundError(
-            'Categoria substituta não encontrada.',
-            'REPLACEMENT_CATEGORY_NOT_FOUND',
-          );
+          throw new NotFoundError('Categoria substituta não encontrada.', 'REPLACEMENT_CATEGORY_NOT_FOUND');
         }
         if (replacement.archivedAt !== null) {
           throw new ValidationError(
@@ -215,11 +197,7 @@ export class DeleteCategoryUseCase {
         }
       }
 
-      const usageMap = await this.usageProvider.getCategoryUsageCounts(
-        input.ownerUserId,
-        input.categoryId,
-        false,
-      );
+      const usageMap = await this.usageProvider.getCategoryUsageCounts(input.ownerUserId, input.categoryId, false);
       const inUseCount = usageMap.get(input.categoryId) ?? 0;
 
       if (inUseCount > 0 && !replacementId && !uncategorize) {

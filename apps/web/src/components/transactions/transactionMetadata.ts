@@ -73,13 +73,13 @@ export const INITIAL_TRANSACTION_FILTERS: TransactionFilterState = {
 export function hasAnyActiveFilter(filters: TransactionFilterState): boolean {
   return Boolean(
     filters.search.trim() ||
-      filters.startDate ||
-      filters.endDate ||
-      filters.type ||
-      filters.financialAccountId ||
-      filters.creditCardId ||
-      filters.statementId ||
-      filters.categoryId,
+    filters.startDate ||
+    filters.endDate ||
+    filters.type ||
+    filters.financialAccountId ||
+    filters.creditCardId ||
+    filters.statementId ||
+    filters.categoryId,
   );
 }
 
@@ -123,10 +123,7 @@ export function selectCurrentOpenStatement(statements: readonly StatementDto[]):
   });
 }
 
-export function validateInstallmentInputs(
-  totalAmountCents: number,
-  totalInstallments: number,
-): string | null {
+export function validateInstallmentInputs(totalAmountCents: number, totalInstallments: number): string | null {
   if (
     !Number.isInteger(totalInstallments) ||
     totalInstallments < MIN_INSTALLMENTS ||

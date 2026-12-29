@@ -1,10 +1,4 @@
-import {
-  Global,
-  Inject,
-  Module,
-  type DynamicModule,
-  type OnModuleDestroy,
-} from '@nestjs/common';
+import { Global, Inject, Module, type DynamicModule, type OnModuleDestroy } from '@nestjs/common';
 import { loadEnv } from '../../../config/env.js';
 import type { Clock } from '../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../shared/application/ports/unitOfWork.js';
@@ -29,11 +23,7 @@ import type { ImportedDocumentRepository } from '../domain/repositories/imported
 import { ImportedDocumentsController } from '../presentation/controllers/importedDocuments.controller.js';
 import { createS3FileStorageFromEnv } from './adapters/s3FileStorage.js';
 import { ImportedDocumentsEventSubscriber } from './importedDocumentsEventSubscriber.js';
-import {
-  FILE_STORAGE_PORT,
-  IMPORTED_DOCUMENT_PORT,
-  IMPORTED_DOCUMENT_REPOSITORY,
-} from './importedDocumentsTokens.js';
+import { FILE_STORAGE_PORT, IMPORTED_DOCUMENT_PORT, IMPORTED_DOCUMENT_REPOSITORY } from './importedDocumentsTokens.js';
 import { DrizzleImportedDocumentRepository } from './repositories/drizzleImportedDocumentRepository.js';
 
 export interface ImportedDocumentsModuleOptions {
@@ -85,11 +75,8 @@ export class ImportedDocumentsModule implements OnModuleDestroy {
         {
           provide: UploadImportedDocumentUseCase,
           inject: [IMPORTED_DOCUMENT_REPOSITORY, FILE_STORAGE_PORT, CLOCK],
-          useFactory: (
-            repo: ImportedDocumentRepository,
-            storage: FileStoragePort,
-            clock: Clock,
-          ) => new UploadImportedDocumentUseCase(repo, storage, clock),
+          useFactory: (repo: ImportedDocumentRepository, storage: FileStoragePort, clock: Clock) =>
+            new UploadImportedDocumentUseCase(repo, storage, clock),
         },
         {
           provide: DownloadImportedDocumentUseCase,
@@ -99,13 +86,7 @@ export class ImportedDocumentsModule implements OnModuleDestroy {
         },
         {
           provide: DeleteImportedDocumentUseCase,
-          inject: [
-            IMPORTED_DOCUMENT_REPOSITORY,
-            FILE_STORAGE_PORT,
-            UNIT_OF_WORK,
-            DOMAIN_EVENT_BUS,
-            CLOCK,
-          ],
+          inject: [IMPORTED_DOCUMENT_REPOSITORY, FILE_STORAGE_PORT, UNIT_OF_WORK, DOMAIN_EVENT_BUS, CLOCK],
           useFactory: (
             docRepo: ImportedDocumentRepository,
             storage: FileStoragePort,

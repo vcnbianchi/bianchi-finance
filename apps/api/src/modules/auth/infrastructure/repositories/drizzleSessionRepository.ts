@@ -10,10 +10,7 @@ export class DrizzleSessionRepository implements SessionRepository {
 
   public async create(session: Session): Promise<Session> {
     const db = this.unitOfWork.getExecutor();
-    const [inserted] = await db
-      .insert(sessions)
-      .values(SessionMapper.toPersistence(session))
-      .returning();
+    const [inserted] = await db.insert(sessions).values(SessionMapper.toPersistence(session)).returning();
 
     if (!inserted) {
       throw new Error('Failed to persist session');
@@ -24,11 +21,7 @@ export class DrizzleSessionRepository implements SessionRepository {
 
   public async findByTokenHash(tokenHash: string): Promise<Session | null> {
     const db = this.unitOfWork.getExecutor();
-    const [row] = await db
-      .select()
-      .from(sessions)
-      .where(eq(sessions.tokenHash, tokenHash))
-      .limit(1);
+    const [row] = await db.select().from(sessions).where(eq(sessions.tokenHash, tokenHash)).limit(1);
 
     return row ? SessionMapper.toDomain(row) : null;
   }

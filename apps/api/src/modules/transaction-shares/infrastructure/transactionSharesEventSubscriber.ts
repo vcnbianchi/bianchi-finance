@@ -64,10 +64,7 @@ export class TransactionSharesEventSubscriber implements OnModuleInit {
     this.txDeletionGuardRegistry.register(this.txDeletionGuardAdapter);
 
     this.eventBus.subscribe<UserRegisteredEvent>(USER_REGISTERED_EVENT, async (event) => {
-      await this.linkPendingInvitations.execute(
-        event.payload.userId,
-        event.payload.emailNormalized,
-      );
+      await this.linkPendingInvitations.execute(event.payload.userId, event.payload.emailNormalized);
     });
 
     this.eventBus.subscribe<AccountDeletionRequestedEvent>(
@@ -78,23 +75,17 @@ export class TransactionSharesEventSubscriber implements OnModuleInit {
       { priority: 10 },
     );
 
-    this.eventBus.subscribe<ExpenseAdjustmentRecordedEvent>(
-      EXPENSE_ADJUSTMENT_RECORDED_EVENT,
-      async (event) => {
-        await this.applySharedExpenseAdjustment.execute(event.payload);
-      },
-    );
+    this.eventBus.subscribe<ExpenseAdjustmentRecordedEvent>(EXPENSE_ADJUSTMENT_RECORDED_EVENT, async (event) => {
+      await this.applySharedExpenseAdjustment.execute(event.payload);
+    });
 
-    this.eventBus.subscribe<TransactionCategoryUpdatedEvent>(
-      TRANSACTION_CATEGORY_UPDATED_EVENT,
-      async (event) => {
-        await this.syncOwnerShareCategory.execute(
-          event.payload.ownerUserId,
-          event.payload.transactionId,
-          event.payload.categoryId,
-        );
-      },
-    );
+    this.eventBus.subscribe<TransactionCategoryUpdatedEvent>(TRANSACTION_CATEGORY_UPDATED_EVENT, async (event) => {
+      await this.syncOwnerShareCategory.execute(
+        event.payload.ownerUserId,
+        event.payload.transactionId,
+        event.payload.categoryId,
+      );
+    });
 
     this.eventBus.subscribe<CategoryDeletedEvent>(CATEGORY_DELETED_EVENT, async (event) => {
       await this.reassignShareCategory.execute(

@@ -4,9 +4,7 @@ export interface DomainEvent<TName extends string = string, TPayload = unknown> 
   readonly payload: TPayload;
 }
 
-export type DomainEventHandler<TEvent extends DomainEvent = DomainEvent> = (
-  event: TEvent,
-) => Promise<void>;
+export type DomainEventHandler<TEvent extends DomainEvent = DomainEvent> = (event: TEvent) => Promise<void>;
 
 export interface DomainEventSubscriptionOptions {
   /** Lower numbers run first. Default is 50. */

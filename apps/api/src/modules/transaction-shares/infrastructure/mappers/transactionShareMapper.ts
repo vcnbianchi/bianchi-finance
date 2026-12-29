@@ -1,8 +1,4 @@
-import type {
-  InvitationStatus,
-  ParticipantRole,
-  VisibilityScope,
-} from '@bianchi-finance/shared';
+import type { InvitationStatus, ParticipantRole, VisibilityScope } from '@bianchi-finance/shared';
 import { TransactionShare } from '../../domain/entities/transactionShare.js';
 import type { TransactionShareRecord } from '../schema.js';
 
@@ -18,8 +14,7 @@ export class TransactionShareMapper {
       visibilityScope: row.visibilityScope as VisibilityScope,
       invitationStatus: row.invitationStatus as InvitationStatus,
       shareAmountCents: Number(row.shareAmountCents),
-      confirmedShareAmountCents:
-        row.confirmedShareAmountCents !== null ? Number(row.confirmedShareAmountCents) : null,
+      confirmedShareAmountCents: row.confirmedShareAmountCents !== null ? Number(row.confirmedShareAmountCents) : null,
       refundedShareAmountCents: Number(row.refundedShareAmountCents ?? 0),
       sharePercentageBps: row.sharePercentageBps,
       currencyCode: row.currencyCode,

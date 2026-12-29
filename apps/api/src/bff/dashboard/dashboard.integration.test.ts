@@ -12,8 +12,7 @@ import { buildApp } from '../../app.js';
 import { TEST_ORIGIN, registerTestUser } from '../../test/testHelpers.js';
 
 const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ??
-  'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
 describe('Dashboard BFF — NestJS + Query Ports Composition Integration (Zero SQL Views)', () => {
   const pool = new Pool({

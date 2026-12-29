@@ -37,9 +37,7 @@ import { AuthApiError } from '../../services/authClient.js';
 import { updateSharedTransactionFields } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
-export type EditableSharedTransaction =
-  | SharedTransactionOwnerViewDto
-  | SharedTransactionFullParticipantViewDto;
+export type EditableSharedTransaction = SharedTransactionOwnerViewDto | SharedTransactionFullParticipantViewDto;
 
 const useStyles = makeStyles({
   wideDialog: {
@@ -61,12 +59,7 @@ interface EditSharedTransactionDialogProps {
   onSaved: (updated: SharedTransactionViewDto) => void;
 }
 
-export function EditSharedTransactionDialog({
-  target,
-  csrfToken,
-  onClose,
-  onSaved,
-}: EditSharedTransactionDialogProps) {
+export function EditSharedTransactionDialog({ target, csrfToken, onClose, onSaved }: EditSharedTransactionDialogProps) {
   const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
 
@@ -140,9 +133,7 @@ export function EditSharedTransactionDialog({
     }
 
     if (splitRule === 'fixed_amount') {
-      const parsed = target.participants.map((p) =>
-        parseBrlInputToCents(fixedInputs[p.shareId] ?? ''),
-      );
+      const parsed = target.participants.map((p) => parseBrlInputToCents(fixedInputs[p.shareId] ?? ''));
       if (parsed.some((c) => c === null)) {
         return { valid: false, cents: [], bps: [], diffCents: total };
       }
@@ -156,9 +147,7 @@ export function EditSharedTransactionDialog({
       };
     }
 
-    const parsedBps = target.participants.map((p) =>
-      parsePercentToBps(percentInputs[p.shareId] ?? ''),
-    );
+    const parsedBps = target.participants.map((p) => parsePercentToBps(percentInputs[p.shareId] ?? ''));
     if (parsedBps.some((b) => b === null)) {
       return { valid: false, cents: [], bps: [], diffCents: total };
     }
@@ -223,11 +212,7 @@ export function EditSharedTransactionDialog({
       onSaved(updated);
       onClose();
     } catch (err) {
-      setError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível atualizar os campos compartilhados.',
-      );
+      setError(err instanceof AuthApiError ? err.message : 'Não foi possível atualizar os campos compartilhados.');
     } finally {
       setIsSaving(false);
     }
@@ -255,9 +240,8 @@ export function EditSharedTransactionDialog({
                 {hasAcceptedOthers && (
                   <MessageBar intent="info">
                     <MessageBarBody>
-                      Alterar o valor total ou a divisão após o aceite colocará os participantes
-                      afetados em <strong>reconfirmação pendente</strong>, mantendo o saldo
-                      anterior deles até novo aceite.
+                      Alterar o valor total ou a divisão após o aceite colocará os participantes afetados em{' '}
+                      <strong>reconfirmação pendente</strong>, mantendo o saldo anterior deles até novo aceite.
                     </MessageBarBody>
                   </MessageBar>
                 )}
@@ -279,8 +263,8 @@ export function EditSharedTransactionDialog({
                   </Field>
                 ) : (
                   <Body1>
-                    Valor total: <strong>{formatCentsBrl(target.totalAmountCents)}</strong> (apenas
-                    o proprietário pode alterar o valor total)
+                    Valor total: <strong>{formatCentsBrl(target.totalAmountCents)}</strong> (apenas o proprietário pode
+                    alterar o valor total)
                   </Body1>
                 )}
 
@@ -343,15 +327,11 @@ export function EditSharedTransactionDialog({
                               {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]})
                             </span>
                             <strong>
-                              {computed.cents[idx] !== undefined
-                                ? formatCentsBrl(computed.cents[idx]!)
-                                : '—'}
+                              {computed.cents[idx] !== undefined ? formatCentsBrl(computed.cents[idx]!) : '—'}
                             </strong>
                           </div>
                         ) : splitRule === 'fixed_amount' ? (
-                          <Field
-                            label={`Cota de ${p.displayName} (${PARTICIPANT_ROLE_LABELS[p.role]}) — BRL`}
-                          >
+                          <Field label={`Cota de ${p.displayName} (${PARTICIPANT_ROLE_LABELS[p.role]}) — BRL`}>
                             <Input
                               value={fixedInputs[p.shareId] ?? ''}
                               onChange={(_e, data) => {
@@ -363,9 +343,7 @@ export function EditSharedTransactionDialog({
                         ) : (
                           <Field
                             label={`Percentual de ${p.displayName} (${PARTICIPANT_ROLE_LABELS[p.role]}) — ${
-                              computed.cents[idx] !== undefined
-                                ? formatCentsBrl(computed.cents[idx]!)
-                                : '—'
+                              computed.cents[idx] !== undefined ? formatCentsBrl(computed.cents[idx]!) : '—'
                             }`}
                           >
                             <Input
@@ -383,16 +361,15 @@ export function EditSharedTransactionDialog({
                       </div>
                     ))}
 
-                    {(splitDirty || splitRule !== target.splitRule || totalChanged) &&
-                      !computed.valid && (
-                        <MessageBar intent="warning">
-                          <MessageBarBody>
-                            {splitRule === 'fixed_amount'
-                              ? `Diferença para fechar o total: ${formatCentsBrl(computed.diffCents)}.`
-                              : 'Os percentuais devem somar exatamente 100,00%.'}
-                          </MessageBarBody>
-                        </MessageBar>
-                      )}
+                    {(splitDirty || splitRule !== target.splitRule || totalChanged) && !computed.valid && (
+                      <MessageBar intent="warning">
+                        <MessageBarBody>
+                          {splitRule === 'fixed_amount'
+                            ? `Diferença para fechar o total: ${formatCentsBrl(computed.diffCents)}.`
+                            : 'Os percentuais devem somar exatamente 100,00%.'}
+                        </MessageBarBody>
+                      </MessageBar>
+                    )}
                   </>
                 )}
               </div>
@@ -405,8 +382,7 @@ export function EditSharedTransactionDialog({
             <Button
               appearance="primary"
               disabled={
-                isSaving ||
-                ((splitDirty || splitRule !== target?.splitRule || totalChanged) && !computed.valid)
+                isSaving || ((splitDirty || splitRule !== target?.splitRule || totalChanged) && !computed.valid)
               }
               onClick={() => void handleSave()}
             >

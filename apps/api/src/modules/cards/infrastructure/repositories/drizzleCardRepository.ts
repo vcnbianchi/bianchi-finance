@@ -10,11 +10,7 @@ export class DrizzleCardRepository implements CardRepository {
 
   public async findAllByOwner(ownerUserId: string): Promise<CreditCard[]> {
     const db = this.unitOfWork.getExecutor();
-    const rows = await db
-      .select()
-      .from(cards)
-      .where(eq(cards.ownerUserId, ownerUserId))
-      .orderBy(asc(cards.createdAt));
+    const rows = await db.select().from(cards).where(eq(cards.ownerUserId, ownerUserId)).orderBy(asc(cards.createdAt));
 
     return rows.map((row) => CardMapper.toDomain(row));
   }

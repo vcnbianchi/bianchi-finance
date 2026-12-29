@@ -87,12 +87,7 @@ interface ShareTransactionDialogProps {
   onShared: () => void;
 }
 
-export function ShareTransactionDialog({
-  transaction,
-  csrfToken,
-  onClose,
-  onShared,
-}: ShareTransactionDialogProps) {
+export function ShareTransactionDialog({ transaction, csrfToken, onClose, onShared }: ShareTransactionDialogProps) {
   const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
 
@@ -246,11 +241,7 @@ export function ShareTransactionDialog({
       onShared();
       onClose();
     } catch (err) {
-      setError(
-        err instanceof AuthApiError
-          ? err.message
-          : 'Não foi possível compartilhar a transação.',
-      );
+      setError(err instanceof AuthApiError ? err.message : 'Não foi possível compartilhar a transação.');
     } finally {
       setIsSaving(false);
     }
@@ -340,25 +331,17 @@ export function ShareTransactionDialog({
                       <div className={styles.summaryLine}>
                         <strong>Sua cota (Proprietário)</strong>
                         <span>
-                          {computedShares.cents[0] !== undefined
-                            ? formatCentsBrl(computedShares.cents[0])
-                            : '—'}
+                          {computedShares.cents[0] !== undefined ? formatCentsBrl(computedShares.cents[0]) : '—'}
                         </span>
                       </div>
                       {splitRule === 'fixed_amount' && (
                         <Field label="Seu valor (BRL)">
-                          <Input
-                            value={ownerFixedInput}
-                            onChange={(_e, data) => setOwnerFixedInput(data.value)}
-                          />
+                          <Input value={ownerFixedInput} onChange={(_e, data) => setOwnerFixedInput(data.value)} />
                         </Field>
                       )}
                       {splitRule === 'percentage' && (
                         <Field label="Seu percentual (%)">
-                          <Input
-                            value={ownerPercentInput}
-                            onChange={(_e, data) => setOwnerPercentInput(data.value)}
-                          />
+                          <Input value={ownerPercentInput} onChange={(_e, data) => setOwnerPercentInput(data.value)} />
                         </Field>
                       )}
                     </div>
@@ -383,9 +366,7 @@ export function ShareTransactionDialog({
                               onChange={(_e, data) =>
                                 setParticipants((prev) =>
                                   prev.map((item) =>
-                                    item.key === participant.key
-                                      ? { ...item, email: data.value }
-                                      : item,
+                                    item.key === participant.key ? { ...item, email: data.value } : item,
                                   ),
                                 )
                               }
@@ -398,9 +379,7 @@ export function ShareTransactionDialog({
                               value={PARTICIPANT_ROLE_LABELS[participant.role]}
                               selectedOptions={[participant.role]}
                               onOptionSelect={(_e, data) => {
-                                const nextRole = data.optionValue as
-                                  | InvitableParticipantRole
-                                  | undefined;
+                                const nextRole = data.optionValue as InvitableParticipantRole | undefined;
                                 if (!nextRole) return;
                                 setParticipants((prev) =>
                                   prev.map((item) =>
@@ -408,8 +387,7 @@ export function ShareTransactionDialog({
                                       ? {
                                           ...item,
                                           role: nextRole,
-                                          visibilityScope:
-                                            nextRole === 'editor' ? 'full' : item.visibilityScope,
+                                          visibilityScope: nextRole === 'editor' ? 'full' : item.visibilityScope,
                                         }
                                       : item,
                                   ),
@@ -435,9 +413,7 @@ export function ShareTransactionDialog({
                                   if (!nextScope) return;
                                   setParticipants((prev) =>
                                     prev.map((item) =>
-                                      item.key === participant.key
-                                        ? { ...item, visibilityScope: nextScope }
-                                        : item,
+                                      item.key === participant.key ? { ...item, visibilityScope: nextScope } : item,
                                     ),
                                   );
                                 }}
@@ -458,9 +434,7 @@ export function ShareTransactionDialog({
                                 onChange={(_e, data) =>
                                   setParticipants((prev) =>
                                     prev.map((item) =>
-                                      item.key === participant.key
-                                        ? { ...item, fixedAmountInput: data.value }
-                                        : item,
+                                      item.key === participant.key ? { ...item, fixedAmountInput: data.value } : item,
                                     ),
                                   )
                                 }
@@ -475,9 +449,7 @@ export function ShareTransactionDialog({
                                 onChange={(_e, data) =>
                                   setParticipants((prev) =>
                                     prev.map((item) =>
-                                      item.key === participant.key
-                                        ? { ...item, percentInput: data.value }
-                                        : item,
+                                      item.key === participant.key ? { ...item, percentInput: data.value } : item,
                                     ),
                                   )
                                 }
@@ -503,12 +475,7 @@ export function ShareTransactionDialog({
                     ))}
 
                     <div>
-                      <Button
-                        appearance="secondary"
-                        size="small"
-                        icon={<AddRegular />}
-                        onClick={handleAddParticipant}
-                      >
+                      <Button appearance="secondary" size="small" icon={<AddRegular />} onClick={handleAddParticipant}>
                         Adicionar participante
                       </Button>
                     </div>

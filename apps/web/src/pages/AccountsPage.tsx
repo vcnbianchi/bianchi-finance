@@ -144,10 +144,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
     void loadAccounts();
   }, [loadAccounts]);
 
-  const activeAccounts = useMemo(
-    () => accounts.filter((item) => item.archivedAt === null),
-    [accounts],
-  );
+  const activeAccounts = useMemo(() => accounts.filter((item) => item.archivedAt === null), [accounts]);
 
   function openCreateDialog() {
     setEditingAccount(null);
@@ -291,9 +288,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
               <div className={styles.rowRight}>
                 <div className={styles.balanceBox}>
                   <span className={styles.balanceLabel}>Saldo atual</span>
-                  <span className={styles.balanceValue}>
-                    {formatCentsBrl(account.currentBalanceCents)}
-                  </span>
+                  <span className={styles.balanceValue}>{formatCentsBrl(account.currentBalanceCents)}</span>
                 </div>
 
                 <Menu>
@@ -310,10 +305,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
                       <MenuItem icon={<EditRegular />} onClick={() => openEditDialog(account)}>
                         Editar
                       </MenuItem>
-                      <MenuItem
-                        icon={<ArchiveRegular />}
-                        onClick={() => void handleArchive(account)}
-                      >
+                      <MenuItem icon={<ArchiveRegular />} onClick={() => void handleArchive(account)}>
                         Arquivar
                       </MenuItem>
                     </MenuList>
@@ -383,11 +375,7 @@ export function AccountsPage({ csrfToken }: AccountsPageProps) {
                       }}
                     >
                       {FINANCIAL_ACCOUNT_TYPES.map((accountType) => (
-                        <Option
-                          key={accountType}
-                          value={accountType}
-                          text={FINANCIAL_ACCOUNT_TYPE_LABELS[accountType]}
-                        >
+                        <Option key={accountType} value={accountType} text={FINANCIAL_ACCOUNT_TYPE_LABELS[accountType]}>
                           <span className={styles.optionRow}>
                             <WalletRegular />
                             <span>{FINANCIAL_ACCOUNT_TYPE_LABELS[accountType]}</span>

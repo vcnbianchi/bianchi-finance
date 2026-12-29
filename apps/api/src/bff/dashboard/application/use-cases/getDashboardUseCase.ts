@@ -37,37 +37,20 @@ export class GetDashboardUseCase {
       referenceYear = input.year;
       referenceMonth = input.month;
     } else {
-      const [todayYear, todayMonth] = this.clock
-        .todayIsoBrt()
-        .split('-')
-        .map(Number) as [number, number];
+      const [todayYear, todayMonth] = this.clock.todayIsoBrt().split('-').map(Number) as [number, number];
       referenceYear = todayYear;
       referenceMonth = todayMonth;
     }
 
-    const [
-      accounts,
-      ownedMonthlyTxs,
-      guestConfirmedShares,
-      categoryNamesById,
-      statements,
-      participantBalances,
-    ] = await Promise.all([
-      this.accountPort.listActiveAccountsWithBalances(input.actorUserId),
-      this.transactionQueryPort.listOwnedMonthlyTransactions(
-        input.actorUserId,
-        referenceYear,
-        referenceMonth,
-      ),
-      this.transactionSharePort.findConfirmedGuestSharesForUser(input.actorUserId),
-      this.categoryPort.getCategoryNamesByOwner(input.actorUserId),
-      this.statementPort.listDashboardStatementsForMonth(
-        input.actorUserId,
-        referenceYear,
-        referenceMonth,
-      ),
-      this.settlementQueryPort.listParticipantBalances(input.actorUserId),
-    ]);
+    const [accounts, ownedMonthlyTxs, guestConfirmedShares, categoryNamesById, statements, participantBalances] =
+      await Promise.all([
+        this.accountPort.listActiveAccountsWithBalances(input.actorUserId),
+        this.transactionQueryPort.listOwnedMonthlyTransactions(input.actorUserId, referenceYear, referenceMonth),
+        this.transactionSharePort.findConfirmedGuestSharesForUser(input.actorUserId),
+        this.categoryPort.getCategoryNamesByOwner(input.actorUserId),
+        this.statementPort.listDashboardStatementsForMonth(input.actorUserId, referenceYear, referenceMonth),
+        this.settlementQueryPort.listParticipantBalances(input.actorUserId),
+      ]);
 
     const sharedOwnedTxIds = ownedMonthlyTxs.filter((tx) => tx.isShared).map((tx) => tx.id);
     const guestTxIds = Array.from(new Set(guestConfirmedShares.map((s) => s.transactionId)));
@@ -80,18 +63,14 @@ export class GetDashboardUseCase {
     const nonOwnerExpenseNetByTxId = new Map<string, number>();
     const nonOwnerIncomeConfirmedByTxId = new Map<string, number>();
     for (const share of nonOwnerSharesOnOwnedTxs) {
-      const expenseNet = Math.max(
-        0,
-        share.confirmedShareAmountCents - share.refundedShareAmountCents,
-      );
+      const expenseNet = Math.max(0, share.confirmedShareAmountCents - share.refundedShareAmountCents);
       nonOwnerExpenseNetByTxId.set(
         share.transactionId,
         (nonOwnerExpenseNetByTxId.get(share.transactionId) ?? 0) + expenseNet,
       );
       nonOwnerIncomeConfirmedByTxId.set(
         share.transactionId,
-        (nonOwnerIncomeConfirmedByTxId.get(share.transactionId) ?? 0) +
-          share.confirmedShareAmountCents,
+        (nonOwnerIncomeConfirmedByTxId.get(share.transactionId) ?? 0) + share.confirmedShareAmountCents,
       );
     }
 
@@ -119,12 +98,7 @@ export class GetDashboardUseCase {
     const targetPrefix = `${referenceYear}-${String(referenceMonth).padStart(2, '0')}-`;
     for (const share of guestConfirmedShares) {
       const meta = guestTxMetaMap.get(share.transactionId);
-      if (
-        !meta ||
-        meta.cancelledAt !== null ||
-        !meta.isShared ||
-        !meta.occurredOn.startsWith(targetPrefix)
-      ) {
+      if (!meta || meta.cancelledAt !== null || !meta.isShared || !meta.occurredOn.startsWith(targetPrefix)) {
         continue;
       }
 
@@ -144,18 +118,9 @@ export class GetDashboardUseCase {
       categoryNamesById,
     );
 
-    const consolidatedBalanceCents = accounts.reduce(
-      (sum, acc) => sum + acc.currentBalanceCents,
-      0,
-    );
-    const totalStatementsExpensesCents = statements.reduce(
-      (sum, stmt) => sum + stmt.totalExpensesCents,
-      0,
-    );
-    const totalStatementsRemainingCents = statements.reduce(
-      (sum, stmt) => sum + stmt.remainingBalanceCents,
-      0,
-    );
+    const consolidatedBalanceCents = accounts.reduce((sum, acc) => sum + acc.currentBalanceCents, 0);
+    const totalStatementsExpensesCents = statements.reduce((sum, stmt) => sum + stmt.totalExpensesCents, 0);
+    const totalStatementsRemainingCents = statements.reduce((sum, stmt) => sum + stmt.remainingBalanceCents, 0);
     const totalReceivableCents = participantBalances.reduce(
       (sum, item) => (item.netBalanceCents > 0 ? sum + item.netBalanceCents : sum),
       0,

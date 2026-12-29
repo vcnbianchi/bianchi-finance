@@ -3,11 +3,7 @@
  * so Categories stays 100% independent (DAG Level 0, ADR-0007).
  */
 export interface CategoryUsageProvider {
-  getCategoryUsageCounts(
-    ownerUserId: string,
-    categoryId?: string,
-    activeOnly?: boolean,
-  ): Promise<Map<string, number>>;
+  getCategoryUsageCounts(ownerUserId: string, categoryId?: string, activeOnly?: boolean): Promise<Map<string, number>>;
 }
 
 export class CategoryUsageRegistry implements CategoryUsageProvider {
@@ -25,9 +21,7 @@ export class CategoryUsageRegistry implements CategoryUsageProvider {
     activeOnly = true,
   ): Promise<Map<string, number>> {
     const partials = await Promise.all(
-      this.providers.map((provider) =>
-        provider.getCategoryUsageCounts(ownerUserId, categoryId, activeOnly),
-      ),
+      this.providers.map((provider) => provider.getCategoryUsageCounts(ownerUserId, categoryId, activeOnly)),
     );
     const merged = new Map<string, number>();
     for (const partial of partials) {

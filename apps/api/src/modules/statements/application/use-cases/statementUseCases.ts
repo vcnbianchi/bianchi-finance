@@ -1,18 +1,10 @@
-import type {
-  DashboardStatementSummaryDto,
-  StatementDto,
-  StatementStatus,
-} from '@bianchi-finance/shared';
+import type { DashboardStatementSummaryDto, StatementDto, StatementStatus } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
 import type { CardPort, StatementCycleInfo } from '../../../cards/index.js';
 import type { Statement, StatementTotals } from '../../domain/entities/statement.js';
 import type { StatementRepository } from '../../domain/repositories/statementRepository.js';
-import type {
-  StatementFlowRegistry,
-  StatementPort,
-  StatementSummary,
-} from '../ports/statementPort.js';
+import type { StatementFlowRegistry, StatementPort, StatementSummary } from '../ports/statementPort.js';
 
 function toSummary(stmt: Statement): StatementSummary {
   return {
@@ -60,17 +52,12 @@ export class StatementService implements StatementPort {
     return toSummary(stmt);
   }
 
-  public async findByIdsAndOwner(
-    ids: readonly string[],
-    ownerUserId: string,
-  ): Promise<StatementSummary[]> {
+  public async findByIdsAndOwner(ids: readonly string[], ownerUserId: string): Promise<StatementSummary[]> {
     const rows = await this.statementRepository.findByIdsAndOwner(ids, ownerUserId);
     return rows.map(toSummary);
   }
 
-  public async findCreditCardIdsByStatementIds(
-    statementIds: readonly string[],
-  ): Promise<Map<string, string>> {
+  public async findCreditCardIdsByStatementIds(statementIds: readonly string[]): Promise<Map<string, string>> {
     if (statementIds.length === 0) return new Map();
     const rows = await this.statementRepository.findByIds(statementIds);
     const map = new Map<string, string>();
@@ -80,10 +67,7 @@ export class StatementService implements StatementPort {
     return map;
   }
 
-  public async findStatementIdsByCardAndOwner(
-    creditCardId: string,
-    ownerUserId: string,
-  ): Promise<string[]> {
+  public async findStatementIdsByCardAndOwner(creditCardId: string, ownerUserId: string): Promise<string[]> {
     const rows = await this.statementRepository.findByCardAndOwner(creditCardId, ownerUserId);
     return rows.map((r) => r.id);
   }
@@ -183,11 +167,7 @@ export class StatementService implements StatementPort {
       const totals = totalsMap.get(stmt.id);
       if (!totals) continue;
 
-      if (
-        card.archivedAt !== null &&
-        totals.totalExpensesCents <= 0 &&
-        totals.paidAmountCents <= 0
-      ) {
+      if (card.archivedAt !== null && totals.totalExpensesCents <= 0 && totals.paidAmountCents <= 0) {
         continue;
       }
 
@@ -236,11 +216,7 @@ export class ListCardStatementsUseCase {
 export class EnsureInitialCardStatementUseCase {
   constructor(private readonly statementRepository: StatementRepository) {}
 
-  public async execute(
-    cardId: string,
-    ownerUserId: string,
-    initialCycle: StatementCycleInfo,
-  ): Promise<void> {
+  public async execute(cardId: string, ownerUserId: string, initialCycle: StatementCycleInfo): Promise<void> {
     await this.statementRepository.ensureForCycles(cardId, ownerUserId, [initialCycle]);
   }
 }

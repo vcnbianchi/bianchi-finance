@@ -16,15 +16,11 @@ import {
 import { CryptoTokenService } from './infrastructure/adapters/cryptoTokenService.js';
 
 const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ??
-  'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
 const tokenService = new CryptoTokenService();
 
-function extractCookieValue(
-  setCookieHeader: string | string[] | undefined,
-  name: string,
-): string | null {
+function extractCookieValue(setCookieHeader: string | string[] | undefined, name: string): string | null {
   if (!setCookieHeader) return null;
   const headers = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader];
   for (const header of headers) {
@@ -269,12 +265,9 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
     });
     const eventBus = app.get<DomainEventBus>(DOMAIN_EVENT_BUS);
     const deletionEvents: AccountDeletionRequestedEvent[] = [];
-    eventBus.subscribe<AccountDeletionRequestedEvent>(
-      ACCOUNT_DELETION_REQUESTED_EVENT,
-      async (event) => {
-        deletionEvents.push(event);
-      },
-    );
+    eventBus.subscribe<AccountDeletionRequestedEvent>(ACCOUNT_DELETION_REQUESTED_EVENT, async (event) => {
+      deletionEvents.push(event);
+    });
 
     const reg = await app.inject({
       method: 'POST',
@@ -317,9 +310,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
     expect(deletionEvents[0]?.payload.userId).toBe(userId);
 
     const remainingUsers = await pool.query('SELECT id FROM users WHERE id = $1', [userId]);
-    const remainingSessions = await pool.query('SELECT id FROM sessions WHERE user_id = $1', [
-      userId,
-    ]);
+    const remainingSessions = await pool.query('SELECT id FROM sessions WHERE user_id = $1', [userId]);
     expect(remainingUsers.rows).toHaveLength(0);
     expect(remainingSessions.rows).toHaveLength(0);
 

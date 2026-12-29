@@ -1,16 +1,4 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  ne,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { getPgErrorCode } from '../../../../db/pgErrors.js';
 import { ConflictError } from '../../../../shared/domain/errors/domainError.js';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
@@ -57,10 +45,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
       return inserted.map((row) => TransactionShareMapper.toDomain(row));
     } catch (error) {
       if (getPgErrorCode(error) === '23505') {
-        throw new ConflictError(
-          'Esta transação já possui compartilhamento configurado.',
-          'TRANSACTION_ALREADY_SHARED',
-        );
+        throw new ConflictError('Esta transação já possui compartilhamento configurado.', 'TRANSACTION_ALREADY_SHARED');
       }
       throw error;
     }
@@ -68,11 +53,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
 
   public async findById(shareId: string): Promise<TransactionShare | null> {
     const db = this.unitOfWork.getExecutor();
-    const [row] = await db
-      .select()
-      .from(transactionShares)
-      .where(eq(transactionShares.id, shareId))
-      .limit(1);
+    const [row] = await db.select().from(transactionShares).where(eq(transactionShares.id, shareId)).limit(1);
     return row ? TransactionShareMapper.toDomain(row) : null;
   }
 
@@ -157,10 +138,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
     return rows.map((row) => TransactionShareMapper.toDomain(row));
   }
 
-  public async findNonOwnerActiveSharesBetween(
-    userA: string,
-    userB: string,
-  ): Promise<TransactionShare[]> {
+  public async findNonOwnerActiveSharesBetween(userA: string, userB: string): Promise<TransactionShare[]> {
     const db = this.unitOfWork.getExecutor();
     const rows = await db
       .select()
@@ -170,23 +148,15 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
           ne(transactionShares.role, 'owner'),
           inArray(transactionShares.invitationStatus, ['accepted', 'pending_reconfirmation']),
           or(
-            and(
-              eq(transactionShares.ownerUserId, userA),
-              eq(transactionShares.participantUserId, userB),
-            ),
-            and(
-              eq(transactionShares.ownerUserId, userB),
-              eq(transactionShares.participantUserId, userA),
-            ),
+            and(eq(transactionShares.ownerUserId, userA), eq(transactionShares.participantUserId, userB)),
+            and(eq(transactionShares.ownerUserId, userB), eq(transactionShares.participantUserId, userA)),
           ),
         ),
       );
     return rows.map((row) => TransactionShareMapper.toDomain(row));
   }
 
-  public async findConfirmedNonOwnerSharesInvolvingUser(
-    userId: string,
-  ): Promise<TransactionShare[]> {
+  public async findConfirmedNonOwnerSharesInvolvingUser(userId: string): Promise<TransactionShare[]> {
     const db = this.unitOfWork.getExecutor();
     const rows = await db
       .select()
@@ -197,10 +167,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
           isNotNull(transactionShares.participantUserId),
           inArray(transactionShares.invitationStatus, ['accepted', 'pending_reconfirmation']),
           isNotNull(transactionShares.confirmedShareAmountCents),
-          or(
-            eq(transactionShares.ownerUserId, userId),
-            eq(transactionShares.participantUserId, userId),
-          ),
+          or(eq(transactionShares.ownerUserId, userId), eq(transactionShares.participantUserId, userId)),
         ),
       );
     return rows.map((row) => TransactionShareMapper.toDomain(row));
@@ -226,10 +193,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
     return rows.map((row) => TransactionShareMapper.toDomain(row));
   }
 
-  public async findTransactionIdsByParticipantOrEmail(
-    userId: string,
-    emailNormalized: string,
-  ): Promise<string[]> {
+  public async findTransactionIdsByParticipantOrEmail(userId: string, emailNormalized: string): Promise<string[]> {
     const db = this.unitOfWork.getExecutor();
     const rows = await db
       .select({ transactionId: transactionShares.transactionId })
@@ -279,10 +243,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
     await db.update(transactionShares).set(patch).where(eq(transactionShares.id, shareId));
   }
 
-  public async commitAcceptedGuestConfirmedAmounts(
-    transactionId: string,
-    updatedAt: Date,
-  ): Promise<void> {
+  public async commitAcceptedGuestConfirmedAmounts(transactionId: string, updatedAt: Date): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db
       .update(transactionShares)
@@ -303,19 +264,10 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
     const db = this.unitOfWork.getExecutor();
     await db
       .delete(transactionShares)
-      .where(
-        and(
-          eq(transactionShares.id, shareId),
-          eq(transactionShares.transactionId, transactionId),
-        ),
-      );
+      .where(and(eq(transactionShares.id, shareId), eq(transactionShares.transactionId, transactionId)));
   }
 
-  public async linkPendingByEmail(
-    userId: string,
-    emailNormalized: string,
-    updatedAt: Date,
-  ): Promise<void> {
+  public async linkPendingByEmail(userId: string, emailNormalized: string, updatedAt: Date): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db
       .update(transactionShares)
@@ -324,17 +276,11 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
         updatedAt,
       })
       .where(
-        and(
-          eq(transactionShares.invitedEmailNormalized, emailNormalized),
-          isNull(transactionShares.participantUserId),
-        ),
+        and(eq(transactionShares.invitedEmailNormalized, emailNormalized), isNull(transactionShares.participantUserId)),
       );
   }
 
-  public async anonymizeOwnerSharesForTransactions(
-    transactionIds: readonly string[],
-    updatedAt: Date,
-  ): Promise<void> {
+  public async anonymizeOwnerSharesForTransactions(transactionIds: readonly string[], updatedAt: Date): Promise<void> {
     if (transactionIds.length === 0) return;
     const db = this.unitOfWork.getExecutor();
     const ids = [...transactionIds];
@@ -357,19 +303,10 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
         privateNotes: null,
         updatedAt,
       })
-      .where(
-        and(
-          inArray(transactionShares.transactionId, ids),
-          eq(transactionShares.role, 'owner'),
-        ),
-      );
+      .where(and(inArray(transactionShares.transactionId, ids), eq(transactionShares.role, 'owner')));
   }
 
-  public async anonymizeNonOwnerSharesForUser(
-    userId: string,
-    emailNormalized: string,
-    updatedAt: Date,
-  ): Promise<void> {
+  public async anonymizeNonOwnerSharesForUser(userId: string, emailNormalized: string, updatedAt: Date): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db
       .update(transactionShares)
@@ -418,9 +355,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
       eq(transactionShares.participantUserId, participantUserId),
       ne(transactionShares.role, 'owner'),
       inArray(transactionShares.invitationStatus, ['accepted', 'pending_reconfirmation']),
-      categoryId
-        ? eq(transactionShares.categoryId, categoryId)
-        : isNotNull(transactionShares.categoryId),
+      categoryId ? eq(transactionShares.categoryId, categoryId) : isNotNull(transactionShares.categoryId),
     ];
 
     const rows = await db
@@ -431,9 +366,7 @@ export class DrizzleTransactionShareRepository implements TransactionShareReposi
       .from(transactionShares)
       .where(and(...conditions));
 
-    return rows.filter(
-      (r): r is { transactionId: string; categoryId: string } => r.categoryId !== null,
-    );
+    return rows.filter((r): r is { transactionId: string; categoryId: string } => r.categoryId !== null);
   }
 
   public async syncOwnerShareCategory(

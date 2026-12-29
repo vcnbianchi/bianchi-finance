@@ -5,10 +5,7 @@ export interface SettlementRepository {
   findByIdForPartyForUpdate(settlementId: string, partyUserId: string): Promise<Settlement | null>;
   findRecentByParty(partyUserId: string, limit: number): Promise<Settlement[]>;
   findAllActiveBetweenPartiesForUser(userId: string): Promise<Settlement[]>;
-  existsLinkedToTransactionAndParticipant(
-    transactionId: string,
-    participantUserId: string | null,
-  ): Promise<boolean>;
+  existsLinkedToTransactionAndParticipant(transactionId: string, participantUserId: string | null): Promise<boolean>;
   hasAnyBetweenUsers(userA: string, userB: string): Promise<boolean>;
   updatePartyFinancialAccount(
     settlementId: string,

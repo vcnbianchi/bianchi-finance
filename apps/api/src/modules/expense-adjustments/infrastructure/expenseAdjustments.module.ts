@@ -12,11 +12,7 @@ import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/
 import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
 import { CARD_PORT, CardsModule, type CardPort } from '../../cards/index.js';
 import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
-import {
-  TRANSACTION_PORT,
-  TransactionsModule,
-  type TransactionPort,
-} from '../../transactions/index.js';
+import { TRANSACTION_PORT, TransactionsModule, type TransactionPort } from '../../transactions/index.js';
 import {
   CleanupUserExpenseAdjustmentsUseCase,
   CreateExpenseAdjustmentUseCase,
@@ -45,11 +41,8 @@ import { DrizzleExpenseAdjustmentRepository } from './repositories/drizzleExpens
     {
       provide: ListExpenseAdjustmentsUseCase,
       inject: [TRANSACTION_PORT, STATEMENT_PORT, EXPENSE_ADJUSTMENT_REPOSITORY],
-      useFactory: (
-        txPort: TransactionPort,
-        stmtPort: StatementPort,
-        repo: ExpenseAdjustmentRepository,
-      ) => new ListExpenseAdjustmentsUseCase(txPort, stmtPort, repo),
+      useFactory: (txPort: TransactionPort, stmtPort: StatementPort, repo: ExpenseAdjustmentRepository) =>
+        new ListExpenseAdjustmentsUseCase(txPort, stmtPort, repo),
     },
     {
       provide: CreateExpenseAdjustmentUseCase,
@@ -72,23 +65,12 @@ import { DrizzleExpenseAdjustmentRepository } from './repositories/drizzleExpens
         uow: UnitOfWork,
         eventBus: DomainEventBus,
         clock: Clock,
-      ) =>
-        new CreateExpenseAdjustmentUseCase(
-          txPort,
-          accountPort,
-          cardPort,
-          stmtPort,
-          repo,
-          uow,
-          eventBus,
-          clock,
-        ),
+      ) => new CreateExpenseAdjustmentUseCase(txPort, accountPort, cardPort, stmtPort, repo, uow, eventBus, clock),
     },
     {
       provide: CleanupUserExpenseAdjustmentsUseCase,
       inject: [EXPENSE_ADJUSTMENT_REPOSITORY],
-      useFactory: (repo: ExpenseAdjustmentRepository) =>
-        new CleanupUserExpenseAdjustmentsUseCase(repo),
+      useFactory: (repo: ExpenseAdjustmentRepository) => new CleanupUserExpenseAdjustmentsUseCase(repo),
     },
     {
       provide: ExpenseAdjustmentAccountFlowAdapter,
@@ -105,8 +87,7 @@ import { DrizzleExpenseAdjustmentRepository } from './repositories/drizzleExpens
     {
       provide: ExpenseAdjustmentTransactionQueryAdapter,
       inject: [EXPENSE_ADJUSTMENT_REPOSITORY],
-      useFactory: (repo: ExpenseAdjustmentRepository) =>
-        new ExpenseAdjustmentTransactionQueryAdapter(repo),
+      useFactory: (repo: ExpenseAdjustmentRepository) => new ExpenseAdjustmentTransactionQueryAdapter(repo),
     },
     ExpenseAdjustmentsEventSubscriber,
   ],
