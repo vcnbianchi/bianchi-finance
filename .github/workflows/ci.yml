@@ -1,0 +1,235 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CI: true
+  HUSKY: 0
+
+jobs:
+  quality:
+    name: Lint, Format, Typecheck & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting (Prettier)
+        run: pnpm format:check
+
+      - name: Run linter & architectural boundaries (ESLint)
+        run: pnpm lint
+
+      - name: Typecheck monorepo
+        run: pnpm typecheck
+
+      - name: Build monorepo
+        run: pnpm build
+
+  security-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Audit dependencies (high and critical)
+        run: pnpm audit --audit-level=high
+
+  test:
+    name: Unit & Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: bianchi
+          POSTGRES_PASSWORD: change_me_local_only
+          POSTGRES_DB: bianchi_finance_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U bianchi -d bianchi_finance_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_TEST_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: bianchi-finance-documents-test
+      S3_ACCESS_KEY_ID: bianchi_minio
+      S3_SECRET_ACCESS_KEY: change_me_local_minio_only
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Start MinIO container
+        run: |
+          docker run -d --name minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=bianchi_minio \
+            -e MINIO_ROOT_PASSWORD=change_me_local_minio_only \
+            cgr.dev/chainguard/minio:latest server /data
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9000/minio/health/live > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs minio
+          exit 1
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Run database migrations on test database
+        run: pnpm db:migrate
+
+      - name: Run unit and integration test suites
+        run: pnpm test
+
+  e2e:
+    name: End-to-End Tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: bianchi
+          POSTGRES_PASSWORD: change_me_local_only
+          POSTGRES_DB: bianchi_finance_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U bianchi -d bianchi_finance_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_TEST_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: bianchi-finance-documents-test
+      TEST_S3_BUCKET: bianchi-finance-documents-test
+      S3_ACCESS_KEY_ID: bianchi_minio
+      S3_SECRET_ACCESS_KEY: change_me_local_minio_only
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Start MinIO container
+        run: |
+          docker run -d --name minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=bianchi_minio \
+            -e MINIO_ROOT_PASSWORD=change_me_local_minio_only \
+            cgr.dev/chainguard/minio:latest server /data
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9000/minio/health/live > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs minio
+          exit 1
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @bianchi-finance/shared build
+
+      - name: Run database migrations on test database
+        run: pnpm db:migrate
+
+      - name: Install Playwright Chromium browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite
+        run: pnpm test:e2e
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    needs: [quality, security-audit, test, e2e]
+    if: always()
+    steps:
+      - name: Verify all CI jobs succeeded
+        run: |
+          if [ "${{ needs.quality.result }}" != "success" ] || \
+             [ "${{ needs.security-audit.result }}" != "success" ] || \
+             [ "${{ needs.test.result }}" != "success" ] || \
+             [ "${{ needs.e2e.result }}" != "success" ]; then
+            echo "One or more CI jobs failed:"
+            echo "  quality:        ${{ needs.quality.result }}"
+            echo "  security-audit: ${{ needs.security-audit.result }}"
+            echo "  test:           ${{ needs.test.result }}"
+            echo "  e2e:            ${{ needs.e2e.result }}"
+            exit 1
+          fi
