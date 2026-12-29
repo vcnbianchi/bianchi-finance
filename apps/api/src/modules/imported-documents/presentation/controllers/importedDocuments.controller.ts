@@ -1,3 +1,8 @@
+import {
+  importedDocumentTypeSchema,
+  type ImportedDocumentListResponse,
+  type UploadImportedDocumentResponse,
+} from '@bianchi-finance/shared';
 import { Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { PayloadTooLargeError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
@@ -9,7 +14,6 @@ import {
   ListImportedDocumentsUseCase,
   UploadImportedDocumentUseCase,
 } from '../../application/use-cases/importedDocumentUseCases.js';
-import { documentTypeSchema } from '../schemas/importedDocumentsSchemas.js';
 
 function getErrorCode(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'code' in error) {
@@ -51,7 +55,7 @@ export class ImportedDocumentsController {
 
   @Get()
   @UseGuards(AuthGuard)
-  public async list(@Req() request: AuthenticatedFastifyRequest) {
+  public async list(@Req() request: AuthenticatedFastifyRequest): Promise<ImportedDocumentListResponse> {
     const documents = await this.listUseCase.execute(request.authUser!.id);
     return { documents };
   }
@@ -59,7 +63,7 @@ export class ImportedDocumentsController {
   @Post()
   @HttpCode(201)
   @UseGuards(AuthGuard, CsrfGuard)
-  public async upload(@Req() request: AuthenticatedFastifyRequest) {
+  public async upload(@Req() request: AuthenticatedFastifyRequest): Promise<UploadImportedDocumentResponse> {
     if (!request.isMultipart()) {
       throw new ValidationError('Envie o documento utilizando multipart/form-data.', 'MULTIPART_REQUIRED');
     }
@@ -100,7 +104,7 @@ export class ImportedDocumentsController {
       throw error;
     }
 
-    const parsedType = documentTypeSchema.safeParse(rawDocumentType);
+    const parsedType = importedDocumentTypeSchema.safeParse(rawDocumentType);
     if (!parsedType.success) {
       throw new ValidationError(
         parsedType.error.issues[0]?.message ?? 'Tipo de documento inválido. Selecione fatura, extrato ou cupom fiscal.',

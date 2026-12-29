@@ -1,17 +1,30 @@
 import {
+  authConfigResponseSchema,
+  authMeResponseSchema,
+  authMessageResponseSchema,
+  authSessionResponseSchema,
   isSessionExpiredErrorCode,
+  registerAccountResponseSchema,
   type AuthConfigResponse,
   type AuthMessageResponse,
   type AuthSessionResponse,
   type AuthUser,
+  type DeleteAccountBodyInput,
+  type ForgotPasswordBodyInput,
+  type LoginBodyInput,
   type RegisterAccountResponse,
+  type RegisterBodyInput,
+  type ResendVerificationBodyInput,
+  type ResetPasswordBodyInput,
+  type VerifyEmailBodyInput,
 } from '@bianchi-finance/shared';
 import {
   ApiError,
-  buildCsrfHeaders,
   getCsrfTokenFromDocument,
-  parseApiErrorResponse,
+  parseApiResponse,
   readCookieFromString,
+  requestJson,
+  requestVoid,
 } from './httpClient.js';
 
 export { ApiError, getCsrfTokenFromDocument, readCookieFromString };
@@ -30,173 +43,95 @@ export async function fetchAuthConfig(): Promise<AuthConfigResponse> {
     };
   }
 
-  return (await response.json()) as AuthConfigResponse;
+  const raw: unknown = await response.json();
+  return parseApiResponse(authConfigResponseSchema, raw, { url: '/auth/config', method: 'GET' });
 }
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
-  const response = await fetch('/auth/me', {
-    method: 'GET',
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
-
-  if (!response.ok) {
-    const error = await parseApiErrorResponse(response, {
-      fallbackMessage: 'Não foi possível verificar sua sessão.',
+  try {
+    const payload = await requestJson('/auth/me', authMeResponseSchema, {
       notifyOnSessionExpired: false,
+      fallbackErrorMessage: 'Não foi possível verificar sua sessão.',
     });
-    if (error.isSessionExpired() || error.status === 401) {
+    return payload.user;
+  } catch (error) {
+    if (error instanceof ApiError && (error.isSessionExpired() || error.status === 401)) {
       return null;
     }
     throw error;
   }
-
-  const payload = (await response.json()) as { user: AuthUser };
-  return payload.user;
 }
 
 export async function loginWithPassword(email: string, password: string): Promise<AuthSessionResponse> {
-  const response = await fetch('/auth/login', {
+  const body: LoginBodyInput = { email, password };
+  return requestJson('/auth/login', authSessionResponseSchema, {
     method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ email, password }),
+    body,
+    notifyOnSessionExpired: false,
+    fallbackErrorMessage: 'E-mail ou senha inválidos.',
   });
-
-  if (!response.ok) {
-    throw await parseApiErrorResponse(response, {
-      fallbackMessage: 'E-mail ou senha inválidos.',
-      notifyOnSessionExpired: false,
-    });
-  }
-
-  return (await response.json()) as AuthSessionResponse;
 }
 
 export async function registerAccount(name: string, email: string, password: string): Promise<RegisterAccountResponse> {
-  const response = await fetch('/auth/register', {
+  const body: RegisterBodyInput = { name, email, password };
+  return requestJson('/auth/register', registerAccountResponseSchema, {
     method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ name, email, password }),
+    body,
+    notifyOnSessionExpired: false,
+    fallbackErrorMessage: 'Não foi possível concluir o cadastro com os dados informados.',
   });
-
-  if (!response.ok) {
-    throw await parseApiErrorResponse(response, {
-      fallbackMessage: 'Não foi possível concluir o cadastro com os dados informados.',
-      notifyOnSessionExpired: false,
-    });
-  }
-
-  return (await response.json()) as RegisterAccountResponse;
 }
 
 export async function verifyEmailToken(token: string): Promise<AuthMessageResponse> {
-  const response = await fetch('/auth/verify-email', {
+  const body: VerifyEmailBodyInput = { token };
+  return requestJson('/auth/verify-email', authMessageResponseSchema, {
     method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ token }),
+    body,
+    notifyOnSessionExpired: false,
+    fallbackErrorMessage: 'Link de verificação inválido ou expirado.',
   });
-
-  if (!response.ok) {
-    throw await parseApiErrorResponse(response, {
-      fallbackMessage: 'Link de verificação inválido ou expirado.',
-      notifyOnSessionExpired: false,
-    });
-  }
-
-  return (await response.json()) as AuthMessageResponse;
 }
 
 export async function resendVerificationEmail(email: string): Promise<AuthMessageResponse> {
-  const response = await fetch('/auth/resend-verification', {
+  const body: ResendVerificationBodyInput = { email };
+  return requestJson('/auth/resend-verification', authMessageResponseSchema, {
     method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ email }),
+    body,
+    notifyOnSessionExpired: false,
+    fallbackErrorMessage: 'Não foi possível reenviar o e-mail de verificação.',
   });
-
-  if (!response.ok) {
-    throw await parseApiErrorResponse(response, {
-      fallbackMessage: 'Não foi possível reenviar o e-mail de verificação.',
-      notifyOnSessionExpired: false,
-    });
-  }
-
-  return (await response.json()) as AuthMessageResponse;
 }
 
 export async function requestPasswordReset(email: string): Promise<AuthMessageResponse> {
-  const response = await fetch('/auth/forgot-password', {
+  const body: ForgotPasswordBodyInput = { email };
+  return requestJson('/auth/forgot-password', authMessageResponseSchema, {
     method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ email }),
+    body,
+    notifyOnSessionExpired: false,
+    fallbackErrorMessage: 'Não foi possível solicitar a recuperação de senha.',
   });
-
-  if (!response.ok) {
-    throw await parseApiErrorResponse(response, {
-      fallbackMessage: 'Não foi possível solicitar a recuperação de senha.',
-      notifyOnSessionExpired: false,
-    });
-  }
-
-  return (await response.json()) as AuthMessageResponse;
 }
 
 export async function resetPasswordWithToken(token: string, newPassword: string): Promise<AuthMessageResponse> {
-  const response = await fetch('/auth/reset-password', {
+  const body: ResetPasswordBodyInput = { token, newPassword };
+  return requestJson('/auth/reset-password', authMessageResponseSchema, {
     method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ token, newPassword }),
+    body,
+    notifyOnSessionExpired: false,
+    fallbackErrorMessage: 'Não foi possível redefinir sua senha.',
   });
-
-  if (!response.ok) {
-    throw await parseApiErrorResponse(response, {
-      fallbackMessage: 'Não foi possível redefinir sua senha.',
-      notifyOnSessionExpired: false,
-    });
-  }
-
-  return (await response.json()) as AuthMessageResponse;
 }
 
 export async function logoutSession(csrfTokenOverride?: string | null): Promise<void> {
-  const response = await fetch('/auth/logout', {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...buildCsrfHeaders(csrfTokenOverride),
-    },
-  });
-
-  if (!response.ok) {
-    const error = await parseApiErrorResponse(response, {
-      fallbackMessage: 'Não foi possível encerrar a sessão.',
+  try {
+    await requestVoid('/auth/logout', {
+      method: 'POST',
+      csrfTokenOverride,
       notifyOnSessionExpired: false,
+      fallbackErrorMessage: 'Não foi possível encerrar a sessão.',
     });
-    if (isSessionExpiredErrorCode(error.code) || error.status === 401) {
+  } catch (error) {
+    if (error instanceof ApiError && (isSessionExpiredErrorCode(error.code) || error.status === 401)) {
       return;
     }
     throw error;
@@ -204,21 +139,12 @@ export async function logoutSession(csrfTokenOverride?: string | null): Promise<
 }
 
 export async function deleteAccountPermanently(password: string, csrfTokenOverride?: string | null): Promise<void> {
-  const response = await fetch('/auth/account/delete', {
+  const body: DeleteAccountBodyInput = { password };
+  await requestVoid('/auth/account/delete', {
     method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      ...buildCsrfHeaders(csrfTokenOverride),
-    },
-    body: JSON.stringify({ password }),
+    body,
+    csrfTokenOverride,
+    notifyOnSessionExpired: true,
+    fallbackErrorMessage: 'Não foi possível excluir sua conta.',
   });
-
-  if (!response.ok) {
-    throw await parseApiErrorResponse(response, {
-      fallbackMessage: 'Não foi possível excluir sua conta.',
-      notifyOnSessionExpired: true,
-    });
-  }
 }
