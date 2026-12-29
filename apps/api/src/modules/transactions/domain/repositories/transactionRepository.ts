@@ -67,9 +67,26 @@ export interface TransactionRepository {
   ): Promise<Transaction[]>;
   create(transaction: Transaction): Promise<Transaction>;
   createMany(transactions: readonly Transaction[]): Promise<Transaction[]>;
-  updateFields(id: string, ownerUserId: string, fields: TransactionUpdateFields): Promise<Transaction>;
-  updateSharedFields(id: string, fields: SharedTransactionPatchFields, updatedAt: Date): Promise<void>;
-  cancelTransaction(id: string, cancelledByUserId: string, reason: string | null, cancelledAt: Date): Promise<void>;
+  updateFields(
+    id: string,
+    ownerUserId: string,
+    fields: TransactionUpdateFields,
+    expectedVersion?: number,
+  ): Promise<Transaction>;
+  updateSharedFields(
+    id: string,
+    fields: SharedTransactionPatchFields,
+    updatedAt: Date,
+    expectedVersion?: number,
+  ): Promise<void>;
+  cancelTransaction(
+    id: string,
+    cancelledByUserId: string,
+    reason: string | null,
+    cancelledAt: Date,
+    expectedVersion?: number,
+  ): Promise<void>;
+  bumpVersion(id: string, updatedAt: Date): Promise<void>;
   detachPreservedSharedTransactionsForDeletedOwner(
     ownerUserId: string,
     transactionIds: readonly string[],
@@ -94,7 +111,14 @@ export interface TransactionRepository {
     ownerUserId: string,
     params: { minOccurredOn: string; maxOccurredOn: string; amountCentsList: number[] },
   ): Promise<Transaction[]>;
+  findActiveByImportNaturalKeys(ownerUserId: string, naturalKeys: readonly string[]): Promise<Transaction[]>;
   findActiveSummariesByIds(ownerUserId: string, transactionIds: readonly string[]): Promise<Transaction[]>;
-  setImportedDocumentId(id: string, ownerUserId: string, importedDocumentId: string, updatedAt: Date): Promise<void>;
+  setImportedDocumentId(
+    id: string,
+    ownerUserId: string,
+    importedDocumentId: string,
+    updatedAt: Date,
+    importNaturalKey?: string | null,
+  ): Promise<void>;
   deleteAllByOwner(ownerUserId: string): Promise<void>;
 }

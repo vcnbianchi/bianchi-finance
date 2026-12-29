@@ -1,4 +1,5 @@
 import {
+  API_ERROR_CODES,
   MAX_INSTALLMENTS,
   MIN_INSTALLMENTS,
   TRANSACTION_TYPES,
@@ -37,8 +38,13 @@ import {
   MoneyRegular,
   NumberSymbolRegular,
 } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ApiError,
+  resolveApiErrorMessage,
+  resolveIdempotencyKeyForPayload,
+  type PayloadIdempotencySlot,
+} from '../../services/httpClient.js';
 import {
   createInstallmentPurchase,
   createTransaction,
@@ -65,6 +71,7 @@ interface TransactionFormDialogProps {
   statementById: Map<string, StatementDto>;
   onClose: () => void;
   onSaved: (affectedCardIds: string[]) => Promise<void>;
+  onVersionConflict?: () => void;
 }
 
 function includeSelectedArchived<T extends { id: string; archivedAt: string | null }>(
@@ -86,8 +93,10 @@ export function TransactionFormDialog({
   statementById,
   onClose,
   onSaved,
+  onVersionConflict,
 }: TransactionFormDialogProps) {
   const sharedStyles = useLedgerPageStyles();
+  const idempotencySlotRef = useRef<PayloadIdempotencySlot | null>(null);
 
   const [formType, setFormType] = useState<TransactionType>('expense');
   const [expenseSource, setExpenseSource] = useState<'account' | 'card'>('account');
@@ -163,6 +172,7 @@ export function TransactionFormDialog({
   useEffect(() => {
     if (!open) return;
 
+    idempotencySlotRef.current = null;
     setFormError(null);
     setCardPaymentMode('single');
     setInstallmentsInput('2');
@@ -299,7 +309,7 @@ export function TransactionFormDialog({
       runSubmit = async () => {
         await updateTransaction(
           editingTx.id,
-          { description: description.trim(), categoryId: categoryId || null },
+          { description: description.trim(), categoryId: categoryId || null, expectedVersion: editingTx.version },
           csrfToken,
         );
         return editingTx.creditCardId ? [editingTx.creditCardId] : [];
@@ -323,17 +333,19 @@ export function TransactionFormDialog({
         return;
       }
       runSubmit = async () => {
-        await createInstallmentPurchase(
-          {
-            description: description.trim(),
-            totalAmountCents: amountCents,
-            totalInstallments: parsedInstallments,
-            purchaseDate: occurredOn,
-            creditCardId,
-            categoryId: categoryId || null,
-          },
-          csrfToken,
-        );
+        const installmentPayload = {
+          description: description.trim(),
+          totalAmountCents: amountCents,
+          totalInstallments: parsedInstallments,
+          purchaseDate: occurredOn,
+          creditCardId,
+          categoryId: categoryId || null,
+        };
+        const idempotencyKey = resolveIdempotencyKeyForPayload(idempotencySlotRef, {
+          kind: 'installment',
+          ...installmentPayload,
+        });
+        await createInstallmentPurchase(installmentPayload, csrfToken, idempotencyKey);
         return [creditCardId];
       };
     } else {
@@ -344,8 +356,12 @@ export function TransactionFormDialog({
       }
       runSubmit = async () => {
         const saved = editingTx
-          ? await updateTransaction(editingTx.id, payloadOrError, csrfToken)
-          : await createTransaction(payloadOrError, csrfToken);
+          ? await updateTransaction(editingTx.id, { ...payloadOrError, expectedVersion: editingTx.version }, csrfToken)
+          : await createTransaction(
+              payloadOrError,
+              csrfToken,
+              resolveIdempotencyKeyForPayload(idempotencySlotRef, { kind: 'transaction', ...payloadOrError }),
+            );
         const affectedCards = new Set<string>();
         if (editingTx?.creditCardId) affectedCards.add(editingTx.creditCardId);
         if (saved.creditCardId) affectedCards.add(saved.creditCardId);
@@ -357,9 +373,13 @@ export function TransactionFormDialog({
     setFormError(null);
     try {
       const affectedCards = await runSubmit();
+      idempotencySlotRef.current = null;
       onClose();
       await onSaved(affectedCards);
     } catch (error) {
+      if (error instanceof ApiError && error.isCode(API_ERROR_CODES.VERSION_CONFLICT)) {
+        onVersionConflict?.();
+      }
       setFormError(resolveApiErrorMessage(error, 'Erro ao salvar transação.'));
     } finally {
       setIsSaving(false);

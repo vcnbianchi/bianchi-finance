@@ -15,6 +15,12 @@ const optionalBpsSchema = z
   .nullable()
   .optional();
 
+const optionalExpectedVersionSchema = z
+  .number({ error: 'Versão esperada inválida.' })
+  .int('Versão esperada deve ser um inteiro positivo.')
+  .positive('Versão esperada deve ser um inteiro positivo.')
+  .optional();
+
 export const shareTransactionBodySchema = z.object({
   splitRule: z.enum(SPLIT_RULES, {
     error: 'Regra de divisão inválida. Use igualitária, valor fixo ou percentual.',
@@ -65,8 +71,9 @@ export const updateSharedFieldsBodySchema = z
       )
       .min(1, 'Informe ao menos uma cota na divisão.')
       .optional(),
+    expectedVersion: optionalExpectedVersionSchema,
   })
-  .refine((data) => Object.keys(data).length > 0, {
+  .refine(({ expectedVersion: _expectedVersion, ...fields }) => Object.keys(fields).length > 0, {
     message: 'Informe ao menos um campo compartilhado para atualizar.',
   });
 
@@ -87,6 +94,7 @@ export const removeParticipantBodySchema = z
       )
       .min(1, 'Informe as cotas dos participantes restantes.')
       .optional(),
+    expectedVersion: optionalExpectedVersionSchema,
   })
   .optional();
 
@@ -98,6 +106,7 @@ export const cancelSharedBodySchema = z
       .max(500, 'O motivo do cancelamento pode ter no máximo 500 caracteres.')
       .nullable()
       .optional(),
+    expectedVersion: optionalExpectedVersionSchema,
   })
   .optional();
 

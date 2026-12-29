@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY_CODE, type SplitRule, type TransactionType } from '@bianchi-finance/shared';
+import { API_ERROR_CODES, DEFAULT_CURRENCY_CODE, type SplitRule, type TransactionType } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ConflictError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
@@ -21,8 +21,10 @@ export interface TransactionProps {
   installmentNumber: number | null;
   totalInstallments: number | null;
   importedDocumentId: string | null;
+  importNaturalKey: string | null;
   splitRule: SplitRule | null;
   privateNotes: string | null;
+  version: number;
   cancelledAt: Date | null;
   cancelledByUserId: string | null;
   cancellationReason: string | null;
@@ -47,8 +49,10 @@ export class Transaction extends AggregateRoot {
   public readonly installmentNumber: number | null;
   public readonly totalInstallments: number | null;
   public readonly importedDocumentId: string | null;
+  public readonly importNaturalKey: string | null;
   public readonly splitRule: SplitRule | null;
   public readonly privateNotes: string | null;
+  public readonly version: number;
   public readonly cancelledAt: Date | null;
   public readonly cancelledByUserId: string | null;
   public readonly cancellationReason: string | null;
@@ -73,8 +77,10 @@ export class Transaction extends AggregateRoot {
     this.installmentNumber = props.installmentNumber;
     this.totalInstallments = props.totalInstallments;
     this.importedDocumentId = props.importedDocumentId;
+    this.importNaturalKey = props.importNaturalKey;
     this.splitRule = props.splitRule;
     this.privateNotes = props.privateNotes;
+    this.version = props.version;
     this.cancelledAt = props.cancelledAt;
     this.cancelledByUserId = props.cancelledByUserId;
     this.cancellationReason = props.cancellationReason;
@@ -97,6 +103,7 @@ export class Transaction extends AggregateRoot {
     installmentNumber?: number | null;
     totalInstallments?: number | null;
     importedDocumentId?: string | null;
+    importNaturalKey?: string | null;
     now: Date;
   }): Transaction {
     const trimmedDesc = input.description.trim();
@@ -123,8 +130,10 @@ export class Transaction extends AggregateRoot {
       installmentNumber: input.installmentNumber ?? null,
       totalInstallments: input.totalInstallments ?? null,
       importedDocumentId: input.importedDocumentId ?? null,
+      importNaturalKey: input.importNaturalKey ?? null,
       splitRule: null,
       privateNotes: null,
+      version: 1,
       cancelledAt: null,
       cancelledByUserId: null,
       cancellationReason: null,
@@ -151,6 +160,19 @@ export class Transaction extends AggregateRoot {
 
   public isInstallment(): boolean {
     return this.installmentPurchaseId !== null;
+  }
+
+  public assertExpectedVersion(expectedVersion?: number): void {
+    if (expectedVersion !== undefined && this.version !== expectedVersion) {
+      throw new ConflictError(
+        'Esta transação foi alterada recentemente. Recarregue os dados antes de salvar novamente.',
+        API_ERROR_CODES.VERSION_CONFLICT,
+        {
+          expectedVersion,
+          currentVersion: this.version,
+        },
+      );
+    }
   }
 
   public assertCanBeUpdated(patch: {

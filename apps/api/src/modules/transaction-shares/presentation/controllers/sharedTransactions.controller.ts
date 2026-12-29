@@ -124,6 +124,7 @@ export class SharedTransactionsController {
       request.authUser!.id,
       transactionId,
       body?.reason ?? null,
+      body?.expectedVersion,
     );
     return { transaction };
   }

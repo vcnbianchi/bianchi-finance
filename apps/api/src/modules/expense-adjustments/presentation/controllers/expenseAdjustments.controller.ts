@@ -1,4 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
+import type { IdempotencyExecutor } from '../../../../shared/application/services/idempotencyExecutor.js';
+import { IDEMPOTENCY_EXECUTOR } from '../../../../shared/infrastructure/database/databaseTokens.js';
+import { extractOptionalIdempotencyKey } from '../../../../shared/presentation/http/idempotencyKey.js';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
@@ -15,6 +18,8 @@ export class ExpenseAdjustmentsController {
     private readonly listAdjustmentsUseCase: ListExpenseAdjustmentsUseCase,
     @Inject(CreateExpenseAdjustmentUseCase)
     private readonly createAdjustmentUseCase: CreateExpenseAdjustmentUseCase,
+    @Inject(IDEMPOTENCY_EXECUTOR)
+    private readonly idempotencyExecutor: IdempotencyExecutor,
   ) {}
 
   @Get(':id/adjustments')
@@ -34,7 +39,8 @@ export class ExpenseAdjustmentsController {
     @Body(new ZodValidationPipe(createAdjustmentBodySchema)) body: CreateAdjustmentBodyDto,
   ) {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
-    const adjustment = await this.createAdjustmentUseCase.execute({
+    const idempotencyKey = extractOptionalIdempotencyKey(request);
+    const input = {
       ownerUserId: request.authUser!.id,
       transactionId,
       kind: body.kind,
@@ -44,7 +50,15 @@ export class ExpenseAdjustmentsController {
       financialAccountId: body.financialAccountId ?? null,
       creditCardId: body.creditCardId ?? null,
       statementId: body.statementId ?? null,
+    };
+    return this.idempotencyExecutor.execute({
+      ownerUserId: request.authUser!.id,
+      scope: 'expense-adjustments:create',
+      idempotencyKey,
+      requestPayload: input,
+      execute: async () => ({
+        adjustment: await this.createAdjustmentUseCase.execute(input),
+      }),
     });
-    return { adjustment };
   }
 }

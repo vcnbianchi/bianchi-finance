@@ -1,4 +1,4 @@
-import type { ImportedDocumentType } from '@bianchi-finance/shared';
+import type { BankCode, ImportedDocumentType } from '@bianchi-finance/shared';
 import type { ExtractedCandidateItem } from '../../domain/services/extractorValidation.js';
 
 export type { ExtractedCandidateItem } from '../../domain/services/extractorValidation.js';
@@ -8,6 +8,7 @@ export interface DocumentExtractionInput {
   documentType: ImportedDocumentType;
   filename: string;
   referenceYear?: number;
+  sourceBank?: BankCode | null;
 }
 
 export interface DocumentExtractionOutput {

@@ -45,6 +45,11 @@ export class AccountQueryService implements AccountPort {
     }
   }
 
+  public async findBankCodeById(accountId: string, ownerUserId: string): Promise<BankCode | null> {
+    const account = await this.accountRepository.findByIdAndOwner(accountId, ownerUserId);
+    return account ? account.bankCode : null;
+  }
+
   public async listActiveAccountsWithBalances(ownerUserId: string): Promise<DashboardAccountBalanceDto[]> {
     const [accounts, deltas] = await Promise.all([
       this.accountRepository.findAllByOwner(ownerUserId),

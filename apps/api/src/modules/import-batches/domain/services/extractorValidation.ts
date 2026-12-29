@@ -13,6 +13,7 @@ export interface ExtractedCandidateItem {
   description: string;
   amountCents: number;
   occurredOn: string;
+  importNaturalKey?: string | null;
 }
 
 export class DocumentExtractionError extends UnprocessableEntityError {
@@ -42,6 +43,11 @@ const rawCandidateSchema = z.object({
   occurredOn: z.string().refine(isValidIsoCalendarDate, {
     message: 'Invalid calendar date',
   }),
+  importNaturalKey: z
+    .string()
+    .regex(/^[A-Za-z0-9_.:-]{16,128}$/)
+    .nullable()
+    .optional(),
 });
 
 const rawExtractionEnvelopeSchema = z.object({
@@ -101,6 +107,7 @@ export function validateExtractionOutput(rawOutput: unknown): ValidatedExtractio
       description: sanitizedDescription,
       amountCents: parsed.data.amountCents,
       occurredOn: parsed.data.occurredOn,
+      ...(parsed.data.importNaturalKey ? { importNaturalKey: parsed.data.importNaturalKey } : {}),
     });
   }
 

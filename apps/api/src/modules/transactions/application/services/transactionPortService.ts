@@ -54,6 +54,7 @@ function toSnapshot(tx: Transaction, creditCardId: string | null): TransactionSn
     installmentPurchaseId: tx.installmentPurchaseId,
     installmentNumber: tx.installmentNumber,
     totalInstallments: tx.totalInstallments,
+    version: tx.version,
     cancelledAt: tx.cancelledAt,
     cancellationReason: tx.cancellationReason,
     createdAt: tx.createdAt,
@@ -167,8 +168,13 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     await this.transactionRepository.updateSharedFields(transactionId, { splitRule }, now);
   }
 
-  public async updateSharedFields(transactionId: string, patch: SharedTransactionPatch, now: Date): Promise<void> {
-    await this.transactionRepository.updateSharedFields(transactionId, patch, now);
+  public async updateSharedFields(
+    transactionId: string,
+    patch: SharedTransactionPatch,
+    now: Date,
+    expectedVersion?: number,
+  ): Promise<void> {
+    await this.transactionRepository.updateSharedFields(transactionId, patch, now, expectedVersion);
   }
 
   public async cancelSharedTransaction(
@@ -178,8 +184,9 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     ownerUserId: string | null,
     statementId: string | null,
     now: Date,
+    expectedVersion?: number,
   ): Promise<void> {
-    await this.transactionRepository.cancelTransaction(transactionId, cancelledByUserId, reason, now);
+    await this.transactionRepository.cancelTransaction(transactionId, cancelledByUserId, reason, now, expectedVersion);
 
     const adjStmtIds = await this.adjustmentQuery.findStatementIdsByTransactionId(transactionId);
     const statementsToReconcile = new Set<string>(adjStmtIds);
@@ -189,6 +196,10 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     if (ownerUserId && statementsToReconcile.size > 0) {
       await this.statementPort.reconcileStatuses(Array.from(statementsToReconcile), ownerUserId);
     }
+  }
+
+  public async bumpVersion(transactionId: string, now: Date): Promise<void> {
+    await this.transactionRepository.bumpVersion(transactionId, now);
   }
 
   public async detachPreservedSharedTransactionsForDeletedOwner(
@@ -233,6 +244,35 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     }));
   }
 
+  public async findByImportNaturalKeys(
+    ownerUserId: string,
+    naturalKeys: readonly string[],
+  ): Promise<Map<string, DuplicateCandidateTransactionDto>> {
+    const rows = await this.transactionRepository.findActiveByImportNaturalKeys(ownerUserId, naturalKeys);
+    if (rows.length === 0) return new Map();
+
+    const stmtIds = rows.map((t) => t.statementId).filter((id): id is string => id !== null);
+    const cardByStmtId =
+      stmtIds.length > 0
+        ? await this.statementPort.findCreditCardIdsByStatementIds(stmtIds)
+        : new Map<string, string>();
+
+    const map = new Map<string, DuplicateCandidateTransactionDto>();
+    for (const tx of rows) {
+      if (!tx.importNaturalKey || (tx.type !== 'income' && tx.type !== 'expense')) continue;
+      map.set(tx.importNaturalKey, {
+        id: tx.id,
+        type: tx.type,
+        description: tx.description,
+        amountCents: tx.amountCents,
+        occurredOn: tx.occurredOn,
+        financialAccountId: tx.financialAccountId,
+        creditCardId: tx.statementId ? (cardByStmtId.get(tx.statementId) ?? null) : null,
+      });
+    }
+    return map;
+  }
+
   public async getSummariesByIds(
     ownerUserId: string,
     transactionIds: readonly string[],
@@ -272,6 +312,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
       creditCardId: string | null;
       categoryId: string | null;
       importedDocumentId: string;
+      importNaturalKey?: string | null;
     },
   ): Promise<{ id: string; statementId: string | null }> {
     const resolved = await this.linkResolver.resolveAndValidate(ownerUserId, {
@@ -298,6 +339,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
       statementId: resolved.fields.statementId,
       categoryId: resolved.fields.categoryId,
       importedDocumentId: input.importedDocumentId,
+      importNaturalKey: input.importNaturalKey ?? null,
       now: this.clock.now(),
     });
 
@@ -309,6 +351,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
     ownerUserId: string,
     transactionId: string,
     importedDocumentId: string,
+    importNaturalKey?: string | null,
   ): Promise<{ previousImportedDocumentId: string | null }> {
     const existing = await this.transactionRepository.findByIdAndOwnerForUpdate(transactionId, ownerUserId);
     if (!existing || existing.isCancelled()) {
@@ -320,6 +363,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
       ownerUserId,
       importedDocumentId,
       this.clock.now(),
+      importNaturalKey,
     );
 
     return { previousImportedDocumentId: existing.importedDocumentId };

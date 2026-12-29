@@ -12,6 +12,9 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import type { IdempotencyExecutor } from '../../../../shared/application/services/idempotencyExecutor.js';
+import { IDEMPOTENCY_EXECUTOR } from '../../../../shared/infrastructure/database/databaseTokens.js';
+import { extractOptionalIdempotencyKey } from '../../../../shared/presentation/http/idempotencyKey.js';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
@@ -39,6 +42,7 @@ export class TransactionsController {
     @Inject(CreateTransactionUseCase) private readonly createUseCase: CreateTransactionUseCase,
     @Inject(UpdateTransactionUseCase) private readonly updateUseCase: UpdateTransactionUseCase,
     @Inject(DeleteTransactionUseCase) private readonly deleteUseCase: DeleteTransactionUseCase,
+    @Inject(IDEMPOTENCY_EXECUTOR) private readonly idempotencyExecutor: IdempotencyExecutor,
   ) {}
 
   @Get()
@@ -68,7 +72,8 @@ export class TransactionsController {
     @Req() request: AuthenticatedFastifyRequest,
     @Body(new ZodValidationPipe(createTransactionSchema)) body: CreateTransactionBodyDto,
   ) {
-    const transaction = await this.createUseCase.execute({
+    const idempotencyKey = extractOptionalIdempotencyKey(request);
+    const input = {
       ownerUserId: request.authUser!.id,
       type: body.type,
       description: body.description,
@@ -79,8 +84,16 @@ export class TransactionsController {
       creditCardId: body.creditCardId ?? null,
       statementId: body.statementId ?? null,
       categoryId: body.categoryId ?? null,
+    };
+    return this.idempotencyExecutor.execute({
+      ownerUserId: request.authUser!.id,
+      scope: 'transactions:create',
+      idempotencyKey,
+      requestPayload: input,
+      execute: async () => ({
+        transaction: await this.createUseCase.execute(input),
+      }),
     });
-    return { transaction };
   }
 
   @Patch(':id')

@@ -24,7 +24,11 @@ import {
   Option,
 } from '@fluentui/react-components';
 import { useEffect, useRef, useState } from 'react';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
+import {
+  resolveApiErrorMessage,
+  resolveIdempotencyKeyForPayload,
+  type PayloadIdempotencySlot,
+} from '../../services/httpClient.js';
 import { createSettlement } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -53,16 +57,19 @@ export function RecordSettlementDialog({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initializedCounterpartyIdRef = useRef<string | null>(null);
+  const idempotencySlotRef = useRef<PayloadIdempotencySlot | null>(null);
 
   useEffect(() => {
     if (!target) {
       initializedCounterpartyIdRef.current = null;
+      idempotencySlotRef.current = null;
       return;
     }
     if (initializedCounterpartyIdRef.current === target.counterpartyUserId) {
       return;
     }
     initializedCounterpartyIdRef.current = target.counterpartyUserId;
+    idempotencySlotRef.current = null;
     // If netBalanceCents > 0, counterparty owes actor -> actor receives; if < 0, actor pays.
     setDirection(target.netBalanceCents > 0 ? 'receive' : 'pay');
     setAmountInput(formatCentsForInput(Math.abs(target.netBalanceCents)));
@@ -87,17 +94,17 @@ export function RecordSettlementDialog({
     setIsSaving(true);
     setError(null);
     try {
-      await createSettlement(
-        {
-          direction,
-          counterpartyUserId: target.counterpartyUserId,
-          amountCents: parsedCents,
-          settledOn,
-          financialAccountId: financialAccountId || null,
-          notes: notes.trim() || null,
-        },
-        csrfToken,
-      );
+      const payload = {
+        direction,
+        counterpartyUserId: target.counterpartyUserId,
+        amountCents: parsedCents,
+        settledOn,
+        financialAccountId: financialAccountId || null,
+        notes: notes.trim() || null,
+      };
+      const idempotencyKey = resolveIdempotencyKeyForPayload(idempotencySlotRef, payload);
+      await createSettlement(payload, csrfToken, idempotencyKey);
+      idempotencySlotRef.current = null;
       onRecorded();
       onClose();
     } catch (err) {

@@ -35,8 +35,13 @@ export const updateTransactionSchema = z
     creditCardId: optionalUuidOrNull,
     statementId: optionalUuidOrNull,
     categoryId: optionalUuidOrNull,
+    expectedVersion: z
+      .number({ error: 'Versão esperada inválida.' })
+      .int('Versão esperada deve ser um inteiro positivo.')
+      .positive('Versão esperada deve ser um inteiro positivo.')
+      .optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, {
+  .refine(({ expectedVersion: _expectedVersion, ...fields }) => Object.keys(fields).length > 0, {
     message: 'Informe ao menos um campo para atualizar.',
   });
 export type UpdateTransactionBodyDto = z.infer<typeof updateTransactionSchema>;

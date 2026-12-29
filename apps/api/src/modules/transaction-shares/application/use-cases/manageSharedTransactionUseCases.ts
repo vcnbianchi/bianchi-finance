@@ -1,4 +1,5 @@
 import {
+  API_ERROR_CODES,
   isAnonymizedPlaceholderEmail,
   type InvitationStatus,
   type SharedAuditEntryDto,
@@ -123,6 +124,20 @@ export interface UpdateSharedFieldsInput {
     shareAmountCents: number;
     sharePercentageBps?: number | null;
   }>;
+  expectedVersion?: number;
+}
+
+function assertExpectedSharedVersion(currentVersion: number, expectedVersion?: number): void {
+  if (expectedVersion !== undefined && currentVersion !== expectedVersion) {
+    throw new ConflictError(
+      'Esta transação compartilhada foi alterada por outro participante ou ação. Recarregue os dados antes de salvar novamente.',
+      API_ERROR_CODES.VERSION_CONFLICT,
+      {
+        expectedVersion,
+        currentVersion,
+      },
+    );
+  }
 }
 
 export class UpdateSharedTransactionUseCase {
@@ -139,6 +154,8 @@ export class UpdateSharedTransactionUseCase {
   public async execute(input: UpdateSharedFieldsInput): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
       const { source, access } = await this.loader.lockAndAuthorize(input.actorUserId, input.transactionId);
+
+      assertExpectedSharedVersion(source.version, input.expectedVersion);
 
       if (source.cancelledAt !== null) {
         throw new ConflictError(
@@ -347,6 +364,7 @@ export class UpdateSharedTransactionUseCase {
           splitRule: nextSplitRule,
         },
         now,
+        input.expectedVersion,
       );
 
       if (totalChanged && source.statementId && source.ownerUserId) {
@@ -423,6 +441,8 @@ export class ReconfirmSharedTransactionUseCase {
         await this.shareRepository.commitAcceptedGuestConfirmedAmounts(transactionId, now);
       }
 
+      await this.transactionPort.bumpVersion(transactionId, now);
+
       await this.auditLogPort.record({
         entityType: 'transaction',
         entityId: transactionId,
@@ -462,6 +482,7 @@ export interface RemoveParticipantInput {
     shareAmountCents: number;
     sharePercentageBps?: number | null;
   }>;
+  expectedVersion?: number;
 }
 
 export class RemoveSharedParticipantUseCase {
@@ -478,6 +499,8 @@ export class RemoveSharedParticipantUseCase {
   public async execute(input: RemoveParticipantInput): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
       const { source, access } = await this.loader.lockAndAuthorize(input.actorUserId, input.transactionId);
+
+      assertExpectedSharedVersion(source.version, input.expectedVersion);
 
       if (!access.canManageParticipants) {
         throw new ForbiddenError(
@@ -676,7 +699,12 @@ export class RemoveSharedParticipantUseCase {
 
       await this.shareRepository.deleteByIdAndTransaction(targetShare.id, source.id);
 
-      await this.transactionPort.updateSharedFields(source.id, { splitRule: nextSplitRule }, now);
+      await this.transactionPort.updateSharedFields(
+        source.id,
+        { splitRule: nextSplitRule },
+        now,
+        input.expectedVersion,
+      );
 
       const auditChanges: StoredAuditChanges = {
         removedParticipant: {
@@ -718,9 +746,12 @@ export class CancelSharedTransactionUseCase {
     actorUserId: string,
     transactionId: string,
     reason?: string | null,
+    expectedVersion?: number,
   ): Promise<SharedTransactionViewDto> {
     return this.unitOfWork.runInTransaction(async () => {
       const { source, access } = await this.loader.lockAndAuthorize(actorUserId, transactionId);
+
+      assertExpectedSharedVersion(source.version, expectedVersion);
 
       if (!access.canManageParticipants) {
         throw new ForbiddenError(
@@ -746,6 +777,7 @@ export class CancelSharedTransactionUseCase {
         source.ownerUserId,
         source.statementId,
         now,
+        expectedVersion,
       );
 
       await this.auditLogPort.record({

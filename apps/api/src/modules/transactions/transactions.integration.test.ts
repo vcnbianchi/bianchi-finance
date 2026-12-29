@@ -436,4 +436,260 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
 
     await app.close();
   });
+
+  it('prevents duplicate financial creations via Idempotency-Key across transactions, installments, and adjustments (including concurrent retries)', async () => {
+    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const alice = await registerTestUser(app, 'Alice Idem', 'alice-idem@example.com');
+    const bob = await registerTestUser(app, 'Bob Idem', 'bob-idem@example.com');
+
+    const aliceAcc = (
+      await app.inject({
+        method: 'POST',
+        url: '/accounts',
+        headers: alice.mutationHeaders,
+        payload: { name: 'Conta Alice', type: 'checking', bankCode: 'itau', initialBalanceCents: 200000 },
+      })
+    ).json().account as FinancialAccountDto;
+
+    const bobAcc = (
+      await app.inject({
+        method: 'POST',
+        url: '/accounts',
+        headers: bob.mutationHeaders,
+        payload: { name: 'Conta Bob', type: 'checking', bankCode: 'itau', initialBalanceCents: 100000 },
+      })
+    ).json().account as FinancialAccountDto;
+
+    const aliceCard = (
+      await app.inject({
+        method: 'POST',
+        url: '/cards',
+        headers: alice.mutationHeaders,
+        payload: { name: 'Itaucard', brand: 'visa', closingDay: 10, dueDay: 20 },
+      })
+    ).json().creditCard as CreditCardDto;
+
+    // 1. Malformed Idempotency-Key -> 400 INVALID_IDEMPOTENCY_KEY
+    const badKeyRes = await app.inject({
+      method: 'POST',
+      url: '/transactions',
+      headers: { ...alice.mutationHeaders, 'idempotency-key': 'bad key' },
+      payload: {
+        type: 'expense',
+        description: 'Teste invalido',
+        amountCents: 1000,
+        occurredOn: '2026-06-10',
+        financialAccountId: aliceAcc.id,
+      },
+    });
+    expect(badKeyRes.statusCode).toBe(400);
+    expect(badKeyRes.json().code).toBe('INVALID_IDEMPOTENCY_KEY');
+
+    // 2. Concurrent double-click on POST /transactions with same Idempotency-Key creates exactly 1 row
+    const txPayload = {
+      type: 'expense',
+      description: 'Supermercado Duplo Clique',
+      amountCents: 15000,
+      occurredOn: '2026-06-10',
+      financialAccountId: aliceAcc.id,
+    };
+    const [txRes1, txRes2] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/transactions',
+        headers: { ...alice.mutationHeaders, 'idempotency-key': 'idem-tx-0001' },
+        payload: txPayload,
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/transactions',
+        headers: { ...alice.mutationHeaders, 'idempotency-key': 'idem-tx-0001' },
+        payload: txPayload,
+      }),
+    ]);
+    expect(txRes1.statusCode).toBe(201);
+    expect(txRes2.statusCode).toBe(201);
+    const createdTx1 = txRes1.json().transaction as TransactionDto;
+    const createdTx2 = txRes2.json().transaction as TransactionDto;
+    expect(createdTx2.id).toBe(createdTx1.id);
+
+    const aliceTxList = (
+      await app.inject({
+        method: 'GET',
+        url: '/transactions',
+        headers: { cookie: alice.cookie },
+      })
+    ).json() as TransactionListResponse;
+    expect(aliceTxList.transactions).toHaveLength(1);
+
+    // 3. Reusing the same Idempotency-Key with a different payload -> 409 IDEMPOTENCY_KEY_CONFLICT
+    const conflictTxRes = await app.inject({
+      method: 'POST',
+      url: '/transactions',
+      headers: { ...alice.mutationHeaders, 'idempotency-key': 'idem-tx-0001' },
+      payload: { ...txPayload, amountCents: 99999 },
+    });
+    expect(conflictTxRes.statusCode).toBe(409);
+    expect(conflictTxRes.json().code).toBe('IDEMPOTENCY_KEY_CONFLICT');
+
+    // 4. Same Idempotency-Key used by another user is completely isolated
+    const bobTxRes = await app.inject({
+      method: 'POST',
+      url: '/transactions',
+      headers: { ...bob.mutationHeaders, 'idempotency-key': 'idem-tx-0001' },
+      payload: {
+        type: 'expense',
+        description: 'Compra Bob',
+        amountCents: 5000,
+        occurredOn: '2026-06-10',
+        financialAccountId: bobAcc.id,
+      },
+    });
+    expect(bobTxRes.statusCode).toBe(201);
+    expect((bobTxRes.json().transaction as TransactionDto).id).not.toBe(createdTx1.id);
+
+    // 5. POST /installment-purchases replay returns same purchase & does not duplicate installments
+    const instPayload = {
+      description: 'Monitor 4K',
+      totalAmountCents: 120000,
+      totalInstallments: 3,
+      purchaseDate: '2026-06-05',
+      creditCardId: aliceCard.id,
+    };
+    const [instRes1, instRes2] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/installment-purchases',
+        headers: { ...alice.mutationHeaders, 'idempotency-key': 'idem-inst-0001' },
+        payload: instPayload,
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/installment-purchases',
+        headers: { ...alice.mutationHeaders, 'idempotency-key': 'idem-inst-0001' },
+        payload: instPayload,
+      }),
+    ]);
+    expect(instRes1.statusCode).toBe(201);
+    expect(instRes2.statusCode).toBe(201);
+    const inst1 = instRes1.json() as InstallmentPurchaseDetailResponse;
+    const inst2 = instRes2.json() as InstallmentPurchaseDetailResponse;
+    expect(inst2.installmentPurchase.id).toBe(inst1.installmentPurchase.id);
+    expect(inst2.installments).toHaveLength(3);
+
+    const instCount = await pool.query('SELECT COUNT(*) FROM installment_purchases WHERE owner_user_id = $1', [
+      alice.user.id,
+    ]);
+    expect(Number(instCount.rows[0].count)).toBe(1);
+
+    // 6. POST /transactions/:id/adjustments replay returns same adjustment & does not duplicate
+    const adjPayload = {
+      kind: 'refund',
+      description: 'Estorno parcial',
+      amountCents: 3000,
+      occurredOn: '2026-06-11',
+      financialAccountId: aliceAcc.id,
+    };
+    const adjRes1 = await app.inject({
+      method: 'POST',
+      url: `/transactions/${createdTx1.id}/adjustments`,
+      headers: { ...alice.mutationHeaders, 'idempotency-key': 'idem-adj-0001' },
+      payload: adjPayload,
+    });
+    const adjRes2 = await app.inject({
+      method: 'POST',
+      url: `/transactions/${createdTx1.id}/adjustments`,
+      headers: { ...alice.mutationHeaders, 'idempotency-key': 'idem-adj-0001' },
+      payload: adjPayload,
+    });
+    expect(adjRes1.statusCode).toBe(201);
+    expect(adjRes2.statusCode).toBe(201);
+    const adj1 = adjRes1.json().adjustment as ExpenseAdjustmentDto;
+    const adj2 = adjRes2.json().adjustment as ExpenseAdjustmentDto;
+    expect(adj2.id).toBe(adj1.id);
+
+    const adjListRes = await app.inject({
+      method: 'GET',
+      url: `/transactions/${createdTx1.id}/adjustments`,
+      headers: { cookie: alice.cookie },
+    });
+    expect(adjListRes.json().adjustments).toHaveLength(1);
+
+    await app.close();
+  });
+
+  it('detects concurrent edits on PATCH /transactions/:id via optimistic version locking', async () => {
+    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const alice = await registerTestUser(app, 'Alice Version', 'alice-ver@example.com');
+
+    const acc = (
+      await app.inject({
+        method: 'POST',
+        url: '/accounts',
+        headers: alice.mutationHeaders,
+        payload: { name: 'Conta Alice', type: 'checking', initialBalanceCents: 100000 },
+      })
+    ).json().account as FinancialAccountDto;
+
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: '/transactions',
+        headers: alice.mutationHeaders,
+        payload: {
+          type: 'expense',
+          description: 'Mercado v1',
+          amountCents: 5000,
+          occurredOn: '2026-06-10',
+          financialAccountId: acc.id,
+        },
+      })
+    ).json().transaction as TransactionDto & { version?: number };
+
+    expect(created.version).toBe(1);
+
+    const updatedRes = await app.inject({
+      method: 'PATCH',
+      url: `/transactions/${created.id}`,
+      headers: alice.mutationHeaders,
+      payload: { description: 'Mercado v2', expectedVersion: 1 },
+    });
+    expect(updatedRes.statusCode).toBe(200);
+    const updated = updatedRes.json().transaction as TransactionDto & { version?: number };
+    expect(updated.version).toBe(2);
+    expect(updated.description).toBe('Mercado v2');
+
+    // Stale expectedVersion (e.g. second browser tab) -> 409 VERSION_CONFLICT without overwriting
+    const staleRes = await app.inject({
+      method: 'PATCH',
+      url: `/transactions/${created.id}`,
+      headers: alice.mutationHeaders,
+      payload: { description: 'Sobrescrita Silenciosa', expectedVersion: 1 },
+    });
+    expect(staleRes.statusCode).toBe(409);
+    expect(staleRes.json().code).toBe('VERSION_CONFLICT');
+    expect(staleRes.json().details).toEqual({ expectedVersion: 1, currentVersion: 2 });
+
+    const reloaded = (
+      await app.inject({
+        method: 'GET',
+        url: `/transactions/${created.id}`,
+        headers: { cookie: alice.cookie },
+      })
+    ).json().transaction as TransactionDto & { version?: number };
+    expect(reloaded.description).toBe('Mercado v2');
+    expect(reloaded.version).toBe(2);
+
+    // Omitting expectedVersion remains supported (optional) and still increments version
+    const optionalRes = await app.inject({
+      method: 'PATCH',
+      url: `/transactions/${created.id}`,
+      headers: alice.mutationHeaders,
+      payload: { description: 'Mercado v3' },
+    });
+    expect(optionalRes.statusCode).toBe(200);
+    expect((optionalRes.json().transaction as TransactionDto & { version?: number }).version).toBe(3);
+
+    await app.close();
+  });
 });

@@ -118,6 +118,7 @@ export class SharedTransactionLoader {
         installmentPurchaseId: tx.installmentPurchaseId,
         cancelledAt: tx.cancelledAt,
         cancellationReason: tx.cancellationReason,
+        version: tx.version,
         createdAt: tx.createdAt,
         updatedAt: tx.updatedAt,
         shares: sharesWithUsers,

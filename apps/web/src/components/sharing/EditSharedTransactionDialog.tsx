@@ -1,4 +1,5 @@
 import {
+  API_ERROR_CODES,
   PARTICIPANT_ROLE_LABELS,
   SPLIT_RULES,
   SPLIT_RULE_LABELS,
@@ -33,7 +34,7 @@ import {
   mergeClasses,
 } from '@fluentui/react-components';
 import { useEffect, useMemo, useState } from 'react';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
+import { ApiError, resolveApiErrorMessage } from '../../services/httpClient.js';
 import { updateSharedTransactionFields } from '../../services/sharingClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 
@@ -57,9 +58,16 @@ interface EditSharedTransactionDialogProps {
   csrfToken: string | null;
   onClose: () => void;
   onSaved: (updated: SharedTransactionViewDto) => void;
+  onVersionConflict?: () => void;
 }
 
-export function EditSharedTransactionDialog({ target, csrfToken, onClose, onSaved }: EditSharedTransactionDialogProps) {
+export function EditSharedTransactionDialog({
+  target,
+  csrfToken,
+  onClose,
+  onSaved,
+  onVersionConflict,
+}: EditSharedTransactionDialogProps) {
   const sharedStyles = useLedgerPageStyles();
   const styles = useStyles();
 
@@ -195,6 +203,7 @@ export function EditSharedTransactionDialog({ target, csrfToken, onClose, onSave
         target.id,
         {
           description: trimmedDesc,
+          expectedVersion: target.version,
           ...(totalChanged ? { totalAmountCents: effectiveTotalCents } : {}),
           ...(shouldSendSplit
             ? {
@@ -212,6 +221,9 @@ export function EditSharedTransactionDialog({ target, csrfToken, onClose, onSave
       onSaved(updated);
       onClose();
     } catch (err) {
+      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.VERSION_CONFLICT)) {
+        onVersionConflict?.();
+      }
       setError(resolveApiErrorMessage(err, 'Não foi possível atualizar os campos compartilhados.'));
     } finally {
       setIsSaving(false);

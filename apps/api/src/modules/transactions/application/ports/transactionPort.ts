@@ -24,6 +24,7 @@ export interface TransactionSnapshot {
   installmentPurchaseId: string | null;
   installmentNumber: number | null;
   totalInstallments: number | null;
+  version: number;
   cancelledAt: Date | null;
   cancellationReason: string | null;
   createdAt: Date;
@@ -89,7 +90,12 @@ export interface TransactionPort {
   getAdjustmentTotals(transactionId: string): Promise<TransactionAdjustmentTotals>;
   findAdjustmentStatementIds(ownerUserId: string, transactionIds: readonly string[]): Promise<string[]>;
   markAsShared(transactionId: string, splitRule: SplitRule, now: Date): Promise<void>;
-  updateSharedFields(transactionId: string, patch: SharedTransactionPatch, now: Date): Promise<void>;
+  updateSharedFields(
+    transactionId: string,
+    patch: SharedTransactionPatch,
+    now: Date,
+    expectedVersion?: number,
+  ): Promise<void>;
   cancelSharedTransaction(
     transactionId: string,
     cancelledByUserId: string,
@@ -97,7 +103,9 @@ export interface TransactionPort {
     ownerUserId: string | null,
     statementId: string | null,
     now: Date,
+    expectedVersion?: number,
   ): Promise<void>;
+  bumpVersion(transactionId: string, now: Date): Promise<void>;
   detachPreservedSharedTransactionsForDeletedOwner(
     ownerUserId: string,
     transactionIds: readonly string[],
@@ -109,6 +117,10 @@ export interface TransactionPort {
     ownerUserId: string,
     params: { minOccurredOn: string; maxOccurredOn: string; amountCentsList: number[] },
   ): Promise<DuplicateCandidateTransactionDto[]>;
+  findByImportNaturalKeys(
+    ownerUserId: string,
+    naturalKeys: readonly string[],
+  ): Promise<Map<string, DuplicateCandidateTransactionDto>>;
   getSummariesByIds(
     ownerUserId: string,
     transactionIds: readonly string[],
@@ -125,12 +137,14 @@ export interface TransactionPort {
       creditCardId: string | null;
       categoryId: string | null;
       importedDocumentId: string;
+      importNaturalKey?: string | null;
     },
   ): Promise<{ id: string; statementId: string | null }>;
   linkDocumentToTransaction(
     ownerUserId: string,
     transactionId: string,
     importedDocumentId: string,
+    importNaturalKey?: string | null,
   ): Promise<{ previousImportedDocumentId: string | null }>;
 }
 

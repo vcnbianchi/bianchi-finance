@@ -259,18 +259,20 @@ export async function listTransactions(
 export async function createTransaction(
   payload: TransactionWritePayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<TransactionDto> {
   const data = await requestJson<{ transaction: TransactionDto }>('/transactions', {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
   return data.transaction;
 }
 
 export async function updateTransaction(
   id: string,
-  payload: Partial<TransactionWritePayload>,
+  payload: Partial<TransactionWritePayload> & { expectedVersion?: number },
   csrfTokenOverride?: string | null,
 ): Promise<TransactionDto> {
   const data = await requestJson<{ transaction: TransactionDto }>(`/transactions/${id}`, {
@@ -300,11 +302,13 @@ export interface CreateInstallmentPurchasePayload {
 export async function createInstallmentPurchase(
   payload: CreateInstallmentPurchasePayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<InstallmentPurchaseDetailResponse> {
   return requestJson<InstallmentPurchaseDetailResponse>('/installment-purchases', {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
 }
 
@@ -347,11 +351,13 @@ export async function createExpenseAdjustment(
   transactionId: string,
   payload: CreateExpenseAdjustmentPayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<ExpenseAdjustmentDto> {
   const data = await requestJson<{ adjustment: ExpenseAdjustmentDto }>(`/transactions/${transactionId}/adjustments`, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
   return data.adjustment;
 }

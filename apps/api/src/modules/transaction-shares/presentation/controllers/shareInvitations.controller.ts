@@ -1,5 +1,8 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
+import type { IdempotencyExecutor } from '../../../../shared/application/services/idempotencyExecutor.js';
+import { IDEMPOTENCY_EXECUTOR } from '../../../../shared/infrastructure/database/databaseTokens.js';
+import { extractOptionalIdempotencyKey } from '../../../../shared/presentation/http/idempotencyKey.js';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
@@ -19,6 +22,8 @@ export class ShareInvitationsController {
     private readonly listPendingShareInvitationsUseCase: ListPendingShareInvitationsUseCase,
     @Inject(RespondToShareInvitationUseCase)
     private readonly respondToShareInvitationUseCase: RespondToShareInvitationUseCase,
+    @Inject(IDEMPOTENCY_EXECUTOR)
+    private readonly idempotencyExecutor: IdempotencyExecutor,
   ) {}
 
   @Post('transactions/:id/share')
@@ -31,12 +36,21 @@ export class ShareInvitationsController {
     body: z.infer<typeof shareTransactionBodySchema>,
   ) {
     const transactionId = parseUuidOrBadRequest(rawId, 'Identificador de transação inválido.');
-    const transaction = await this.shareTransactionUseCase.execute({
+    const idempotencyKey = extractOptionalIdempotencyKey(request);
+    const input = {
       actorUserId: request.authUser!.id,
       transactionId,
       ...body,
+    };
+    return this.idempotencyExecutor.execute({
+      ownerUserId: request.authUser!.id,
+      scope: 'transaction-shares:create',
+      idempotencyKey,
+      requestPayload: input,
+      execute: async () => ({
+        transaction: await this.shareTransactionUseCase.execute(input),
+      }),
     });
-    return { transaction };
   }
 
   @Get('share-invitations')

@@ -296,6 +296,8 @@ export class RespondToShareInvitationUseCase {
         updatedAt: now,
       });
 
+      await this.transactionPort.bumpVersion(share.transactionId, now);
+
       await this.auditLogPort.record({
         entityType: 'transaction',
         entityId: share.transactionId,

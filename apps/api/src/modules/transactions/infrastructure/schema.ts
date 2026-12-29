@@ -1,5 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { bigint, char, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  char,
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const transactions = pgTable(
   'transactions',
@@ -19,8 +31,10 @@ export const transactions = pgTable(
     installmentNumber: integer('installment_number'),
     totalInstallments: integer('total_installments'),
     importedDocumentId: uuid('imported_document_id'),
+    importNaturalKey: text('import_natural_key'),
     splitRule: text('split_rule'),
     privateNotes: text('private_notes'),
+    version: integer('version').notNull().default(1),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     cancelledByUserId: uuid('cancelled_by_user_id'),
     cancellationReason: text('cancellation_reason'),
@@ -41,6 +55,12 @@ export const transactions = pgTable(
     uniqueIndex('transactions_installment_purchase_number_uidx')
       .on(table.installmentPurchaseId, table.installmentNumber)
       .where(sql`${table.installmentPurchaseId} IS NOT NULL`),
+    uniqueIndex('transactions_owner_import_natural_key_uidx')
+      .on(table.ownerUserId, table.importNaturalKey)
+      .where(
+        sql`${table.importNaturalKey} IS NOT NULL AND ${table.ownerUserId} IS NOT NULL AND ${table.cancelledAt} IS NULL`,
+      ),
+    check('transactions_version_positive', sql`${table.version} >= 1`),
   ],
 );
 

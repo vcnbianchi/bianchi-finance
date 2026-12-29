@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@bianchi-finance/shared';
+import { IDEMPOTENCY_KEY_HEADER, type ErrorCode } from '@bianchi-finance/shared';
 import {
   ApiError,
   defaultErrorCodeForStatus,
@@ -32,6 +32,31 @@ export function getCsrfTokenFromDocument(): string | null {
 export function buildCsrfHeaders(csrfTokenOverride?: string | null): Record<string, string> {
   const token = csrfTokenOverride ?? getCsrfTokenFromDocument();
   return token ? { 'x-csrf-token': token } : {};
+}
+
+export function createClientIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `op-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export interface PayloadIdempotencySlot {
+  signature: string;
+  key: string;
+}
+
+export function resolveIdempotencyKeyForPayload(
+  slotRef: { current: PayloadIdempotencySlot | null },
+  payload: unknown,
+): string {
+  const signature = JSON.stringify(payload);
+  if (slotRef.current && slotRef.current.signature === signature) {
+    return slotRef.current.key;
+  }
+  const key = createClientIdempotencyKey();
+  slotRef.current = { signature, key };
+  return key;
 }
 
 export interface ParseApiErrorOptions {
@@ -83,6 +108,7 @@ export async function requestJson<T>(
     method?: string;
     body?: unknown;
     csrfTokenOverride?: string | null;
+    idempotencyKey?: string | null;
     signal?: AbortSignal;
     notifyOnSessionExpired?: boolean;
   } = {},
@@ -91,6 +117,7 @@ export async function requestJson<T>(
   const headers: Record<string, string> = {
     ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(method !== 'GET' && method !== 'HEAD' ? buildCsrfHeaders(options.csrfTokenOverride) : {}),
+    ...(options.idempotencyKey ? { [IDEMPOTENCY_KEY_HEADER]: options.idempotencyKey } : {}),
   };
 
   const response = await fetch(url, {

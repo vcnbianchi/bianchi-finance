@@ -1,4 +1,4 @@
-import type { DashboardAccountBalanceDto } from '@bianchi-finance/shared';
+import type { BankCode, DashboardAccountBalanceDto } from '@bianchi-finance/shared';
 
 /**
  * Outgoing port implemented by modules that move money in/out of Accounts
@@ -37,5 +37,6 @@ export class AccountBalanceFlowRegistry implements AccountBalanceFlowProvider {
  */
 export interface AccountPort {
   assertOwned(accountId: string, ownerUserId: string, message?: string): Promise<void>;
+  findBankCodeById(accountId: string, ownerUserId: string): Promise<BankCode | null>;
   listActiveAccountsWithBalances(ownerUserId: string): Promise<DashboardAccountBalanceDto[]>;
 }

@@ -1,5 +1,8 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { z } from 'zod';
+import type { IdempotencyExecutor } from '../../../../shared/application/services/idempotencyExecutor.js';
+import { IDEMPOTENCY_EXECUTOR } from '../../../../shared/infrastructure/database/databaseTokens.js';
+import { extractOptionalIdempotencyKey } from '../../../../shared/presentation/http/idempotencyKey.js';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
 import { parseUuidOrBadRequest } from '../../../../shared/presentation/schemas/commonSchemas.js';
 import { AuthGuard, CsrfGuard, type AuthenticatedFastifyRequest } from '../../../auth/index.js';
@@ -19,6 +22,8 @@ export class SettlementsController {
     private readonly createSettlementUseCase: CreateSettlementUseCase,
     @Inject(UpdateMySettlementAccountUseCase)
     private readonly updateMySettlementAccountUseCase: UpdateMySettlementAccountUseCase,
+    @Inject(IDEMPOTENCY_EXECUTOR)
+    private readonly idempotencyExecutor: IdempotencyExecutor,
   ) {}
 
   @Get('shared-balances')
@@ -35,9 +40,17 @@ export class SettlementsController {
     @Body(new ZodValidationPipe(createSettlementBodySchema))
     body: z.infer<typeof createSettlementBodySchema>,
   ) {
-    return this.createSettlementUseCase.execute({
+    const idempotencyKey = extractOptionalIdempotencyKey(request);
+    const input = {
       actorUserId: request.authUser!.id,
       ...body,
+    };
+    return this.idempotencyExecutor.execute({
+      ownerUserId: request.authUser!.id,
+      scope: 'settlements:create',
+      idempotencyKey,
+      requestPayload: input,
+      execute: () => this.createSettlementUseCase.execute(input),
     });
   }
 

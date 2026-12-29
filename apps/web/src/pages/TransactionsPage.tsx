@@ -658,6 +658,7 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
         statementById={statementById}
         onClose={() => setIsDialogOpen(false)}
         onSaved={refreshAfterMutation}
+        onVersionConflict={() => setReloadNonce((n) => n + 1)}
       />
 
       <ShareTransactionDialog

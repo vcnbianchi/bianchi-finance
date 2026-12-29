@@ -29,11 +29,13 @@ export async function shareTransaction(
   transactionId: string,
   payload: ShareTransactionPayload,
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<SharedTransactionViewDto> {
   const data = await requestJson<{ transaction: SharedTransactionViewDto }>(`/transactions/${transactionId}/share`, {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
   return data.transaction;
 }
@@ -84,6 +86,7 @@ export async function updateSharedTransactionFields(
       shareAmountCents: number;
       sharePercentageBps?: number | null;
     }>;
+    expectedVersion?: number;
   },
   csrfTokenOverride?: string | null,
 ): Promise<SharedTransactionViewDto> {
@@ -124,11 +127,13 @@ export async function removeSharedParticipant(
   transactionId: string,
   shareId: string,
   csrfTokenOverride?: string | null,
+  expectedVersion?: number,
 ): Promise<SharedTransactionViewDto> {
   const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
     `/shared-transactions/${transactionId}/participants/${shareId}`,
     {
       method: 'DELETE',
+      ...(expectedVersion !== undefined ? { body: { expectedVersion } } : {}),
       csrfTokenOverride,
     },
   );
@@ -139,12 +144,17 @@ export async function cancelSharedTransaction(
   transactionId: string,
   reason: string | null,
   csrfTokenOverride?: string | null,
+  expectedVersion?: number,
 ): Promise<SharedTransactionViewDto> {
+  const body: { reason?: string; expectedVersion?: number } = {};
+  if (reason) body.reason = reason;
+  if (expectedVersion !== undefined) body.expectedVersion = expectedVersion;
+
   const data = await requestJson<{ transaction: SharedTransactionViewDto }>(
     `/shared-transactions/${transactionId}/cancel`,
     {
       method: 'POST',
-      body: reason ? { reason } : {},
+      body,
       csrfTokenOverride,
     },
   );
@@ -185,11 +195,13 @@ export async function createSettlement(
     notes?: string | null;
   },
   csrfTokenOverride?: string | null,
+  idempotencyKey?: string | null,
 ): Promise<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }> {
   return requestJson<{ settlement: SettlementDto; balances: ParticipantBalanceDto[] }>('/settlements', {
     method: 'POST',
     body: payload,
     csrfTokenOverride,
+    idempotencyKey,
   });
 }
 

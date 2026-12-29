@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  IDEMPOTENCY_KEY_TTL_MS,
+  IdempotencyExecutor,
+  hashCanonicalRequestPayload,
+  normalizeAndValidateIdempotencyKey,
+} from './application/services/idempotencyExecutor.js';
+import type { IdempotencyStore, StoredIdempotencyRecord } from './application/ports/idempotencyStore.js';
+import type { UnitOfWork } from './application/ports/unitOfWork.js';
+import {
   API_ERROR_CODES,
   ConflictError,
   DomainError,
@@ -194,5 +202,128 @@ describe('Shared Kernel — Error Formatting (#15) and ZodValidationPipe', () =>
       expect(err.statusCode).toBe(400);
       expect(err.code).toBe(ERROR_CODES.INVALID_UUID);
     }
+  });
+});
+
+describe('Shared Kernel — IdempotencyExecutor (unit)', () => {
+  function createInMemoryIdempotencyHarness(initialDate: Date) {
+    let now = initialDate;
+    const records = new Map<string, StoredIdempotencyRecord>();
+    let nextId = 1;
+
+    const store: IdempotencyStore = {
+      async acquireTransactionLock() {},
+      async findByKey(ownerUserId, scope, idempotencyKey) {
+        return records.get(`${ownerUserId}:${scope}:${idempotencyKey}`) ?? null;
+      },
+      async save(input) {
+        records.set(`${input.ownerUserId}:${input.scope}:${input.idempotencyKey}`, {
+          id: `rec-${nextId++}`,
+          ...input,
+        });
+      },
+      async deleteById(id) {
+        for (const [k, v] of records.entries()) {
+          if (v.id === id) records.delete(k);
+        }
+      },
+    };
+
+    const unitOfWork: UnitOfWork = {
+      runInTransaction: async <T>(work: () => Promise<T>) => work(),
+    };
+
+    const executor = new IdempotencyExecutor(store, unitOfWork, {
+      now: () => now,
+      todayIsoBrt: () => '2026-06-10',
+    });
+
+    return {
+      executor,
+      advanceMs: (ms: number) => {
+        now = new Date(now.getTime() + ms);
+      },
+    };
+  }
+
+  it('replays cached result for identical payload regardless of JSON key order and rejects divergent payloads', async () => {
+    const { executor } = createInMemoryIdempotencyHarness(new Date('2026-06-10T10:00:00.000Z'));
+    let calls = 0;
+
+    const first = await executor.execute({
+      ownerUserId: 'user-1',
+      scope: 'transactions:create',
+      idempotencyKey: 'tx-create-0001',
+      requestPayload: { amountCents: 1000, description: 'Almoço', nested: { b: 2, a: 1 } },
+      execute: async () => {
+        calls += 1;
+        return { id: 'tx-1' };
+      },
+    });
+
+    const replay = await executor.execute({
+      ownerUserId: 'user-1',
+      scope: 'transactions:create',
+      idempotencyKey: 'tx-create-0001',
+      requestPayload: { description: 'Almoço', nested: { a: 1, b: 2 }, amountCents: 1000 },
+      execute: async () => {
+        calls += 1;
+        return { id: 'tx-2' };
+      },
+    });
+
+    expect(first).toEqual({ id: 'tx-1' });
+    expect(replay).toEqual({ id: 'tx-1' });
+    expect(calls).toBe(1);
+
+    expect(hashCanonicalRequestPayload({ a: 1, b: 2 })).toBe(hashCanonicalRequestPayload({ b: 2, a: 1 }));
+
+    await expect(
+      executor.execute({
+        ownerUserId: 'user-1',
+        scope: 'transactions:create',
+        idempotencyKey: 'tx-create-0001',
+        requestPayload: { amountCents: 2000, description: 'Almoço' },
+        execute: async () => ({ id: 'tx-3' }),
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: API_ERROR_CODES.IDEMPOTENCY_KEY_CONFLICT,
+    });
+  });
+
+  it('expires stored idempotency records after TTL and rejects malformed keys', async () => {
+    expect(() => normalizeAndValidateIdempotencyKey('short')).toThrow(ValidationError);
+    expect(() => normalizeAndValidateIdempotencyKey('has spaces inside')).toThrow(ValidationError);
+
+    const { executor, advanceMs } = createInMemoryIdempotencyHarness(new Date('2026-06-10T10:00:00.000Z'));
+    let calls = 0;
+
+    const first = await executor.execute({
+      ownerUserId: 'user-1',
+      scope: 'transactions:create',
+      idempotencyKey: 'tx-ttl-key-0001',
+      requestPayload: { amountCents: 500 },
+      execute: async () => {
+        calls += 1;
+        return { id: `tx-${calls}` };
+      },
+    });
+    expect(first).toEqual({ id: 'tx-1' });
+
+    advanceMs(IDEMPOTENCY_KEY_TTL_MS + 1_000);
+
+    const afterExpiry = await executor.execute({
+      ownerUserId: 'user-1',
+      scope: 'transactions:create',
+      idempotencyKey: 'tx-ttl-key-0001',
+      requestPayload: { amountCents: 999 },
+      execute: async () => {
+        calls += 1;
+        return { id: `tx-${calls}` };
+      },
+    });
+    expect(afterExpiry).toEqual({ id: 'tx-2' });
+    expect(calls).toBe(2);
   });
 });

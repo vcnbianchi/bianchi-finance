@@ -162,6 +162,13 @@
       "when": 1798586400000,
       "tag": "0022_auth_email_verification_and_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798672800000,
+      "tag": "0023_idempotency_optimistic_concurrency_and_import_keys",
+      "breakpoints": true
     }
   ]
 }

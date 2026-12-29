@@ -303,6 +303,7 @@ export interface SharedTransactionOwnerViewDto {
   participants: SharedParticipantSummaryDto[];
   cancelledAt: string | null;
   cancellationReason: string | null;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -322,6 +323,7 @@ export interface SharedTransactionFullParticipantViewDto {
   participants: SharedParticipantSummaryDto[];
   cancelledAt: string | null;
   cancellationReason: string | null;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -338,6 +340,7 @@ export interface SharedTransactionRestrictedViewerDto {
   myShare: Omit<MyShareDto, 'sharePercentageBps'>;
   cancelledAt: string | null;
   cancellationReason: string | null;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -580,6 +583,7 @@ export interface TransactionDto {
   totalInstallments: number | null;
   importedDocumentId: string | null;
   splitRule: SplitRule | null;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -42,6 +42,7 @@ export class ImportBatchItemMapper {
       categoryId: row.categoryId,
       possibleDuplicate: row.possibleDuplicate,
       candidateTransactionId: row.candidateTransactionId,
+      importNaturalKey: row.importNaturalKey,
       action: row.action as ImportBatchItemAction,
       linkedTransactionId: row.linkedTransactionId,
       createdTransactionId: row.createdTransactionId,
