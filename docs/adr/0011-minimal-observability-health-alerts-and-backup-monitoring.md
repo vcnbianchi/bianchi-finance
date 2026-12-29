@@ -1,0 +1,25 @@
+# 0011 — Observabilidade Mínima: Health Multi-Dependência, Alertas Operacionais e Backup Monitorado
+
+Decidimos adotar uma camada enxuta de **observabilidade operacional mínima** para o **Bianchi Finance** ([Issue #17](https://github.com/vcnbianchi/bianchi-finance/issues/17)), composta por:
+
+1. **Healthcheck multi-dependência (`GET /health`):** verifica em paralelo **PostgreSQL** (`SELECT 1` com timeout de 3s) e **Object Storage S3/MinIO** (`HeadBucketCommand` com timeout de 3s, sem efeito colateral de criação de bucket — tratando `404`/`NoSuchBucket` como storage acessível numa instalação limpa e `403`/erro de rede/timeout como `down`). Retorna `200` apenas quando ambas as dependências estão `up` e `503` (`status: 'degraded'`) caso contrário, sem vazar credenciais ou stack traces. A página `HealthStatusPage` do front-end acompanha o mesmo contrato compartilhado em `@bianchi-finance/shared`.
+2. **Monitor proativo de transições de saúde (`DependencyHealthMonitor`):** executa periodicamente na API (`HEALTH_MONITOR_INTERVAL_MS`, padrão `60000` ms, desativável com `0`) e dispara alerta imediato na transição `up -> down` (sem spam contínuo enquanto permanece `down`) e notificação de recuperação em `down -> up`. Complementa monitores externos (como Uptime Kuma ou Healthchecks) que vigiam a queda da própria API.
+3. **Alertas via webhook agnóstico + rastreamento de erros opcional (Sentry/GlitchTip):**
+   - `WebhookAlertSender` (sem novas dependências externas, via `fetch` nativo) suporta auto-detecção ou seleção explícita para **Discord**, **Slack**, **ntfy** (com `Authorization: Bearer` opcional) e **JSON genérico** (Gotify/n8n/custom), com deduplicação por cooldown em memória (`ALERT_COOLDOWN_MS`, padrão 5 minutos).
+   - `SentryErrorTracker` usa `@sentry/node` **exclusivamente quando `SENTRY_DSN` está configurado** (compatível com Sentry Cloud e GlitchTip self-hosted), com `tracesSampleRate: 0`, `enableOpenTelemetrySetup: false`, `enableRuntimeChannelInjection: false`, todas as flags de `dataCollection` sensíveis desligadas (`userInfo: false`, `cookies: false`, `httpHeaders: false`, `httpBodies: []`, `urlQueryParams: false`, `databaseQueryData: false`, `stackFrameVariables: false`) e `beforeSend` sanitizando mensagens, URLs e breadcrumbs antes de qualquer envio (alinhado a `SEC-09` / `T-09` em [`docs/SECURITY.md`](../SECURITY.md)).
+   - O `GlobalExceptionFilter` reporta automaticamente falhas `5xx`/`503` sem impactar a resposta HTTP e sem gerar ruído em erros `4xx`.
+4. **Dead-man's switch e alertas no backup (`backupMonitoring.ts`):** o script `backup.ts` suporta `BACKUP_HEARTBEAT_URL` nos modos `healthchecks` (`/start`, sucesso na URL base e `/fail` — compatível com Healthchecks.io cloud ou self-hosted) e `uptime-kuma` (`?status=up` / `?status=down`, auto-detectado por `/api/push/`), garantindo detecção externa inclusive quando o `cron` deixar de rodar. Em caso de falha, envia também alerta crítico sanitizado via `ALERT_WEBHOOK_URL` e reporta ao `SENTRY_DSN` (quando configurados).
+
+## Considered Options
+
+- **Adotar stack completa de OpenTelemetry + Prometheus + Grafana + Loki (descartada):** introduziria alto consumo de RAM/disco e complexidade operacional desproporcional para uma aplicação pessoal self-hosted cujo runtime completo hoje consome ~190 MiB (`docs/SELF_HOSTING.md`), sem agregar valor proporcional ao perfil de risco atual.
+- **Depender exclusivamente de e-mail SMTP para alertas (descartada):** em operação solo de produção, SMTP é opcional (`ADR-0010`); webhooks HTTP (Discord, Slack, ntfy, Gotify) e push monitors funcionam imediatamente sem servidor de e-mail e entregam notificações push mais rápidas.
+- **Acoplar alertas exclusivamente a um provedor proprietário (descartada):** manter webhook agnóstico + DSN compatível com Sentry/GlitchTip + heartbeat compatível com Healthchecks.io/Uptime Kuma preserva portabilidade total (zero vendor lock-in).
+- **Criar bucket automaticamente dentro do `GET /health` (descartada):** endpoints de leitura/healthcheck devem ser idempotentes e livres de efeitos colaterais de escrita; `HeadBucketCommand` tratando `404` como storage acessível e `403`/timeout/rede como `down` valida conectividade e credenciais sem mutar estado.
+
+## Consequences
+
+- Falhas de PostgreSQL, MinIO/S3, erros `5xx` inesperados e falhas ou ausência de execução do backup geram alertas proativos sem inspeção manual de logs.
+- Todas as variáveis de observabilidade são **opcionais** (zero fricção no desenvolvimento local e nos testes), com validação fail-fast em `NODE_ENV=production` exigindo `HTTPS` para endpoints públicos (permitindo `HTTP` apenas para endpoints internos privados, conforme `ADR-0009`).
+- A redação centralizada (`sanitizeOperationalMessage` e `sanitizeSentryEvent`) impede vazamento de senhas, connection strings, tokens, cookies, e-mails, query strings e valores financeiros em webhooks ou eventos de erro.
+- Referência técnica verificada: documentação oficial do `@sentry/node` via Context7 (`/websites/sentry_io_platforms_javascript_guides_node`) e definições de tipos `DataCollection`/`NodeOptions` da versão instalada (`@sentry/node@11.30.0`).

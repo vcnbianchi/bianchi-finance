@@ -44,6 +44,10 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | `BACKUP_OFFSITE_REGION` | Opcional | Região do destino off-site (padrão: `us-east-1`; para R2 use `auto`). |
 | `BACKUP_OFFSITE_PREFIX` | Opcional | Prefixo/pasta no bucket off-site (padrão: `bianchi-finance`). |
 | `BACKUP_OFFSITE_ACCESS_KEY_ID`, `BACKUP_OFFSITE_SECRET_ACCESS_KEY` | Se off-site | Credenciais com permissão mínima de escrita no bucket off-site. |
+| `BACKUP_HEARTBEAT_URL` | Recomendada | URL de *dead-man's switch* compatível com **Healthchecks.io** (`https://hc-ping.com/<uuid>`, envia `/start`, sucesso e `/fail`) ou **Uptime Kuma Push Monitor** (`https://<host>/api/push/<token>`, envia `?status=up`/`down`). Em produção exige `https://` ou endpoint interno privado. |
+| `BACKUP_HEARTBEAT_MODE` | Opcional | `auto` (padrão — detecta `/api/push/` como `uptime-kuma` e demais como `healthchecks`), `healthchecks` ou `uptime-kuma`. |
+| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_FORMAT`, `ALERT_WEBHOOK_TOKEN` | Opcional | Quando configuradas, qualquer falha do backup também envia alerta crítico imediato (sanitizado, sem segredos) para Discord, Slack, ntfy ou webhook JSON genérico. |
+| `SENTRY_DSN` | Opcional | Quando configurado, captura exceções do backup no Sentry ou GlitchTip self-hosted antes de encerrar com código `1`. |
 
 ### Comandos
 
@@ -65,9 +69,11 @@ Saída gerada em `BACKUP_DIR` (e replicada para o destino off-site quando `BACKU
 - `s3-<timestamp>.bundle.enc` — pacote criptografado dos objetos privados do bucket S3/MinIO;
 - `manifest-<timestamp>.json` — metadados não sensíveis (data, validade de 30 dias, tamanhos, contagem de objetos, contagem de linhas por tabela e hashes `SHA-256` dos arquivos criptografados).
 
-### Agendamento diário recomendado (Produção)
+### Agendamento diário recomendado e monitoramento (*dead-man's switch*)
 
-- Agende via `cron` ou `systemd timer` no host diariamente (ex.: `03:00` BRT) passando `BACKUP_ENCRYPTION_KEY` a partir de arquivo com permissão `0600` fora do repositório e habilitando `BACKUP_OFFSITE_*` para envio off-site automático.
+- Agende via `cron` ou `systemd timer` no host diariamente (ex.: `03:00` BRT) passando `BACKUP_ENCRYPTION_KEY` a partir de arquivo com permissão `0600` fora do repositório, habilitando `BACKUP_OFFSITE_*` para envio off-site automático e configurando **`BACKUP_HEARTBEAT_URL`** (mais `ALERT_WEBHOOK_URL` para alerta imediato em caso de falha).
+- **Como o *dead-man's switch* protege contra "backup não rodou":** configure no Healthchecks.io (cloud ou self-hosted) ou no Uptime Kuma (Push Monitor) um período de **24h** + janela de tolerância (*grace*) de **1h**. Se o `cron` travar, a VPS desligar ou o script falhar sem conseguir avisar, o monitor externo dispara o alerta automaticamente porque o ping de sucesso não chegou no prazo.
+- Todos os erros enviados em `/fail`, `?status=down` ou `ALERT_WEBHOOK_URL` passam por sanitização automática (`sanitizeErrorSummary`), removendo senhas, *connection strings*, e-mails e tokens antes do envio.
 
 ---
 

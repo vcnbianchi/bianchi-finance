@@ -394,6 +394,7 @@ export interface HealthResponse {
   timestamp: string;
   dependencies: {
     database: DependencyStatus;
+    storage: DependencyStatus;
   };
 }
 

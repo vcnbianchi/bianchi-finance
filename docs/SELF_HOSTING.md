@@ -180,16 +180,27 @@ Veja o procedimento completo em [`docs/OPERATIONS_BACKUP.md`](./OPERATIONS_BACKU
 | **Disco cheio na VPS** | Logs Docker já têm rotação limitada (`10m` × `3` arquivos por serviço). Verifique `df -h`, limpe imagens antigas (`docker image prune -f`) e valide retenção de 30 dias em `BACKUP_DIR`. |
 | **Esquecimento de senha sem SMTP configurado** | Execute `docker compose -f docker-compose.prod.yml --env-file .env.prod exec api node dist/scripts/resetUserPassword.js` (redefine a senha e revoga todas as sessões ativas). |
 
+### 6.4 Observabilidade mínima, alertas e monitoramento proativo (`ADR-0011`)
+
+Sem adicionar o peso de uma stack completa de OpenTelemetry/Prometheus/Grafana, o Bianchi Finance cobre falhas silenciosas de banco, storage, API e backup com quatro peças enxutas:
+
+1. **Healthcheck multi-dependência (`GET /health`):** verifica **PostgreSQL** e **S3/MinIO** em paralelo (timeout curto, sem criar bucket no check), retornando `200` (`status: "ok"`) quando ambos estão disponíveis ou `503` (`status: "degraded"`) se qualquer um cair — sem expor credenciais. Aponte um monitor externo (ex.: **Uptime Kuma** ou **Healthchecks**) para `https://SEU_DOMINIO/health` com header `Accept: application/json` para ser avisado inclusive se a própria VPS/API sair do ar.
+2. **Monitor proativo de dependências na API:** `HEALTH_MONITOR_INTERVAL_MS` (padrão `60000` ms) vigia transições `up -> down` e `down -> up` de PostgreSQL e S3/MinIO em segundo plano, disparando alerta imediato na queda (sem spam contínuo) e confirmação na recuperação.
+3. **Alertas por Webhook + Error Tracking opcional (Sentry/GlitchTip):**
+   - Configure `ALERT_WEBHOOK_URL` para receber alertas imediatos de erros `5xx`, quedas de dependência e falhas de backup no **Discord**, **Slack**, **ntfy** (suporta `ALERT_WEBHOOK_TOKEN` via `Bearer`) ou qualquer webhook JSON genérico (`ALERT_WEBHOOK_FORMAT=auto|generic|discord|slack|ntfy`), com *cooldown* anti-flood (`ALERT_COOLDOWN_MS`, padrão 5 min).
+   - Opcionalmente, configure `SENTRY_DSN` (Sentry Cloud ou **GlitchTip** self-hosted) para agrupamento de stack traces de erros `5xx` e falhas do backup. O SDK roda com coleta de PII/cookies/headers/bodies/query params/variáveis locais **desligada** e filtro `beforeSend` sanitizando qualquer dado sensível antes do envio (`SEC-09`).
+4. **Dead-man's switch do backup:** configure `BACKUP_HEARTBEAT_URL` (Healthchecks.io ou Uptime Kuma Push Monitor) no `.env.prod`. O script `backup.js` envia `/start`, sucesso ou `/fail` automaticamente — e se o cron nunca rodar, o monitor externo dispara o alerta por ausência de sinal.
+
 ---
 
 ## 7. Inventário de Lacunas Restantes (Backlog Pós-P1)
 
-Com a conclusão das **Issues #6, #9, #10 e #11**, todos os itens **bloqueantes** para rodar self-hosted de forma segura foram resolvidos. Ficam mapeados para acompanhamento nas issues pós-P1 existentes (ou novas issues dedicadas quando houver demanda real):
+Com a conclusão das **Issues #6, #9, #10, #11 e #17**, todos os itens **bloqueantes** de produção portável e observabilidade mínima estão resolvidos. Ficam mapeados para acompanhamento nas issues pós-P1 existentes (ou novas issues dedicadas quando houver demanda real):
 
 | Prioridade | Item | Status / Issue relacionada |
 | ---------- | ---- | -------------------------- |
 | **Importante** | Renomear envs `S3_*` → `OBJECT_STORAGE_*` para clareza (sem alterar protocolo S3) | Aberta em **#37** |
-| **Importante** | Observabilidade proativa: healthcheck completo (Postgres + MinIO) e alerta automático quando disco ficar cheio ou backup falhar | Aberta em **#17** |
+| **Concluído** | Observabilidade proativa: healthcheck completo (Postgres + MinIO), alertas via webhook/Sentry e dead-man's switch do backup | Entregue em **#17** (`ADR-0011`) |
 | **Importante** | Política de atualização periódica de dependências e digests Docker (Renovate/Dependabot) | Aberta em **#19** |
 | **Desejável** | Publicação de imagens multi-arch (`linux/amd64` + `linux/arm64`) no GHCR para eliminar build local em VPS fracas (1–2 GB RAM) | Derivada desta análise (abrir quando publicar releases) |
 | **Desejável** | 2FA (TOTP / Passkeys) para cenários multiusuário abertos na internet | Documentado como risco residual em [`docs/SECURITY.md`](./SECURITY.md) §6 |

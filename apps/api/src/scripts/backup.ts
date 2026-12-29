@@ -18,7 +18,9 @@ import {
   type OffsiteBackupConfig,
   type StorageBackupBundle,
 } from './backupCrypto.js';
+import { BackupMonitor, parseBackupMonitoringConfig } from './backupMonitoring.js';
 import { dumpPostgresSql, queryAllTrackedTableCounts } from './pgCli.js';
+import { sanitizeErrorSummary } from '../shared/infrastructure/observability/sanitization.js';
 
 async function exportPrivateS3Bucket(params: {
   endpoint: string;
@@ -131,125 +133,153 @@ async function uploadEncryptedArtifactsOffsite(
 }
 
 async function main() {
-  // Validate all inputs up front before executing dump or writing files.
+  const startedAtMs = Date.now();
   const nodeEnv = process.env.NODE_ENV ?? 'development';
-  const key = parseBackupEncryptionKey(process.env.BACKUP_ENCRYPTION_KEY);
-  const retentionDays = retentionDaysSchema.parse(process.env.BACKUP_RETENTION_DAYS ?? DEFAULT_BACKUP_RETENTION_DAYS);
-  const offsiteConfig = parseOffsiteBackupConfig(process.env, nodeEnv);
 
-  const databaseUrl =
-    process.env.BACKUP_DATABASE_URL ??
-    process.env.DATABASE_URL ??
-    'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance';
-  const dockerContainer = process.env.PG_DOCKER_CONTAINER || undefined;
-  const backupDir = resolveBackupDir();
-
-  const s3Endpoint = process.env.S3_ENDPOINT ?? 'http://localhost:9000';
-  const s3Region = process.env.S3_REGION ?? 'us-east-1';
-  const s3Bucket = process.env.BACKUP_S3_BUCKET ?? process.env.S3_BUCKET ?? 'bianchi-finance-documents';
-  const s3AccessKeyId = process.env.S3_ACCESS_KEY_ID ?? 'bianchi_minio';
-  const s3SecretAccessKey = process.env.S3_SECRET_ACCESS_KEY ?? 'change_me_local_minio_only';
-
-  assertProductionBackupCredentials({
-    nodeEnv,
-    databaseUrl,
-    s3Endpoint,
-    s3AccessKeyId,
-    s3SecretAccessKey,
+  // Parse monitoring config first so even validation/startup failures can emit alerts & /fail pings (#17).
+  const monitoringConfig = parseBackupMonitoringConfig(process.env, nodeEnv);
+  const monitor = new BackupMonitor(monitoringConfig, {
+    onWarning: (message, error) => {
+      const detail = error ? `: ${sanitizeErrorSummary(error).message}` : '';
+      console.warn(`[backup-monitor] ${message}${detail}`);
+    },
   });
 
-  await mkdir(backupDir, { recursive: true });
+  await monitor.notifyStart();
 
-  const now = new Date();
-  const stamp = now.toISOString().replace(/[:.]/g, '-');
-
-  const sourcePool = new Pool({ connectionString: databaseUrl });
-  let tableCounts: Record<string, number>;
-  let pgPlaintext: Buffer;
   try {
-    tableCounts = await queryAllTrackedTableCounts(sourcePool);
-    pgPlaintext = await dumpPostgresSql(databaseUrl, dockerContainer);
-  } finally {
-    await sourcePool.end();
-  }
+    // Validate all inputs up front before executing dump or writing files.
+    const key = parseBackupEncryptionKey(process.env.BACKUP_ENCRYPTION_KEY);
+    const retentionDays = retentionDaysSchema.parse(process.env.BACKUP_RETENTION_DAYS ?? DEFAULT_BACKUP_RETENTION_DAYS);
+    const offsiteConfig = parseOffsiteBackupConfig(process.env, nodeEnv);
 
-  const pgEncrypted = encryptBackupBuffer(pgPlaintext, key);
-  const pgFilename = `pg-${stamp}.sql.enc`;
-  await writeFile(path.join(backupDir, pgFilename), pgEncrypted);
+    const databaseUrl =
+      process.env.BACKUP_DATABASE_URL ??
+      process.env.DATABASE_URL ??
+      'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance';
+    const dockerContainer = process.env.PG_DOCKER_CONTAINER || undefined;
+    const backupDir = resolveBackupDir();
 
-  const s3Bundle = await exportPrivateS3Bucket({
-    endpoint: s3Endpoint,
-    region: s3Region,
-    bucket: s3Bucket,
-    accessKeyId: s3AccessKeyId,
-    secretAccessKey: s3SecretAccessKey,
-  });
-  const s3Plaintext = encodeStorageBackupBundle(s3Bundle);
-  const s3Encrypted = encryptBackupBuffer(s3Plaintext, key);
-  const s3Filename = `s3-${stamp}.bundle.enc`;
-  await writeFile(path.join(backupDir, s3Filename), s3Encrypted);
+    const s3Endpoint = process.env.S3_ENDPOINT ?? 'http://localhost:9000';
+    const s3Region = process.env.S3_REGION ?? 'us-east-1';
+    const s3Bucket = process.env.BACKUP_S3_BUCKET ?? process.env.S3_BUCKET ?? 'bianchi-finance-documents';
+    const s3AccessKeyId = process.env.S3_ACCESS_KEY_ID ?? 'bianchi_minio';
+    const s3SecretAccessKey = process.env.S3_SECRET_ACCESS_KEY ?? 'change_me_local_minio_only';
 
-  const manifest: BackupManifest = backupManifestSchema.parse({
-    version: 1,
-    createdAt: now.toISOString(),
-    retentionDays,
-    expiresAt: new Date(now.getTime() + retentionDays * 24 * 60 * 60 * 1000).toISOString(),
-    algorithm: 'aes-256-gcm',
-    database: {
-      filename: pgFilename,
-      sha256: sha256Hex(pgEncrypted),
-      encryptedBytes: pgEncrypted.length,
-      plaintextBytes: pgPlaintext.length,
-      tableCounts,
-    },
-    storage: {
-      filename: s3Filename,
-      sha256: sha256Hex(s3Encrypted),
-      encryptedBytes: s3Encrypted.length,
-      plaintextBytes: s3Plaintext.length,
-      objectCount: s3Bundle.objects.length,
-    },
-  });
+    assertProductionBackupCredentials({
+      nodeEnv,
+      databaseUrl,
+      s3Endpoint,
+      s3AccessKeyId,
+      s3SecretAccessKey,
+    });
 
-  const manifestFilename = `manifest-${stamp}.json`;
-  const manifestPath = path.join(backupDir, manifestFilename);
-  const manifestBuffer = Buffer.from(JSON.stringify(manifest, null, 2), 'utf8');
-  await writeFile(manifestPath, manifestBuffer);
+    await mkdir(backupDir, { recursive: true });
 
-  let offsiteUploadedKeys: string[] = [];
-  if (offsiteConfig) {
-    offsiteUploadedKeys = await uploadEncryptedArtifactsOffsite(offsiteConfig, [
-      { filename: pgFilename, body: pgEncrypted, contentType: 'application/octet-stream' },
-      { filename: s3Filename, body: s3Encrypted, contentType: 'application/octet-stream' },
-      { filename: manifestFilename, body: manifestBuffer, contentType: 'application/json' },
-    ]);
-  }
+    const now = new Date();
+    const stamp = now.toISOString().replace(/[:.]/g, '-');
 
-  const pruned = await pruneExpiredBackups(backupDir, retentionDays, now);
+    const sourcePool = new Pool({ connectionString: databaseUrl });
+    let tableCounts: Record<string, number>;
+    let pgPlaintext: Buffer;
+    try {
+      tableCounts = await queryAllTrackedTableCounts(sourcePool);
+      pgPlaintext = await dumpPostgresSql(databaseUrl, dockerContainer);
+    } finally {
+      await sourcePool.end();
+    }
 
-  console.log(
-    JSON.stringify(
-      {
-        status: 'ok',
-        manifestPath,
-        createdAt: manifest.createdAt,
-        expiresAt: manifest.expiresAt,
-        retentionDays,
-        databaseEncryptedBytes: manifest.database.encryptedBytes,
-        sourceTableCounts: tableCounts,
-        storageObjectCount: manifest.storage.objectCount,
-        storageEncryptedBytes: manifest.storage.encryptedBytes,
-        offsiteUploaded: offsiteUploadedKeys.length > 0,
-        offsiteUploadedKeys,
-        prunedManifestsCount: pruned.prunedManifests.length,
+    const pgEncrypted = encryptBackupBuffer(pgPlaintext, key);
+    const pgFilename = `pg-${stamp}.sql.enc`;
+    await writeFile(path.join(backupDir, pgFilename), pgEncrypted);
+
+    const s3Bundle = await exportPrivateS3Bucket({
+      endpoint: s3Endpoint,
+      region: s3Region,
+      bucket: s3Bucket,
+      accessKeyId: s3AccessKeyId,
+      secretAccessKey: s3SecretAccessKey,
+    });
+    const s3Plaintext = encodeStorageBackupBundle(s3Bundle);
+    const s3Encrypted = encryptBackupBuffer(s3Plaintext, key);
+    const s3Filename = `s3-${stamp}.bundle.enc`;
+    await writeFile(path.join(backupDir, s3Filename), s3Encrypted);
+
+    const manifest: BackupManifest = backupManifestSchema.parse({
+      version: 1,
+      createdAt: now.toISOString(),
+      retentionDays,
+      expiresAt: new Date(now.getTime() + retentionDays * 24 * 60 * 60 * 1000).toISOString(),
+      algorithm: 'aes-256-gcm',
+      database: {
+        filename: pgFilename,
+        sha256: sha256Hex(pgEncrypted),
+        encryptedBytes: pgEncrypted.length,
+        plaintextBytes: pgPlaintext.length,
+        tableCounts,
       },
-      null,
-      2,
-    ),
-  );
+      storage: {
+        filename: s3Filename,
+        sha256: sha256Hex(s3Encrypted),
+        encryptedBytes: s3Encrypted.length,
+        plaintextBytes: s3Plaintext.length,
+        objectCount: s3Bundle.objects.length,
+      },
+    });
+
+    const manifestFilename = `manifest-${stamp}.json`;
+    const manifestPath = path.join(backupDir, manifestFilename);
+    const manifestBuffer = Buffer.from(JSON.stringify(manifest, null, 2), 'utf8');
+    await writeFile(manifestPath, manifestBuffer);
+
+    let offsiteUploadedKeys: string[] = [];
+    if (offsiteConfig) {
+      offsiteUploadedKeys = await uploadEncryptedArtifactsOffsite(offsiteConfig, [
+        { filename: pgFilename, body: pgEncrypted, contentType: 'application/octet-stream' },
+        { filename: s3Filename, body: s3Encrypted, contentType: 'application/octet-stream' },
+        { filename: manifestFilename, body: manifestBuffer, contentType: 'application/json' },
+      ]);
+    }
+
+    const pruned = await pruneExpiredBackups(backupDir, retentionDays, now);
+    const durationMs = Date.now() - startedAtMs;
+
+    const heartbeatSent = await monitor.notifySuccess({
+      durationMs,
+      storageObjectCount: manifest.storage.objectCount,
+      offsiteUploaded: offsiteUploadedKeys.length > 0,
+    });
+
+    console.log(
+      JSON.stringify(
+        {
+          status: 'ok',
+          manifestPath,
+          createdAt: manifest.createdAt,
+          expiresAt: manifest.expiresAt,
+          retentionDays,
+          durationMs,
+          databaseEncryptedBytes: manifest.database.encryptedBytes,
+          sourceTableCounts: tableCounts,
+          storageObjectCount: manifest.storage.objectCount,
+          storageEncryptedBytes: manifest.storage.encryptedBytes,
+          offsiteUploaded: offsiteUploadedKeys.length > 0,
+          offsiteUploadedKeys,
+          prunedManifestsCount: pruned.prunedManifests.length,
+          heartbeatSent,
+        },
+        null,
+        2,
+      ),
+    );
+  } catch (error) {
+    await monitor.notifyFailure(error);
+    throw error;
+  }
 }
 
 main().catch((error) => {
-  console.error('Encrypted backup failed:', error instanceof Error ? error.message : String(error));
+  const safe = sanitizeErrorSummary(error);
+  console.error('Encrypted backup failed:', `${safe.name}: ${safe.message}`);
   process.exit(1);
 });

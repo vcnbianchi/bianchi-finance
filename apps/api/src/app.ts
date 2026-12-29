@@ -15,6 +15,7 @@ import * as schema from './db/schema.js';
 import { InMemoryEmailSender, type EmailSenderPort } from './modules/auth/index.js';
 import type { DocumentExtractorPort } from './modules/import-batches/index.js';
 import type { FileStoragePort } from './modules/imported-documents/index.js';
+import { NoopObservabilityService, type ObservabilityPort } from './shared/application/ports/observabilityPort.js';
 import { GlobalExceptionFilter } from './shared/presentation/filters/globalExceptionFilter.js';
 
 export interface BuildAppOptions {
@@ -22,6 +23,7 @@ export interface BuildAppOptions {
   fileStorage?: FileStoragePort;
   documentExtractor?: DocumentExtractorPort;
   emailSender?: EmailSenderPort;
+  observability?: ObservabilityPort;
   logLevel?: string;
   logStream?: NodeJS.WritableStream;
   isProduction?: boolean;
@@ -105,7 +107,7 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
     },
   });
 
-  app.useGlobalFilters(new GlobalExceptionFilter());
+  app.useGlobalFilters(new GlobalExceptionFilter(options.observability ?? new NoopObservabilityService()));
 
   await app.init();
   const fastify = app.getHttpAdapter().getInstance();

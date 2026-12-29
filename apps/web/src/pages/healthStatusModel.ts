@@ -5,6 +5,8 @@ export interface HealthViewModel {
   apiHealthy: boolean;
   dbLabel: string;
   dbHealthy: boolean;
+  storageLabel: string;
+  storageHealthy: boolean;
   checkedAtLabel: string;
 }
 
@@ -41,6 +43,8 @@ export function mapHealthToViewModel(
       apiHealthy: true,
       dbLabel: 'Verificando...',
       dbHealthy: true,
+      storageLabel: 'Verificando...',
+      storageHealthy: true,
       checkedAtLabel: 'Verificando...',
     };
   }
@@ -51,18 +55,23 @@ export function mapHealthToViewModel(
       apiHealthy: false,
       dbLabel: 'Desconectado',
       dbHealthy: false,
+      storageLabel: 'Desconectado',
+      storageHealthy: false,
       checkedAtLabel: formatCheckedAtPtBr(new Date().toISOString()),
     };
   }
 
   const apiHealthy = health.status === 'ok';
   const dbHealthy = health.dependencies.database === 'up';
+  const storageHealthy = health.dependencies.storage === 'up';
 
   return {
     apiLabel: apiHealthy ? 'Operacional' : 'Degradado',
     apiHealthy,
     dbLabel: dbHealthy ? 'Conectado' : 'Desconectado',
     dbHealthy,
+    storageLabel: storageHealthy ? 'Conectado' : 'Desconectado',
+    storageHealthy,
     checkedAtLabel: formatCheckedAtPtBr(health.timestamp),
   };
 }

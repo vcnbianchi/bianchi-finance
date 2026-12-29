@@ -115,7 +115,7 @@ O desenvolvimento do Bianchi Finance é conduzido com apoio de agentes de IA, ma
 - [`docs/SECURITY.md`](./docs/SECURITY.md): análise de ameaças, matriz de permissões, checklist de segurança e riscos residuais.
 - [`docs/SELF_HOSTING.md`](./docs/SELF_HOSTING.md): análise técnica e guia completo de operação self-hosted.
 - [`docs/OPERATIONS_BACKUP.md`](./docs/OPERATIONS_BACKUP.md): operação de backups criptografados e verificação de restauração.
-- `docs/adr/`: registros de decisões arquiteturais (*Architecture Decision Records*, `0001`–`0010`).
+- `docs/adr/`: registros de decisões arquiteturais (*Architecture Decision Records*, `0001`–`0011`).
 - `docs/agents/`: convenções do rastreador no GitHub Issues, rótulos de triagem e documentação de domínio.
 
 ## Licença

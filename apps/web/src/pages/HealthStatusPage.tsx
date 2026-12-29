@@ -284,6 +284,15 @@ export function HealthStatusPage() {
                   {vm.dbLabel}
                 </span>
               </div>
+
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>Armazenamento de Documentos (S3 / MinIO)</span>
+                <span
+                  className={mergeClasses(styles.badge, vm.storageHealthy ? styles.badgeSuccess : styles.badgeDanger)}
+                >
+                  {vm.storageLabel}
+                </span>
+              </div>
             </div>
 
             <div className={styles.footer}>

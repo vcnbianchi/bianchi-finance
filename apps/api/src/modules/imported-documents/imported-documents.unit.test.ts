@@ -59,4 +59,39 @@ describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
 
     storage.destroy();
   });
+
+  it('checks S3/MinIO health without creating buckets, treating 200 and 404/NoSuchBucket as reachable and auth/network failures as down', async () => {
+    const storage = new S3FileStorage({
+      endpoint: 'http://127.0.0.1:9000',
+      region: 'us-east-1',
+      bucket: 'test-bucket',
+      accessKeyId: 'test',
+      secretAccessKey: 'test',
+    });
+
+    const client = (storage as unknown as { client: { send: (...args: unknown[]) => Promise<unknown> } }).client;
+
+    vi.spyOn(client, 'send').mockResolvedValueOnce({});
+    expect(await storage.checkHealth()).toBe(true);
+
+    // Clean install before first PDF upload: S3/MinIO responded validly with 404/NoSuchBucket
+    vi.spyOn(client, 'send').mockRejectedValueOnce({
+      name: 'NotFound',
+      $metadata: { httpStatusCode: 404 },
+    });
+    expect(await storage.checkHealth()).toBe(true);
+
+    // Invalid credentials (403) must report unhealthy
+    vi.spyOn(client, 'send').mockRejectedValueOnce({
+      name: 'Forbidden',
+      $metadata: { httpStatusCode: 403 },
+    });
+    expect(await storage.checkHealth()).toBe(false);
+
+    // Network/timeout failure must report unhealthy without throwing
+    vi.spyOn(client, 'send').mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    expect(await storage.checkHealth()).toBe(false);
+
+    storage.destroy();
+  });
 });

@@ -21,11 +21,28 @@ export function createDatabaseClient(connectionString: string): DatabaseClient {
   };
 }
 
-export async function checkDatabaseConnection(pool: Pool): Promise<boolean> {
+const DB_HEALTHCHECK_TIMEOUT_MS = 3_000;
+
+export async function checkDatabaseConnection(
+  pool: Pool,
+  timeoutMs: number = DB_HEALTHCHECK_TIMEOUT_MS,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await pool.query('SELECT 1');
-    return true;
+    const queryPromise = pool.query('SELECT 1').then(
+      () => true,
+      () => false,
+    );
+    const timeoutPromise = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+      timer.unref?.();
+    });
+    return await Promise.race([queryPromise, timeoutPromise]);
   } catch {
     return false;
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }

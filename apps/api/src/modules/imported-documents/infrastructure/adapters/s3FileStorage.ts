@@ -80,6 +80,8 @@ function toStorageUnavailableError(error: unknown): ExternalServiceError {
   );
 }
 
+const STORAGE_HEALTHCHECK_TIMEOUT_MS = 3_000;
+
 export class S3FileStorage implements FileStoragePort {
   private readonly client: S3Client;
   private readonly bucket: string;
@@ -201,6 +203,19 @@ export class S3FileStorage implements FileStoragePort {
         return false;
       }
       throw toStorageUnavailableError(error);
+    }
+  }
+
+  public async checkHealth(timeoutMs: number = STORAGE_HEALTHCHECK_TIMEOUT_MS): Promise<boolean> {
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }), {
+        abortSignal: AbortSignal.timeout(timeoutMs),
+      });
+      return true;
+    } catch (error) {
+      // A clean installation before the first PDF upload has no bucket yet; 404/NoSuchBucket proves
+      // S3/MinIO is reachable and accepted our credentials without side-effecting bucket creation.
+      return isNotFoundError(error);
     }
   }
 

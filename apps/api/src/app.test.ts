@@ -5,6 +5,8 @@ import { buildApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { isPrivateInternalEndpoint, parseTrustProxyConfig } from './config/networkUtils.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from './modules/audit/index.js';
+import type { FileStoragePort } from './modules/imported-documents/index.js';
+import type { ObservabilityPort, ServerErrorReportInput } from './shared/application/ports/observabilityPort.js';
 import { ERROR_CODES } from './shared/domain/errors/domainError.js';
 
 function createFakePool(healthy: boolean): Pool {
@@ -18,10 +20,26 @@ function createFakePool(healthy: boolean): Pool {
   } as unknown as Pool;
 }
 
+function createFakeStorage(healthy: boolean, mode: 'boolean' | 'throw' = 'boolean'): FileStoragePort {
+  return {
+    putObject: async () => undefined,
+    getObject: async () => null,
+    deleteObject: async () => undefined,
+    objectExists: async () => false,
+    checkHealth: async () => {
+      if (!healthy && mode === 'throw') {
+        throw new Error('http://minio-secret-user:minio-secret-pass@minio:9000 unreachable');
+      }
+      return healthy;
+    },
+  };
+}
+
 describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation, AuditModule, logger redaction)', () => {
   it('serves GET /health via NestJS HealthController with Helmet security headers and wires AuditModule DI', async () => {
     const app = await buildApp({
       pool: createFakePool(true),
+      fileStorage: createFakeStorage(true),
       logLevel: 'silent',
     });
 
@@ -37,7 +55,7 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
     expect(response.json()).toMatchObject({
       status: 'ok',
       service: 'bianchi-finance-api',
-      dependencies: { database: 'up' },
+      dependencies: { database: 'up', storage: 'up' },
     });
     expect(typeof auditPort.record).toBe('function');
   });
@@ -45,6 +63,7 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
   it('returns 503 degraded on GET /health without leaking credentials when DB query fails', async () => {
     const app = await buildApp({
       pool: createFakePool(false),
+      fileStorage: createFakeStorage(true),
       logLevel: 'silent',
     });
 
@@ -56,7 +75,26 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
     expect(response.body).not.toContain('stack');
     expect(response.json()).toMatchObject({
       status: 'degraded',
-      dependencies: { database: 'down' },
+      dependencies: { database: 'down', storage: 'up' },
+    });
+  });
+
+  it('returns 503 degraded on GET /health without leaking credentials when S3/MinIO storage fails', async () => {
+    const app = await buildApp({
+      pool: createFakePool(true),
+      fileStorage: createFakeStorage(false, 'throw'),
+      logLevel: 'silent',
+    });
+
+    const response = await app.inject({ method: 'GET', url: '/health' });
+    await app.close();
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body).not.toContain('minio-secret-pass');
+    expect(response.body).not.toContain('stack');
+    expect(response.json()).toMatchObject({
+      status: 'degraded',
+      dependencies: { database: 'up', storage: 'down' },
     });
   });
 
@@ -163,5 +201,91 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
       }),
     ).toThrow(/HTTPS/);
+
+    // Observability env validation in production (#17): HTTPS or internal endpoints allowed; public HTTP rejected
+    const prodObs = loadEnv({
+      NODE_ENV: 'production',
+      WEB_ORIGIN: 'https://finance.example.com',
+      TRUST_PROXY: '1',
+      DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
+      S3_ENDPOINT: 'http://minio:9000',
+      S3_ACCESS_KEY_ID: 'prod_minio_key',
+      S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+      ALERT_WEBHOOK_URL: 'http://ntfy:80/bianchi-alerts',
+      ALERT_WEBHOOK_FORMAT: 'ntfy',
+      ALERT_COOLDOWN_MS: '120000',
+      HEALTH_MONITOR_INTERVAL_MS: '30000',
+      SENTRY_DSN: 'https://public@o123.ingest.sentry.io/456',
+    });
+    expect(prodObs.ALERT_WEBHOOK_FORMAT).toBe('ntfy');
+    expect(prodObs.ALERT_COOLDOWN_MS).toBe(120_000);
+    expect(prodObs.HEALTH_MONITOR_INTERVAL_MS).toBe(30_000);
+    expect(prodObs.SENTRY_DSN).toBe('https://public@o123.ingest.sentry.io/456');
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://finance.example.com',
+        TRUST_PROXY: '1',
+        DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
+        S3_ENDPOINT: 'http://minio:9000',
+        S3_ACCESS_KEY_ID: 'prod_minio_key',
+        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        ALERT_WEBHOOK_URL: 'http://alerts.public.example.com/hook',
+      }),
+    ).toThrow(/ALERT_WEBHOOK_URL.*HTTPS/);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://finance.example.com',
+        TRUST_PROXY: '1',
+        DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
+        S3_ENDPOINT: 'http://minio:9000',
+        S3_ACCESS_KEY_ID: 'prod_minio_key',
+        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        SENTRY_DSN: 'http://public@sentry.public.example.com/1',
+      }),
+    ).toThrow(/SENTRY_DSN.*HTTPS/);
+  });
+
+  it('reports unhandled 5xx errors to ObservabilityPort while ignoring 4xx client errors (#17)', async () => {
+    const reported: ServerErrorReportInput[] = [];
+    const observability: ObservabilityPort = {
+      notifyAlert: async () => undefined,
+      reportServerError: async (input) => {
+        reported.push(input);
+      },
+    };
+
+    const app = await buildApp({
+      pool: createFakePool(false),
+      fileStorage: createFakeStorage(true),
+      observability,
+      logLevel: 'silent',
+    });
+
+    // 404 client error must NOT trigger server error observability
+    const notFound = await app.inject({ method: 'GET', url: '/unknown-route?search=secret' });
+    expect(notFound.statusCode).toBe(404);
+    expect(reported).toHaveLength(0);
+
+    // 500 server error (failing DB query on login) MUST trigger observability with stripped query path
+    const serverError = await app.inject({
+      method: 'POST',
+      url: '/auth/login?debug=sensitive',
+      payload: { email: 'alice@example.com', password: 'SenhaSuperSegura123!' },
+    });
+    await app.close();
+
+    expect(serverError.statusCode).toBe(500);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({
+      statusCode: 500,
+      errorCode: ERROR_CODES.INTERNAL_ERROR,
+      method: 'POST',
+      path: '/auth/login',
+    });
+    expect(typeof reported[0]?.requestId).toBe('string');
   });
 });

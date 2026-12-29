@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { buildApp } from './app.js';
 import { loadEnv } from './config/env.js';
-import { createDatabaseClient } from './db/client.js';
+import { checkDatabaseConnection, createDatabaseClient } from './db/client.js';
 import {
   CleanupExpiredAuthDataUseCase,
   NoopEmailSender,
@@ -9,6 +9,9 @@ import {
   type EmailSenderPort,
 } from './modules/auth/index.js';
 import { CleanupAbandonedImportBatchesUseCase } from './modules/import-batches/index.js';
+import { FILE_STORAGE_PORT, type FileStoragePort } from './modules/imported-documents/index.js';
+import { DependencyHealthMonitor } from './shared/infrastructure/observability/dependencyHealthMonitor.js';
+import { createObservabilityFromEnv } from './shared/infrastructure/observability/observabilityService.js';
 
 const ABANDONED_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours (DP-03)
 const AUTH_CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // 1 hour (ADR-0010)
@@ -32,10 +35,19 @@ async function bootstrap(): Promise<void> {
   const env = loadEnv();
   const { pool } = createDatabaseClient(env.DATABASE_URL);
   const emailSender = createEmailSenderFromEnv(env);
+  let appLogger: { warn: (obj: unknown, msg: string) => void } | null = null;
+
+  const observability = createObservabilityFromEnv(env, {
+    service: 'bianchi-finance-api',
+    onDeliveryError: (error) => {
+      appLogger?.warn({ err: error }, 'Operational alert webhook delivery failed');
+    },
+  });
 
   const app = await buildApp({
     pool,
     emailSender,
+    observability,
     logLevel: env.LOG_LEVEL,
     isProduction: env.NODE_ENV === 'production',
     allowedOrigin: env.WEB_ORIGIN,
@@ -45,9 +57,29 @@ async function bootstrap(): Promise<void> {
     authRateLimitMax: env.AUTH_RATE_LIMIT_MAX ?? (env.NODE_ENV === 'test' ? 100 : undefined),
     authRateLimitWindowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
   });
+  appLogger = app.log;
 
   const cleanupAbandoned = app.get(CleanupAbandonedImportBatchesUseCase);
   const cleanupAuthData = app.get(CleanupExpiredAuthDataUseCase);
+  const fileStorage = app.get<FileStoragePort>(FILE_STORAGE_PORT);
+
+  const healthMonitor = new DependencyHealthMonitor({
+    checkDependencies: async () => {
+      const [database, storage] = await Promise.all([
+        checkDatabaseConnection(pool),
+        fileStorage.checkHealth ? fileStorage.checkHealth().catch(() => false) : Promise.resolve(true),
+      ]);
+      return { database, storage };
+    },
+    observability,
+    onTransitionLog: (level, dependency, healthy) => {
+      if (level === 'error') {
+        app.log.error({ dependency, status: 'down' }, 'Critical dependency became unhealthy');
+      } else {
+        app.log.info({ dependency, status: healthy ? 'up' : 'down' }, 'Critical dependency recovered');
+      }
+    },
+  });
 
   const runAbandonedCleanup = () => {
     void cleanupAbandoned.execute().catch((error) => {
@@ -61,17 +93,31 @@ async function bootstrap(): Promise<void> {
     });
   };
 
+  const runHealthMonitorCheck = () => {
+    void healthMonitor.checkOnce().catch((error) => {
+      app.log.warn({ err: error }, 'Periodic dependency health check failed');
+    });
+  };
+
   const cleanupTimer = setInterval(runAbandonedCleanup, ABANDONED_CLEANUP_INTERVAL_MS);
   cleanupTimer.unref();
 
   const authCleanupTimer = setInterval(runAuthCleanup, AUTH_CLEANUP_INTERVAL_MS);
   authCleanupTimer.unref();
 
+  const healthMonitorTimer =
+    env.HEALTH_MONITOR_INTERVAL_MS > 0 ? setInterval(runHealthMonitorCheck, env.HEALTH_MONITOR_INTERVAL_MS) : null;
+  healthMonitorTimer?.unref();
+
   const shutdown = async () => {
     clearInterval(cleanupTimer);
     clearInterval(authCleanupTimer);
+    if (healthMonitorTimer) {
+      clearInterval(healthMonitorTimer);
+    }
     await app.close();
     await pool.end();
+    await observability.close(3_000);
     process.exit(0);
   };
 
@@ -82,12 +128,25 @@ async function bootstrap(): Promise<void> {
     await app.listen(env.API_PORT, env.API_HOST);
     runAbandonedCleanup();
     runAuthCleanup();
+    if (env.HEALTH_MONITOR_INTERVAL_MS > 0) {
+      runHealthMonitorCheck();
+    }
   } catch (error) {
     clearInterval(cleanupTimer);
     clearInterval(authCleanupTimer);
+    if (healthMonitorTimer) {
+      clearInterval(healthMonitorTimer);
+    }
     app.log.fatal({ err: error }, 'Failed to start Bianchi Finance NestJS API');
+    await observability.reportServerError({
+      error,
+      errorCode: 'INTERNAL_ERROR',
+      statusCode: 500,
+      component: 'bootstrap',
+    });
     await app.close();
     await pool.end();
+    await observability.close(3_000);
     process.exit(1);
   }
 }

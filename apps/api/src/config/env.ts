@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WEBHOOK_ALERT_FORMATS } from '../shared/infrastructure/observability/webhookAlertSender.js';
 import { isPrivateInternalEndpoint, parseTrustProxyConfig, type FastifyTrustProxyValue } from './networkUtils.js';
 
 const optionalTrimmedString = z.preprocess(
@@ -6,10 +7,26 @@ const optionalTrimmedString = z.preprocess(
   z.string().trim().min(1).optional(),
 );
 
+const optionalUrlSchema = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().url().optional(),
+);
+
 const optionalSseSchema = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
   z.enum(['AES256', 'aws:kms']).optional(),
 );
+
+const optionalWebhookFormatSchema = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.enum(WEBHOOK_ALERT_FORMATS).default('auto'),
+);
+
+const optionalNonNegativeIntSchema = (defaultValue: number, maxValue: number) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.coerce.number().int().min(0).max(maxValue).default(defaultValue),
+  );
 
 const optionalBooleanSchema = z.preprocess((value) => {
   if (typeof value === 'boolean') return value;
@@ -49,6 +66,14 @@ const envSchema = z
     S3_ACCESS_KEY_ID: z.string().min(1).default('bianchi_minio'),
     S3_SECRET_ACCESS_KEY: z.string().min(1).default('change_me_local_minio_only'),
     S3_SERVER_SIDE_ENCRYPTION: optionalSseSchema,
+    ALERT_WEBHOOK_URL: optionalUrlSchema,
+    ALERT_WEBHOOK_FORMAT: optionalWebhookFormatSchema,
+    ALERT_WEBHOOK_TOKEN: optionalTrimmedString,
+    ALERT_COOLDOWN_MS: optionalNonNegativeIntSchema(300_000, 86_400_000),
+    HEALTH_MONITOR_INTERVAL_MS: optionalNonNegativeIntSchema(60_000, 86_400_000),
+    SENTRY_DSN: optionalUrlSchema,
+    SENTRY_ENVIRONMENT: optionalTrimmedString,
+    SENTRY_RELEASE: optionalTrimmedString,
   })
   .superRefine((env, ctx) => {
     const isProduction = env.NODE_ENV === 'production';
@@ -106,6 +131,28 @@ const envSchema = z
         code: 'custom',
         path: ['S3_SECRET_ACCESS_KEY'],
         message: 'S3_SECRET_ACCESS_KEY must not use the local development default in production.',
+      });
+    }
+
+    if (
+      env.ALERT_WEBHOOK_URL &&
+      !env.ALERT_WEBHOOK_URL.startsWith('https://') &&
+      !isPrivateInternalEndpoint(env.ALERT_WEBHOOK_URL)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ALERT_WEBHOOK_URL'],
+        message:
+          'ALERT_WEBHOOK_URL must use HTTPS (TLS) in production unless pointing to a private/internal network endpoint.',
+      });
+    }
+
+    if (env.SENTRY_DSN && !env.SENTRY_DSN.startsWith('https://') && !isPrivateInternalEndpoint(env.SENTRY_DSN)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SENTRY_DSN'],
+        message:
+          'SENTRY_DSN must use HTTPS (TLS) in production unless pointing to a private/internal network endpoint.',
       });
     }
   });
