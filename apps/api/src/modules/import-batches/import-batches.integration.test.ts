@@ -17,7 +17,7 @@ import {
   createTestDatabasePools,
   registerTestUser,
 } from '../../test/testHelpers.js';
-import { createS3FileStorageFromEnv } from '../imported-documents/index.js';
+import { createObjectStorageFileStorageFromEnv } from '../imported-documents/index.js';
 import { CleanupAbandonedImportBatchesUseCase, type DocumentExtractorPort } from './index.js';
 
 async function waitForBatchSettled(
@@ -44,11 +44,11 @@ async function waitForBatchSettled(
 }
 
 const env = loadEnv();
-const TEST_S3_BUCKET = 'bianchi-finance-documents-test';
+const TEST_OBJECT_STORAGE_BUCKET = process.env.TEST_OBJECT_STORAGE_BUCKET ?? 'bianchi-finance-documents-test';
 
 describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Integration (CA-03, SEC-05..SEC-08, DP-03)', () => {
   const { adminPool: pool, appPool, appDatabaseUrl, close } = createTestDatabasePools();
-  const fileStorage = createS3FileStorageFromEnv(env, { bucket: TEST_S3_BUCKET });
+  const fileStorage = createObjectStorageFileStorageFromEnv(env, { bucket: TEST_OBJECT_STORAGE_BUCKET });
   const uploadedKeysToCleanup = new Set<string>();
 
   beforeAll(async () => {

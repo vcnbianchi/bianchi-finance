@@ -5,7 +5,7 @@ const testDatabaseUrl =
   process.env.TEST_DATABASE_URL ??
   'postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test';
 
-const testS3Bucket = process.env.TEST_S3_BUCKET ?? 'bianchi-finance-documents-test';
+const testObjectStorageBucket = process.env.TEST_OBJECT_STORAGE_BUCKET ?? 'bianchi-finance-documents-test';
 
 export default defineConfig({
   testDir: './e2e',
@@ -52,11 +52,11 @@ export default defineConfig({
         LOG_LEVEL: 'warn',
         DATABASE_URL: testDatabaseUrl,
         ENFORCE_RLS_RUNTIME_ROLE: 'true',
-        S3_ENDPOINT: process.env.S3_ENDPOINT ?? 'http://localhost:9000',
-        S3_REGION: process.env.S3_REGION ?? 'us-east-1',
-        S3_BUCKET: testS3Bucket,
-        S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID ?? 'bianchi_minio',
-        S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY ?? 'change_me_local_minio_only',
+        OBJECT_STORAGE_ENDPOINT: process.env.OBJECT_STORAGE_ENDPOINT ?? 'http://localhost:9000',
+        OBJECT_STORAGE_REGION: process.env.OBJECT_STORAGE_REGION ?? 'us-east-1',
+        OBJECT_STORAGE_BUCKET: testObjectStorageBucket,
+        OBJECT_STORAGE_ACCESS_KEY_ID: process.env.OBJECT_STORAGE_ACCESS_KEY_ID ?? 'bianchi_minio',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY ?? 'change_me_local_minio_only',
       },
     },
     {

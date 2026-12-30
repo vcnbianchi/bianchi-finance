@@ -21,7 +21,7 @@ import {
 } from '../application/use-cases/importedDocumentUseCases.js';
 import type { ImportedDocumentRepository } from '../domain/repositories/importedDocumentRepository.js';
 import { ImportedDocumentsController } from '../presentation/controllers/importedDocuments.controller.js';
-import { createS3FileStorageFromEnv } from './adapters/s3FileStorage.js';
+import { createObjectStorageFileStorageFromEnv } from './adapters/objectStorageFileStorage.js';
 import { ImportedDocumentsEventSubscriber } from './importedDocumentsEventSubscriber.js';
 import { FILE_STORAGE_PORT, IMPORTED_DOCUMENT_PORT, IMPORTED_DOCUMENT_REPOSITORY } from './importedDocumentsTokens.js';
 import { DrizzleImportedDocumentRepository } from './repositories/drizzleImportedDocumentRepository.js';
@@ -48,7 +48,7 @@ export class ImportedDocumentsModule implements OnModuleDestroy {
 
   public static forRoot(options: ImportedDocumentsModuleOptions = {}): DynamicModule {
     const ownsFileStorage = !options.fileStorage;
-    const fileStorage = options.fileStorage ?? createS3FileStorageFromEnv(loadEnv());
+    const fileStorage = options.fileStorage ?? createObjectStorageFileStorageFromEnv(loadEnv());
 
     return {
       module: ImportedDocumentsModule,

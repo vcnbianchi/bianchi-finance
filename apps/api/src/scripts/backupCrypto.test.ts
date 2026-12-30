@@ -92,18 +92,28 @@ describe('Backup Encryption, Binary S3 Bundle & DP-05 Retention (TASK-014)', () 
       assertProductionBackupCredentials({
         nodeEnv: 'production',
         databaseUrl: 'postgresql://prod:strongpass@db.internal:5432/bianchi_finance',
-        s3Endpoint: 'http://s3.public.example.com:9000',
+        objectStorageEndpoint: 'http://storage.public.example.com:9000',
       }),
-    ).toThrow(/HTTPS/);
+    ).toThrow(/HTTPS.*OBJECT_STORAGE_ENDPOINT/);
 
-    // Internal Docker Compose MinIO endpoint over HTTP is allowed in production (ADR-0009)
     expect(() =>
       assertProductionBackupCredentials({
         nodeEnv: 'production',
         databaseUrl: 'postgresql://prod:strongpass@postgres:5432/bianchi_finance',
-        s3Endpoint: 'http://minio:9000',
-        s3AccessKeyId: 'prod_minio_user',
-        s3SecretAccessKey: 'StrongMinioSecret123!',
+        objectStorageEndpoint: 'http://minio:9000',
+        objectStorageAccessKeyId: 'bianchi_minio',
+        objectStorageSecretAccessKey: 'StrongMinioSecret123!',
+      }),
+    ).toThrow(/OBJECT_STORAGE_ACCESS_KEY_ID/);
+
+    // Internal Docker Compose MinIO endpoint over HTTP is allowed in production (ADR-0009 / Issue #37)
+    expect(() =>
+      assertProductionBackupCredentials({
+        nodeEnv: 'production',
+        databaseUrl: 'postgresql://prod:strongpass@postgres:5432/bianchi_finance',
+        objectStorageEndpoint: 'http://minio:9000',
+        objectStorageAccessKeyId: 'prod_minio_user',
+        objectStorageSecretAccessKey: 'StrongMinioSecret123!',
       }),
     ).not.toThrow();
 
@@ -142,14 +152,14 @@ describe('Backup Encryption, Binary S3 Bundle & DP-05 Retention (TASK-014)', () 
     });
   });
 
-  it('prunes backups older than 30 days while preserving backups inside the retention window (DP-05)', async () => {
+  it('prunes both legacy s3-*.bundle.enc and new storage-*.bundle.enc backups older than 30 days while preserving recent ones (DP-05, #37)', async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), 'bianchi-backup-retention-'));
     try {
       const now = new Date('2026-12-23T12:00:00.000Z');
       const oldDate = new Date(now.getTime() - 31 * 24 * 60 * 60 * 1000);
       const recentDate = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000);
 
-      const makeManifest = (stamp: string, createdAt: Date): BackupManifest => ({
+      const makeManifest = (stamp: string, createdAt: Date, storagePrefix: 's3' | 'storage'): BackupManifest => ({
         version: 1,
         createdAt: createdAt.toISOString(),
         retentionDays: DEFAULT_BACKUP_RETENTION_DAYS,
@@ -163,7 +173,7 @@ describe('Backup Encryption, Binary S3 Bundle & DP-05 Retention (TASK-014)', () 
           tableCounts: { users: 1 },
         },
         storage: {
-          filename: `s3-${stamp}.bundle.enc`,
+          filename: `${storagePrefix}-${stamp}.bundle.enc`,
           sha256: sha256Hex(Buffer.from(stamp)),
           encryptedBytes: 100,
           plaintextBytes: 60,
@@ -171,22 +181,22 @@ describe('Backup Encryption, Binary S3 Bundle & DP-05 Retention (TASK-014)', () 
         },
       });
 
-      const oldManifest = makeManifest('old', oldDate);
-      const recentManifest = makeManifest('recent', recentDate);
+      const oldLegacyManifest = makeManifest('old-legacy', oldDate, 's3');
+      const recentManifest = makeManifest('recent', recentDate, 'storage');
 
-      await writeFile(path.join(tempDir, 'pg-old.sql.enc'), 'old-pg');
-      await writeFile(path.join(tempDir, 's3-old.bundle.enc'), 'old-s3');
-      await writeFile(path.join(tempDir, 'manifest-old.json'), JSON.stringify(oldManifest, null, 2));
+      await writeFile(path.join(tempDir, 'pg-old-legacy.sql.enc'), 'old-pg');
+      await writeFile(path.join(tempDir, 's3-old-legacy.bundle.enc'), 'old-s3');
+      await writeFile(path.join(tempDir, 'manifest-old-legacy.json'), JSON.stringify(oldLegacyManifest, null, 2));
 
       await writeFile(path.join(tempDir, 'pg-recent.sql.enc'), 'recent-pg');
-      await writeFile(path.join(tempDir, 's3-recent.bundle.enc'), 'recent-s3');
+      await writeFile(path.join(tempDir, 'storage-recent.bundle.enc'), 'recent-storage');
       await writeFile(path.join(tempDir, 'manifest-recent.json'), JSON.stringify(recentManifest, null, 2));
 
       const result = await pruneExpiredBackups(tempDir, DEFAULT_BACKUP_RETENTION_DAYS, now);
-      expect(result.prunedManifests).toEqual(['manifest-old.json']);
+      expect(result.prunedManifests).toEqual(['manifest-old-legacy.json']);
 
       const remaining = (await readdir(tempDir)).sort();
-      expect(remaining).toEqual(['manifest-recent.json', 'pg-recent.sql.enc', 's3-recent.bundle.enc']);
+      expect(remaining).toEqual(['manifest-recent.json', 'pg-recent.sql.enc', 'storage-recent.bundle.enc']);
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }

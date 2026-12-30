@@ -10,10 +10,10 @@ export {
   type ImportedDocumentDeletedPayload,
 } from './domain/events/importedDocumentEvents.js';
 export {
-  S3FileStorage,
-  createS3FileStorageFromEnv,
-  type S3FileStorageConfig,
-} from './infrastructure/adapters/s3FileStorage.js';
+  ObjectStorageFileStorage,
+  createObjectStorageFileStorageFromEnv,
+  type ObjectStorageFileStorageConfig,
+} from './infrastructure/adapters/objectStorageFileStorage.js';
 export {
   ImportedDocumentsModule,
   type ImportedDocumentsModuleOptions,

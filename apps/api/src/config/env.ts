@@ -78,12 +78,12 @@ const envSchema = z
     DATABASE_APP_USER: optionalTrimmedString,
     DATABASE_APP_PASSWORD: optionalTrimmedString,
     ENFORCE_RLS_RUNTIME_ROLE: optionalBooleanSchema,
-    S3_ENDPOINT: z.string().url().default('http://localhost:9000'),
-    S3_REGION: z.string().min(1).default('us-east-1'),
-    S3_BUCKET: z.string().min(1).default('bianchi-finance-documents'),
-    S3_ACCESS_KEY_ID: z.string().min(1).default('bianchi_minio'),
-    S3_SECRET_ACCESS_KEY: z.string().min(1).default('change_me_local_minio_only'),
-    S3_SERVER_SIDE_ENCRYPTION: optionalSseSchema,
+    OBJECT_STORAGE_ENDPOINT: z.string().url().default('http://localhost:9000'),
+    OBJECT_STORAGE_REGION: z.string().min(1).default('us-east-1'),
+    OBJECT_STORAGE_BUCKET: z.string().min(1).default('bianchi-finance-documents'),
+    OBJECT_STORAGE_ACCESS_KEY_ID: z.string().min(1).default('bianchi_minio'),
+    OBJECT_STORAGE_SECRET_ACCESS_KEY: z.string().min(1).default('change_me_local_minio_only'),
+    OBJECT_STORAGE_SERVER_SIDE_ENCRYPTION: optionalSseSchema,
     ALERT_WEBHOOK_URL: optionalHttpUrlSchema,
     ALERT_WEBHOOK_FORMAT: optionalWebhookFormatSchema,
     ALERT_WEBHOOK_TOKEN: optionalTrimmedString,
@@ -149,28 +149,28 @@ const envSchema = z
       });
     }
 
-    if (!isAllowedProductionHttpUrl(env.S3_ENDPOINT)) {
+    if (!isAllowedProductionHttpUrl(env.OBJECT_STORAGE_ENDPOINT)) {
       ctx.addIssue({
         code: 'custom',
-        path: ['S3_ENDPOINT'],
+        path: ['OBJECT_STORAGE_ENDPOINT'],
         message:
-          'S3_ENDPOINT must use HTTPS (TLS) in production unless pointing to a private/internal network endpoint.',
+          'OBJECT_STORAGE_ENDPOINT must use HTTPS (TLS) in production unless pointing to a private/internal network endpoint.',
       });
     }
 
-    if (env.S3_ACCESS_KEY_ID === 'bianchi_minio') {
+    if (env.OBJECT_STORAGE_ACCESS_KEY_ID === 'bianchi_minio') {
       ctx.addIssue({
         code: 'custom',
-        path: ['S3_ACCESS_KEY_ID'],
-        message: 'S3_ACCESS_KEY_ID must not use the local development default in production.',
+        path: ['OBJECT_STORAGE_ACCESS_KEY_ID'],
+        message: 'OBJECT_STORAGE_ACCESS_KEY_ID must not use the local development default in production.',
       });
     }
 
-    if (env.S3_SECRET_ACCESS_KEY === 'change_me_local_minio_only') {
+    if (env.OBJECT_STORAGE_SECRET_ACCESS_KEY === 'change_me_local_minio_only') {
       ctx.addIssue({
         code: 'custom',
-        path: ['S3_SECRET_ACCESS_KEY'],
-        message: 'S3_SECRET_ACCESS_KEY must not use the local development default in production.',
+        path: ['OBJECT_STORAGE_SECRET_ACCESS_KEY'],
+        message: 'OBJECT_STORAGE_SECRET_ACCESS_KEY must not use the local development default in production.',
       });
     }
 

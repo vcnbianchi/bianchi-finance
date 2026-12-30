@@ -93,11 +93,11 @@ jobs:
       DATABASE_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
       DATABASE_TEST_ADMIN_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
       DATABASE_TEST_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
-      S3_ENDPOINT: http://localhost:9000
-      S3_REGION: us-east-1
-      S3_BUCKET: bianchi-finance-documents-test
-      S3_ACCESS_KEY_ID: bianchi_minio
-      S3_SECRET_ACCESS_KEY: change_me_local_minio_only
+      OBJECT_STORAGE_ENDPOINT: http://localhost:9000
+      OBJECT_STORAGE_REGION: us-east-1
+      OBJECT_STORAGE_BUCKET: bianchi-finance-documents-test
+      OBJECT_STORAGE_ACCESS_KEY_ID: bianchi_minio
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: change_me_local_minio_only
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -159,12 +159,12 @@ jobs:
       DATABASE_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
       DATABASE_TEST_ADMIN_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
       DATABASE_TEST_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
-      S3_ENDPOINT: http://localhost:9000
-      S3_REGION: us-east-1
-      S3_BUCKET: bianchi-finance-documents-test
-      TEST_S3_BUCKET: bianchi-finance-documents-test
-      S3_ACCESS_KEY_ID: bianchi_minio
-      S3_SECRET_ACCESS_KEY: change_me_local_minio_only
+      OBJECT_STORAGE_ENDPOINT: http://localhost:9000
+      OBJECT_STORAGE_REGION: us-east-1
+      OBJECT_STORAGE_BUCKET: bianchi-finance-documents-test
+      TEST_OBJECT_STORAGE_BUCKET: bianchi-finance-documents-test
+      OBJECT_STORAGE_ACCESS_KEY_ID: bianchi_minio
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: change_me_local_minio_only
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: '1025'
       SMTP_SECURE: 'false'

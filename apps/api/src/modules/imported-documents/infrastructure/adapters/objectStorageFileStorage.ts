@@ -11,45 +11,46 @@ import type { AppEnv } from '../../../../config/env.js';
 import { ERROR_CODES, ExternalServiceError } from '../../../../shared/domain/errors/domainError.js';
 import type { FileStoragePort, PutObjectInput, StoredObject } from '../../application/ports/fileStoragePort.js';
 
-export interface S3FileStorageConfig {
+export interface ObjectStorageFileStorageConfig {
   endpoint: string;
   region: string;
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
+  /** Optional SSE header. Leave unset for MinIO deployments without a configured KMS (Issue #37). */
   serverSideEncryption?: 'AES256' | 'aws:kms';
 }
 
-export function createS3FileStorageFromEnv(
+export function createObjectStorageFileStorageFromEnv(
   env: Pick<
     AppEnv,
-    | 'S3_ENDPOINT'
-    | 'S3_REGION'
-    | 'S3_BUCKET'
-    | 'S3_ACCESS_KEY_ID'
-    | 'S3_SECRET_ACCESS_KEY'
-    | 'S3_SERVER_SIDE_ENCRYPTION'
+    | 'OBJECT_STORAGE_ENDPOINT'
+    | 'OBJECT_STORAGE_REGION'
+    | 'OBJECT_STORAGE_BUCKET'
+    | 'OBJECT_STORAGE_ACCESS_KEY_ID'
+    | 'OBJECT_STORAGE_SECRET_ACCESS_KEY'
+    | 'OBJECT_STORAGE_SERVER_SIDE_ENCRYPTION'
   >,
-  overrides?: Partial<S3FileStorageConfig>,
-): S3FileStorage {
-  return new S3FileStorage({
-    endpoint: env.S3_ENDPOINT,
-    region: env.S3_REGION,
-    bucket: env.S3_BUCKET,
-    accessKeyId: env.S3_ACCESS_KEY_ID,
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-    serverSideEncryption: env.S3_SERVER_SIDE_ENCRYPTION,
+  overrides?: Partial<ObjectStorageFileStorageConfig>,
+): ObjectStorageFileStorage {
+  return new ObjectStorageFileStorage({
+    endpoint: env.OBJECT_STORAGE_ENDPOINT,
+    region: env.OBJECT_STORAGE_REGION,
+    bucket: env.OBJECT_STORAGE_BUCKET,
+    accessKeyId: env.OBJECT_STORAGE_ACCESS_KEY_ID,
+    secretAccessKey: env.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+    serverSideEncryption: env.OBJECT_STORAGE_SERVER_SIDE_ENCRYPTION,
     ...overrides,
   });
 }
 
-function getS3ErrorInfo(error: unknown): {
+function getStorageErrorInfo(error: unknown): {
   name?: string;
   statusCode?: number;
-  hasS3RequestId: boolean;
+  hasRequestId: boolean;
 } {
   if (typeof error !== 'object' || error === null) {
-    return { hasS3RequestId: false };
+    return { hasRequestId: false };
   }
   const record = error as {
     name?: unknown;
@@ -58,26 +59,26 @@ function getS3ErrorInfo(error: unknown): {
   return {
     name: typeof record.name === 'string' ? record.name : undefined,
     statusCode: typeof record.$metadata?.httpStatusCode === 'number' ? record.$metadata.httpStatusCode : undefined,
-    hasS3RequestId:
+    hasRequestId:
       typeof record.$metadata?.requestId === 'string' || typeof record.$metadata?.extendedRequestId === 'string',
   };
 }
 
 function isNotFoundError(error: unknown): boolean {
-  const { name, statusCode } = getS3ErrorInfo(error);
+  const { name, statusCode } = getStorageErrorInfo(error);
   return statusCode === 404 || name === 'NotFound' || name === 'NoSuchKey' || name === 'NoSuchBucket';
 }
 
-function isS3MissingBucketError(error: unknown): boolean {
-  const { name, statusCode, hasS3RequestId } = getS3ErrorInfo(error);
+function isMissingBucketError(error: unknown): boolean {
+  const { name, statusCode, hasRequestId } = getStorageErrorInfo(error);
   if (name === 'NoSuchBucket') {
     return true;
   }
-  return (statusCode === 404 || name === 'NotFound') && hasS3RequestId;
+  return (statusCode === 404 || name === 'NotFound') && hasRequestId;
 }
 
 function isBucketAlreadyExistsError(error: unknown): boolean {
-  const { name, statusCode } = getS3ErrorInfo(error);
+  const { name, statusCode } = getStorageErrorInfo(error);
   return statusCode === 409 || name === 'BucketAlreadyOwnedByYou' || name === 'BucketAlreadyExists';
 }
 
@@ -96,13 +97,17 @@ function toStorageUnavailableError(error: unknown): ExternalServiceError {
 
 const STORAGE_HEALTHCHECK_TIMEOUT_MS = 3_000;
 
-export class S3FileStorage implements FileStoragePort {
+/**
+ * MinIO / S3-protocol object storage adapter behind FileStoragePort (ADR-0004, Issue #37).
+ * Uses `@aws-sdk/client-s3` strictly as an S3-compatible protocol client with `forcePathStyle: true`.
+ */
+export class ObjectStorageFileStorage implements FileStoragePort {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly serverSideEncryption?: 'AES256' | 'aws:kms';
   private bucketReadyPromise: Promise<void> | null = null;
 
-  constructor(config: S3FileStorageConfig) {
+  constructor(config: ObjectStorageFileStorageConfig) {
     this.bucket = config.bucket;
     this.serverSideEncryption = config.serverSideEncryption;
     this.client = new S3Client({
@@ -227,10 +232,10 @@ export class S3FileStorage implements FileStoragePort {
       });
       return true;
     } catch (error) {
-      // A clean installation before the first PDF upload has no bucket yet; an authentic S3/MinIO
+      // A clean installation before the first PDF upload has no bucket yet; an authentic MinIO/S3-protocol
       // 404/NoSuchBucket response (carrying x-amz-request-id or NoSuchBucket) proves storage is reachable
-      // without side-effecting bucket creation, while a generic non-S3 404 reports down.
-      return isS3MissingBucketError(error);
+      // without side-effecting bucket creation, while a generic non-storage 404 reports down.
+      return isMissingBucketError(error);
     }
   }
 

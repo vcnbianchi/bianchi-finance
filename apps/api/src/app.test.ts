@@ -171,17 +171,19 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
     expect(parseTrustProxyConfig('loopback,uniquelocal', true)).toEqual(['loopback', 'uniquelocal']);
     expect(() => parseTrustProxyConfig('true', true)).toThrow(/TRUST_PROXY=true/);
 
-    // Solo production mode: closed registration by default, no SMTP needed, internal http://minio:9000 allowed
+    // Solo production mode (e.g. Azure VM + Docker Compose): closed registration by default, no SMTP needed,
+    // internal http://minio:9000 allowed, SSE unset by default for MinIO without KMS (#37)
     const soloProd = loadEnv({
       NODE_ENV: 'production',
       WEB_ORIGIN: 'https://finance.example.com',
       TRUST_PROXY: '1',
       DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
-      S3_ENDPOINT: 'http://minio:9000',
-      S3_ACCESS_KEY_ID: 'prod_minio_key',
-      S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+      OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+      OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
     });
     expect(soloProd.registrationEnabled).toBe(false);
+    expect(soloProd.OBJECT_STORAGE_SERVER_SIDE_ENCRYPTION).toBeUndefined();
     expect(typeof soloProd.trustProxy).toBe('function');
 
     // Open registration in production WITHOUT SMTP must fail-fast
@@ -191,23 +193,36 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         WEB_ORIGIN: 'https://finance.example.com',
         AUTH_REGISTRATION_ENABLED: 'true',
         DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
-        S3_ENDPOINT: 'http://minio:9000',
-        S3_ACCESS_KEY_ID: 'prod_minio_key',
-        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+        OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
       }),
     ).toThrow(/SMTP_HOST/);
 
-    // Public S3 endpoint over HTTP in production must be rejected
+    // Public object storage endpoint over HTTP in production must be rejected
     expect(() =>
       loadEnv({
         NODE_ENV: 'production',
         WEB_ORIGIN: 'https://finance.example.com',
         DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
-        S3_ENDPOINT: 'http://s3.public.example.com',
-        S3_ACCESS_KEY_ID: 'prod_minio_key',
-        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        OBJECT_STORAGE_ENDPOINT: 'http://storage.public.example.com',
+        OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
       }),
-    ).toThrow(/HTTPS/);
+    ).toThrow(/OBJECT_STORAGE_ENDPOINT.*HTTPS/);
+
+    // Default local MinIO credentials must be rejected in production even on internal endpoints
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://finance.example.com',
+        TRUST_PROXY: '1',
+        DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
+        OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+        OBJECT_STORAGE_ACCESS_KEY_ID: 'bianchi_minio',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+      }),
+    ).toThrow(/OBJECT_STORAGE_ACCESS_KEY_ID/);
 
     // Observability env validation in production (#17): HTTPS or internal endpoints allowed; public HTTP rejected
     const prodObs = loadEnv({
@@ -215,9 +230,9 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
       WEB_ORIGIN: 'https://finance.example.com',
       TRUST_PROXY: '1',
       DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
-      S3_ENDPOINT: 'http://minio:9000',
-      S3_ACCESS_KEY_ID: 'prod_minio_key',
-      S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+      OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+      OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
       ALERT_WEBHOOK_URL: 'http://ntfy:80/bianchi-alerts',
       ALERT_WEBHOOK_FORMAT: 'ntfy',
       ALERT_COOLDOWN_MS: '120000',
@@ -235,9 +250,9 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         WEB_ORIGIN: 'https://finance.example.com',
         TRUST_PROXY: '1',
         DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
-        S3_ENDPOINT: 'http://minio:9000',
-        S3_ACCESS_KEY_ID: 'prod_minio_key',
-        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+        OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
         ALERT_WEBHOOK_URL: 'http://alerts.public.example.com/hook',
       }),
     ).toThrow(/ALERT_WEBHOOK_URL.*HTTPS/);
@@ -248,9 +263,9 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         WEB_ORIGIN: 'https://finance.example.com',
         TRUST_PROXY: '1',
         DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
-        S3_ENDPOINT: 'http://minio:9000',
-        S3_ACCESS_KEY_ID: 'prod_minio_key',
-        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+        OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
         ALERT_WEBHOOK_URL: 'ftp://ntfy/bianchi-alerts',
       }),
     ).toThrow(/http:\/\/ or https:\/\//);
@@ -261,9 +276,9 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         WEB_ORIGIN: 'https://finance.example.com',
         TRUST_PROXY: '1',
         DATABASE_URL: 'postgresql://bianchi_prod:StrongRandomPass123!@postgres:5432/bianchi_finance',
-        S3_ENDPOINT: 'http://minio:9000',
-        S3_ACCESS_KEY_ID: 'prod_minio_key',
-        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+        OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
         SENTRY_DSN: 'http://public@sentry.public.example.com/1',
       }),
     ).toThrow(/SENTRY_DSN.*HTTPS/);
@@ -276,9 +291,9 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         WEB_ORIGIN: 'https://finance.example.com',
         TRUST_PROXY: '1',
         DATABASE_URL: 'postgresql://bianchi_app:change_me_local_app_only@postgres:5432/bianchi_finance',
-        S3_ENDPOINT: 'http://minio:9000',
-        S3_ACCESS_KEY_ID: 'prod_minio_key',
-        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+        OBJECT_STORAGE_ENDPOINT: 'http://minio:9000',
+        OBJECT_STORAGE_ACCESS_KEY_ID: 'prod_minio_key',
+        OBJECT_STORAGE_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
       }),
     ).toThrow(/DATABASE_URL/);
 
