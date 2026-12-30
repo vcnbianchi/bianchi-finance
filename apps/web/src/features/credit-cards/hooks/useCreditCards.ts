@@ -3,10 +3,12 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useMemo } from 'react';
 import { invalidateAfterCardMutation, queryKeys } from '../../../shared/api/index.js';
 import {
+  STATEMENT_TRANSACTIONS_PAGE_SIZE,
   archiveCreditCard,
   createCreditCard,
   listCardStatements,
   listCreditCards,
+  listStatementTransactions,
   unarchiveCreditCard,
   updateCreditCard,
 } from '../api/creditCardsApi.js';
@@ -24,6 +26,18 @@ export function useCardStatementsQuery(creditCardId: string | null) {
     queryKey: queryKeys.statements.byCard(creditCardId ?? ''),
     queryFn: ({ signal }) => listCardStatements(creditCardId!, signal),
     enabled: Boolean(creditCardId),
+  });
+}
+
+export function useStatementTransactionsQuery(creditCardId: string | null, statementId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.transactions.list({
+      creditCardId: creditCardId ?? '',
+      statementId: statementId ?? '',
+      pageSize: STATEMENT_TRANSACTIONS_PAGE_SIZE,
+    }),
+    queryFn: ({ signal }) => listStatementTransactions(creditCardId!, statementId!, signal),
+    enabled: Boolean(creditCardId && statementId),
   });
 }
 

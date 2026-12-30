@@ -4,7 +4,7 @@ import {
   type DashboardResponse,
   type YearMonth,
 } from '@bianchi-finance/shared';
-import { requestJson } from './httpClient.js';
+import { requestJson } from '../../../shared/api/index.js';
 
 export async function fetchDashboard(period: YearMonth, signal?: AbortSignal): Promise<DashboardResponse> {
   const queryParams: DashboardQueryInput = {

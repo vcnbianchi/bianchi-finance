@@ -14,3 +14,4 @@ export {
   useRenameCategoryMutation,
   useUnarchiveCategoryMutation,
 } from './hooks/useCategories.js';
+export { CategoriesPage } from './pages/CategoriesPage.js';

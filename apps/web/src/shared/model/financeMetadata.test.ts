@@ -1,6 +1,6 @@
 import type { StatementDto } from '@bianchi-finance/shared';
 import { describe, expect, it } from 'vitest';
-import { selectCurrentOpenStatement } from './transactionMetadata.js';
+import { selectCurrentOpenStatement } from './financeMetadata.js';
 
 function makeStmt(
   id: string,

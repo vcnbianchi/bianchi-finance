@@ -22,19 +22,21 @@ const LazyResetPasswordPage = lazy(() =>
 const LazyVerifyEmailPage = lazy(() =>
   import('../pages/VerifyEmailPage.js').then((m) => ({ default: m.VerifyEmailPage })),
 );
-const LazyDashboardPage = lazy(() => import('../pages/DashboardPage.js').then((m) => ({ default: m.DashboardPage })));
+const LazyDashboardPage = lazy(() =>
+  import('../features/dashboard/index.js').then((m) => ({ default: m.DashboardPage })),
+);
 const LazyTransactionsPage = lazy(() =>
   import('../features/transactions/index.js').then((m) => ({ default: m.TransactionsPage })),
 );
 const LazySharedTransactionsPage = lazy(() =>
   import('../features/sharing/index.js').then((m) => ({ default: m.SharedTransactionsPage })),
 );
-const LazyAccountsPage = lazy(() => import('../pages/AccountsPage.js').then((m) => ({ default: m.AccountsPage })));
+const LazyAccountsPage = lazy(() => import('../features/accounts/index.js').then((m) => ({ default: m.AccountsPage })));
 const LazyCreditCardsPage = lazy(() =>
-  import('../pages/CreditCardsPage.js').then((m) => ({ default: m.CreditCardsPage })),
+  import('../features/credit-cards/index.js').then((m) => ({ default: m.CreditCardsPage })),
 );
 const LazyCategoriesPage = lazy(() =>
-  import('../pages/CategoriesPage.js').then((m) => ({ default: m.CategoriesPage })),
+  import('../features/categories/index.js').then((m) => ({ default: m.CategoriesPage })),
 );
 const LazyDocumentsPage = lazy(() =>
   import('../features/documents/index.js').then((m) => ({ default: m.DocumentsPage })),
@@ -138,13 +140,6 @@ function ResetPasswordRoute() {
   );
 }
 
-function DashboardRoute() {
-  const navigate = useNavigate();
-  const { user } = useAuthSession();
-  if (!user) return null;
-  return <LazyDashboardPage user={user} onNavigate={(path) => navigate(path)} />;
-}
-
 function SupportRoute() {
   const navigate = useNavigate();
   return <LazySupportPage onNavigate={(path) => navigate(path)} />;
@@ -203,12 +198,12 @@ export const appRoutes: RouteObject[] = [
               {
                 errorElement: <RouteErrorFallback scope="route" />,
                 children: [
-                  { index: true, element: <DashboardRoute /> },
+                  { index: true, element: <LazyDashboardPage /> },
                   { path: '/transactions', element: <LazyTransactionsPage /> },
                   { path: '/shared', element: <LazySharedTransactionsPage /> },
-                  { path: '/accounts', element: <LazyAccountsPage csrfToken={null} /> },
-                  { path: '/credit-cards', element: <LazyCreditCardsPage csrfToken={null} /> },
-                  { path: '/categories', element: <LazyCategoriesPage csrfToken={null} /> },
+                  { path: '/accounts', element: <LazyAccountsPage /> },
+                  { path: '/credit-cards', element: <LazyCreditCardsPage /> },
+                  { path: '/categories', element: <LazyCategoriesPage /> },
                   { path: '/documents', element: <LazyDocumentsPage /> },
                   { path: '/support', element: <SupportRoute /> },
                   { path: '/settings', element: <SettingsRoute /> },
