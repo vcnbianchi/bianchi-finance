@@ -8,6 +8,7 @@ export interface DocumentExtractionInput {
   documentType: ImportedDocumentType;
   filename: string;
   referenceYear?: number;
+  referenceTimeZone?: string;
   sourceBank?: BankCode | null;
 }
 

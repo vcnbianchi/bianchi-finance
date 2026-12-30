@@ -4,7 +4,7 @@ import { EMAIL_SENDER_PORT, InMemoryEmailSender, SESSION_COOKIE_NAME } from '../
 export const TEST_ORIGIN = 'http://localhost:5173';
 
 export interface TestActor {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; timezone: string; defaultCurrencyCode: string };
   cookie: string;
   csrfToken: string;
   mutationHeaders: Record<string, string>;
@@ -68,7 +68,13 @@ export async function registerTestUser(
   const cookie = `${SESSION_COOKIE_NAME}=${extractCookieValue(loginRes.headers['set-cookie'], SESSION_COOKIE_NAME)}`;
   const csrfToken = loginRes.json().csrfToken as string;
   return {
-    user: loginRes.json().user as { id: string; name: string; email: string },
+    user: loginRes.json().user as {
+      id: string;
+      name: string;
+      email: string;
+      timezone: string;
+      defaultCurrencyCode: string;
+    },
     cookie,
     csrfToken,
     mutationHeaders: {

@@ -10,6 +10,7 @@ export const createCardBodySchema = z.object({
   brand: cardBrandSchema.default('other'),
   closingDay: z.number().int().min(1, 'Dia de fechamento inválido.').max(31),
   dueDay: z.number().int().min(1, 'Dia de vencimento inválido.').max(31),
+  currencyCode: currencyCodeSchema.optional(),
 });
 export type CreateCardBodyInput = z.input<typeof createCardBodySchema>;
 export type CreateCardBodyDto = z.output<typeof createCardBodySchema>;

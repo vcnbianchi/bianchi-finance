@@ -1,7 +1,13 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import type { Pool } from 'pg';
 import type { Clock } from '../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../shared/application/ports/unitOfWork.js';
-import { CLOCK, DRIZZLE_UNIT_OF_WORK, UNIT_OF_WORK } from '../../../shared/infrastructure/database/databaseTokens.js';
+import {
+  CLOCK,
+  DRIZZLE_UNIT_OF_WORK,
+  PG_POOL,
+  UNIT_OF_WORK,
+} from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
 import { ACCOUNT_PORT, AccountsModule, type AccountPort } from '../../accounts/index.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from '../../audit/index.js';
@@ -11,6 +17,7 @@ import { IMPORTED_DOCUMENT_PORT, type ImportedDocumentPort } from '../../importe
 import { STATEMENT_PORT, StatementsModule, type StatementPort } from '../../statements/index.js';
 import { TRANSACTION_PORT, TransactionsModule, type TransactionPort } from '../../transactions/index.js';
 import type { DocumentExtractorPort } from '../application/ports/documentExtractorPort.js';
+import type { PdfExtractionQueuePort } from '../application/ports/pdfExtractionQueuePort.js';
 import { CleanupUserImportBatchesUseCase } from '../application/use-cases/cleanupUserImportBatchesUseCase.js';
 import {
   CancelImportBatchUseCase,
@@ -19,6 +26,7 @@ import {
   CreateImportBatchUseCase,
   GetImportBatchDetailUseCase,
   ListImportBatchesUseCase,
+  ProcessImportBatchExtractionUseCase,
   UpdateImportBatchItemUseCase,
 } from '../application/use-cases/importBatchUseCases.js';
 import type { ImportBatchItemRepository } from '../domain/repositories/importBatchItemRepository.js';
@@ -26,17 +34,27 @@ import type { ImportBatchRepository } from '../domain/repositories/importBatchRe
 import { DocumentImportBatchController } from '../presentation/controllers/documentImportBatch.controller.js';
 import { ImportBatchesController } from '../presentation/controllers/importBatches.controller.js';
 import { DeterministicPdfExtractor } from './adapters/deterministicPdfExtractor.js';
+import { InMemoryAsyncPdfExtractionQueue } from './adapters/inMemoryAsyncPdfExtractionQueue.js';
+import { PgBossPdfExtractionQueue } from './adapters/pgBossPdfExtractionQueue.js';
 import { ImportBatchesEventSubscriber } from './importBatchesEventSubscriber.js';
 import {
   DOCUMENT_EXTRACTOR_PORT,
   IMPORT_BATCH_ITEM_REPOSITORY,
   IMPORT_BATCH_REPOSITORY,
+  PDF_EXTRACTION_QUEUE_PORT,
 } from './importBatchesTokens.js';
 import { DrizzleImportBatchItemRepository } from './repositories/drizzleImportBatchItemRepository.js';
 import { DrizzleImportBatchRepository } from './repositories/drizzleImportBatchRepository.js';
 
 export interface ImportBatchesModuleOptions {
   documentExtractor?: DocumentExtractorPort;
+  pdfExtractionQueue?: PdfExtractionQueuePort;
+  usePgBoss?: boolean;
+  databaseUrl?: string;
+  pgBossSchema?: string;
+  workerEnabled?: boolean;
+  pollingIntervalSeconds?: number;
+  onQueueError?: (error: unknown) => void;
 }
 
 @Module({})
@@ -61,7 +79,7 @@ export class ImportBatchesModule {
           useFactory: (uow: DrizzleUnitOfWork) => new DrizzleImportBatchItemRepository(uow),
         },
         {
-          provide: CreateImportBatchUseCase,
+          provide: ProcessImportBatchExtractionUseCase,
           inject: [
             IMPORTED_DOCUMENT_PORT,
             IMPORT_BATCH_REPOSITORY,
@@ -70,6 +88,7 @@ export class ImportBatchesModule {
             CARD_PORT,
             TRANSACTION_PORT,
             DOCUMENT_EXTRACTOR_PORT,
+            UNIT_OF_WORK,
             CLOCK,
           ],
           useFactory: (
@@ -80,9 +99,10 @@ export class ImportBatchesModule {
             cardPort: CardPort,
             transactionPort: TransactionPort,
             extractor: DocumentExtractorPort,
+            uow: UnitOfWork,
             clock: Clock,
           ) =>
-            new CreateImportBatchUseCase(
+            new ProcessImportBatchExtractionUseCase(
               importedDocumentPort,
               batchRepo,
               itemRepo,
@@ -90,6 +110,55 @@ export class ImportBatchesModule {
               cardPort,
               transactionPort,
               extractor,
+              uow,
+              clock,
+            ),
+        },
+        {
+          provide: PDF_EXTRACTION_QUEUE_PORT,
+          inject: [PG_POOL, ProcessImportBatchExtractionUseCase],
+          useFactory: (pool: Pool, processUseCase: ProcessImportBatchExtractionUseCase): PdfExtractionQueuePort => {
+            const queue: PdfExtractionQueuePort =
+              options.pdfExtractionQueue ??
+              (options.usePgBoss
+                ? new PgBossPdfExtractionQueue({
+                    connectionString: options.databaseUrl,
+                    pool: options.databaseUrl ? undefined : pool,
+                    schema: options.pgBossSchema,
+                    workerEnabled: options.workerEnabled ?? true,
+                    pollingIntervalSeconds: options.pollingIntervalSeconds ?? 1,
+                    onError: options.onQueueError,
+                  })
+                : new InMemoryAsyncPdfExtractionQueue());
+
+            queue.registerHandler((payload, context) => processUseCase.execute(payload, context));
+            return queue;
+          },
+        },
+        {
+          provide: CreateImportBatchUseCase,
+          inject: [
+            IMPORTED_DOCUMENT_PORT,
+            IMPORT_BATCH_REPOSITORY,
+            ACCOUNT_PORT,
+            CARD_PORT,
+            PDF_EXTRACTION_QUEUE_PORT,
+            CLOCK,
+          ],
+          useFactory: (
+            importedDocumentPort: ImportedDocumentPort,
+            batchRepo: ImportBatchRepository,
+            accountPort: AccountPort,
+            cardPort: CardPort,
+            pdfExtractionQueue: PdfExtractionQueuePort,
+            clock: Clock,
+          ) =>
+            new CreateImportBatchUseCase(
+              importedDocumentPort,
+              batchRepo,
+              accountPort,
+              cardPort,
+              pdfExtractionQueue,
               clock,
             ),
         },
@@ -196,7 +265,12 @@ export class ImportBatchesModule {
         },
         ImportBatchesEventSubscriber,
       ],
-      exports: [DOCUMENT_EXTRACTOR_PORT, CleanupAbandonedImportBatchesUseCase],
+      exports: [
+        DOCUMENT_EXTRACTOR_PORT,
+        PDF_EXTRACTION_QUEUE_PORT,
+        ProcessImportBatchExtractionUseCase,
+        CleanupAbandonedImportBatchesUseCase,
+      ],
     };
   }
 }

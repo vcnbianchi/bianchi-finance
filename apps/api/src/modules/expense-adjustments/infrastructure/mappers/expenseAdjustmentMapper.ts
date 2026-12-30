@@ -1,4 +1,5 @@
 import type { ExpenseAdjustmentKind } from '@bianchi-finance/shared';
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import { ExpenseAdjustment } from '../../domain/entities/expenseAdjustment.js';
 import type { ExpenseAdjustmentRecord } from '../schema.js';
 
@@ -10,7 +11,7 @@ export class ExpenseAdjustmentMapper {
       originalTransactionId: row.originalTransactionId,
       kind: row.kind as ExpenseAdjustmentKind,
       description: row.description,
-      amountCents: Number(row.amountCents),
+      amountCents: parseDbSafeIntCents(row.amountCents),
       currencyCode: row.currencyCode,
       occurredOn: row.occurredOn,
       financialAccountId: row.financialAccountId,

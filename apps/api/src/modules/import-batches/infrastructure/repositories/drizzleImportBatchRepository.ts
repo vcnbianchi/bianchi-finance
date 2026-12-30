@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { getPgErrorCode } from '../../../../db/pgErrors.js';
 import { ConflictError } from '../../../../shared/domain/errors/domainError.js';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { parseDbSafeIntCount } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import { CANCELLABLE_BATCH_STATUSES, type ImportBatch } from '../../domain/entities/importBatch.js';
 import type { ImportBatchRepository, ImportBatchSummaryRow } from '../../domain/repositories/importBatchRepository.js';
 import { ImportBatchMapper } from '../mappers/importBatchMappers.js';
@@ -62,8 +63,8 @@ export class DrizzleImportBatchRepository implements ImportBatchRepository {
 
     return rows.map((row) => ({
       batch: ImportBatchMapper.toDomain(row.batch),
-      totalItemsCount: Number(row.totalItemsCount),
-      possibleDuplicatesCount: Number(row.possibleDuplicatesCount),
+      totalItemsCount: parseDbSafeIntCount(row.totalItemsCount),
+      possibleDuplicatesCount: parseDbSafeIntCount(row.possibleDuplicatesCount),
     }));
   }
 

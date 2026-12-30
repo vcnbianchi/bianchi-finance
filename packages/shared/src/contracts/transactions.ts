@@ -104,6 +104,7 @@ export const transactionResponseSchema = z.object({
 export type TransactionResponse = z.infer<typeof transactionResponseSchema>;
 
 export const transactionSummarySchema = z.object({
+  currencyCode: currencyCodeSchema,
   totalIncomeCents: safeIntCentsSchema,
   totalExpenseCents: safeIntCentsSchema,
   netBalanceCents: safeIntCentsSchema,

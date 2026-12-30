@@ -1,4 +1,4 @@
-import { CARD_BRAND_LABELS, formatCentsBrl, formatIsoDateBr, type CreditCardDto } from '@bianchi-finance/shared';
+import { CARD_BRAND_LABELS, formatIsoDateBr, formatMoneyCents, type CreditCardDto } from '@bianchi-finance/shared';
 import {
   Button,
   Menu,
@@ -164,7 +164,8 @@ export function CreditCardsPage() {
                     <div className={styles.rowInfo}>
                       <span className={sharedStyles.rowTitle}>{card.name}</span>
                       <span className={sharedStyles.rowMeta}>
-                        {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia {card.dueDay} · BRL
+                        {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia {card.dueDay} ·{' '}
+                        {card.currencyCode}
                       </span>
                     </div>
                   </div>
@@ -200,7 +201,7 @@ export function CreditCardsPage() {
                       Fatura {String(currentStatement.referenceMonth).padStart(2, '0')}/{currentStatement.referenceYear}{' '}
                       (Fecha {formatIsoDateBr(currentStatement.closingDate)} · Vence{' '}
                       {formatIsoDateBr(currentStatement.dueDate)}) · Em aberto:{' '}
-                      {formatCentsBrl(currentStatement.remainingBalanceCents)}
+                      {formatMoneyCents(currentStatement.remainingBalanceCents, currentStatement.currencyCode)}
                     </span>
                     <StatusBadge tone={STATEMENT_STATUS_TONES[currentStatement.status]}>
                       {STATEMENT_STATUS_LABELS[currentStatement.status]}

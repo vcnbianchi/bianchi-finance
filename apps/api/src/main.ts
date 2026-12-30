@@ -51,6 +51,13 @@ async function bootstrap(): Promise<void> {
 
   const app = await buildApp({
     pool,
+    databaseUrl: env.DATABASE_URL,
+    usePgBoss: true,
+    pdfExtractionWorkerEnabled: env.pdfExtractionWorkerEnabled,
+    pdfExtractionPollIntervalSeconds: env.PDF_EXTRACTION_POLL_INTERVAL_SECONDS,
+    onPdfQueueError: (error) => {
+      appLogger?.warn({ err: error }, 'pg-boss PDF extraction queue error');
+    },
     emailSender,
     observability,
     logLevel: env.LOG_LEVEL,

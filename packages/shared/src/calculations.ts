@@ -1,13 +1,12 @@
 import { MAX_INSTALLMENTS, MIN_INSTALLMENTS } from './common.js';
+import { isSafeMoneyCents, MAX_MONEY_CENTS, safeAddCents, toPositiveMoneyCents } from './money.js';
 
 /**
  * Splits a total integer amount in cents across N installments deterministically,
  * allocating any remainder cents to the first installment so the sum equals totalAmountCents exactly.
  */
 export function splitInstallmentCents(totalAmountCents: number, totalInstallments: number): number[] {
-  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) {
-    throw new RangeError('Total amount must be a positive safe integer in cents.');
-  }
+  const safeTotal = toPositiveMoneyCents(totalAmountCents);
   if (
     !Number.isInteger(totalInstallments) ||
     totalInstallments < MIN_INSTALLMENTS ||
@@ -15,12 +14,12 @@ export function splitInstallmentCents(totalAmountCents: number, totalInstallment
   ) {
     throw new RangeError(`Total installments must be an integer between ${MIN_INSTALLMENTS} and ${MAX_INSTALLMENTS}.`);
   }
-  if (totalAmountCents < totalInstallments) {
+  if (safeTotal < totalInstallments) {
     throw new RangeError('Total amount in cents must be at least 1 cent per installment.');
   }
 
-  const baseCents = Math.floor(totalAmountCents / totalInstallments);
-  const remainderCents = totalAmountCents % totalInstallments;
+  const baseCents = Math.floor(safeTotal / totalInstallments);
+  const remainderCents = safeTotal % totalInstallments;
 
   return Array.from({ length: totalInstallments }, (_, index) =>
     index === 0 ? baseCents + remainderCents : baseCents,
@@ -36,13 +35,11 @@ export function calculateEqualSplitCents(
   participantCount: number,
   remainderRecipientIndex: number = 0,
 ): number[] {
-  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) {
-    throw new RangeError('Total amount must be a positive safe integer in cents.');
-  }
+  const safeTotal = toPositiveMoneyCents(totalAmountCents);
   if (!Number.isInteger(participantCount) || participantCount < 2) {
     throw new RangeError('Participant count must be an integer of at least 2.');
   }
-  if (totalAmountCents < participantCount) {
+  if (safeTotal < participantCount) {
     throw new RangeError('Total amount in cents must be at least 1 cent per participant.');
   }
   if (
@@ -53,8 +50,8 @@ export function calculateEqualSplitCents(
     throw new RangeError('Remainder recipient index is out of bounds.');
   }
 
-  const base = Math.floor(totalAmountCents / participantCount);
-  const remainder = totalAmountCents % participantCount;
+  const base = Math.floor(safeTotal / participantCount);
+  const remainder = safeTotal % participantCount;
 
   return Array.from({ length: participantCount }, (_, index) =>
     index === remainderRecipientIndex ? base + remainder : base,
@@ -63,6 +60,7 @@ export function calculateEqualSplitCents(
 
 /**
  * Splits a positive integer amount in cents according to basis-point percentages (sum = 10000 = 100.00%).
+ * Uses BigInt multiplication to prevent intermediate overflow across the full safe money domain.
  * Remainder cents go to `remainderRecipientIndex` (default 0 = Owner) so the sum equals totalAmountCents exactly.
  */
 export function calculatePercentageSplitCents(
@@ -70,9 +68,7 @@ export function calculatePercentageSplitCents(
   percentagesBps: readonly number[],
   remainderRecipientIndex: number = 0,
 ): number[] {
-  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) {
-    throw new RangeError('Total amount must be a positive safe integer in cents.');
-  }
+  const safeTotal = toPositiveMoneyCents(totalAmountCents);
   if (percentagesBps.length < 2) {
     throw new RangeError('At least 2 participants are required for percentage split.');
   }
@@ -95,10 +91,11 @@ export function calculatePercentageSplitCents(
     throw new RangeError('Percentages must sum to exactly 100.00% (10000 bps).');
   }
 
-  const shares = percentagesBps.map((bps) => Math.floor((totalAmountCents * bps) / 10000));
-  const allocated = shares.reduce((acc, value) => acc + value, 0);
-  const remainder = totalAmountCents - allocated;
-  shares[remainderRecipientIndex] = shares[remainderRecipientIndex]! + remainder;
+  const totalBig = BigInt(safeTotal);
+  const shares = percentagesBps.map((bps) => Number((totalBig * BigInt(bps)) / 10000n));
+  const allocated = shares.reduce((acc, value) => safeAddCents(acc, value), 0);
+  const remainder = safeTotal - allocated;
+  shares[remainderRecipientIndex] = safeAddCents(shares[remainderRecipientIndex]!, remainder);
 
   if (shares.some((cents) => cents <= 0)) {
     throw new RangeError('Every participant share must be at least 1 cent.');
@@ -108,17 +105,19 @@ export function calculatePercentageSplitCents(
 }
 
 /**
- * Validates that every share is a positive integer in cents and their exact sum equals totalAmountCents.
+ * Validates that every share is a positive safe integer in cents within domain bounds
+ * and their exact sum equals totalAmountCents without overflow.
  */
 export function validateExactSplitSum(totalAmountCents: number, shareAmountsCents: readonly number[]): boolean {
-  if (!Number.isSafeInteger(totalAmountCents) || totalAmountCents <= 0) return false;
+  if (!isSafeMoneyCents(totalAmountCents) || totalAmountCents <= 0) return false;
   if (shareAmountsCents.length < 2) return false;
-  let sum = 0;
+  let sum = 0n;
   for (const share of shareAmountsCents) {
-    if (!Number.isSafeInteger(share) || share <= 0) return false;
-    sum += share;
+    if (!isSafeMoneyCents(share) || share <= 0) return false;
+    sum += BigInt(share);
+    if (sum > BigInt(MAX_MONEY_CENTS)) return false;
   }
-  return sum === totalAmountCents;
+  return sum === BigInt(totalAmountCents);
 }
 
 /**
@@ -132,33 +131,28 @@ export function calculateProportionalRefundCents(
   remainingNetSharesCents: readonly number[],
   remainderPriorityIndex: number = 0,
 ): number[] {
-  if (!Number.isSafeInteger(refundAmountCents) || refundAmountCents <= 0) {
-    throw new RangeError('Refund amount must be a positive safe integer in cents.');
-  }
+  const safeRefund = toPositiveMoneyCents(refundAmountCents);
   if (remainingNetSharesCents.length === 0) {
     throw new RangeError('At least one share is required for proportional refund allocation.');
   }
 
   let totalRemaining = 0;
   for (const share of remainingNetSharesCents) {
-    if (!Number.isSafeInteger(share) || share < 0) {
+    if (!Number.isSafeInteger(share) || share < 0 || share > MAX_MONEY_CENTS) {
       throw new RangeError('Each remaining share must be a non-negative safe integer in cents.');
     }
-    totalRemaining += share;
-    if (!Number.isSafeInteger(totalRemaining)) {
-      throw new RangeError('Total remaining share amount exceeds safe integer range.');
-    }
+    totalRemaining = safeAddCents(totalRemaining, share);
   }
 
-  if (totalRemaining <= 0 || refundAmountCents > totalRemaining) {
+  if (totalRemaining <= 0 || safeRefund > totalRemaining) {
     throw new RangeError('Refund amount cannot exceed the total remaining share amount.');
   }
 
-  if (refundAmountCents === totalRemaining) {
+  if (safeRefund === totalRemaining) {
     return [...remainingNetSharesCents];
   }
 
-  const refundBig = BigInt(refundAmountCents);
+  const refundBig = BigInt(safeRefund);
   const totalBig = BigInt(totalRemaining);
 
   const floors: number[] = [];
@@ -171,7 +165,7 @@ export function calculateProportionalRefundCents(
     const floorVal = Number(numerator / totalBig);
     const rem = numerator % totalBig;
     floors.push(floorVal);
-    floorSum += floorVal;
+    floorSum = safeAddCents(floorSum, floorVal);
     remainders.push({
       index: i,
       remainder: rem,
@@ -179,7 +173,7 @@ export function calculateProportionalRefundCents(
     });
   }
 
-  let leftToDistribute = refundAmountCents - floorSum;
+  let leftToDistribute = safeRefund - floorSum;
   remainders.sort((a, b) => {
     if (a.remainder !== b.remainder) {
       return a.remainder > b.remainder ? -1 : 1;
@@ -193,7 +187,7 @@ export function calculateProportionalRefundCents(
   for (const item of remainders) {
     if (leftToDistribute <= 0) break;
     if (item.headroom > 0) {
-      allocations[item.index] = allocations[item.index]! + 1;
+      allocations[item.index] = safeAddCents(allocations[item.index]!, 1);
       leftToDistribute -= 1;
     }
   }

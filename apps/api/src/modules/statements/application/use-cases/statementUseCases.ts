@@ -1,6 +1,12 @@
-import type { DashboardStatementSummaryDto, StatementDto, StatementStatus } from '@bianchi-finance/shared';
+import {
+  DEFAULT_TIMEZONE,
+  type DashboardStatementSummaryDto,
+  type StatementDto,
+  type StatementStatus,
+} from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
+import type { UserDirectoryPort } from '../../../auth/index.js';
 import type { CardPort, StatementCycleInfo } from '../../../cards/index.js';
 import type { Statement, StatementTotals } from '../../domain/entities/statement.js';
 import type { StatementRepository } from '../../domain/repositories/statementRepository.js';
@@ -19,7 +25,7 @@ function toSummary(stmt: Statement): StatementSummary {
   };
 }
 
-function toStatementDto(statement: Statement, totals?: StatementTotals): StatementDto {
+function toStatementDto(statement: Statement, currencyCode: string, totals?: StatementTotals): StatementDto {
   return {
     id: statement.id,
     creditCardId: statement.creditCardId,
@@ -28,6 +34,7 @@ function toStatementDto(statement: Statement, totals?: StatementTotals): Stateme
     closingDate: statement.closingDate,
     dueDate: statement.dueDate,
     status: totals?.status ?? statement.status,
+    currencyCode,
     totalExpensesCents: totals?.totalExpensesCents ?? 0,
     refundCreditsCents: totals?.refundCreditsCents ?? 0,
     paidAmountCents: totals?.paidAmountCents ?? 0,
@@ -41,6 +48,7 @@ export class StatementService implements StatementPort {
     private readonly statementRepository: StatementRepository,
     private readonly cardPort: CardPort,
     private readonly flowRegistry: StatementFlowRegistry,
+    private readonly userDirectoryPort: UserDirectoryPort,
     private readonly clock: Clock,
   ) {}
 
@@ -84,11 +92,14 @@ export class StatementService implements StatementPort {
   public async computeTotalsMap(
     ownerUserId: string,
     stmts: readonly Statement[],
+    referenceTimeZone?: string,
   ): Promise<Map<string, StatementTotals>> {
     const result = new Map<string, StatementTotals>();
     if (stmts.length === 0) return result;
 
-    const todayIsoBrt = this.clock.todayIsoBrt();
+    const resolvedTimeZone =
+      referenceTimeZone ?? (await this.userDirectoryPort.findById(ownerUserId))?.timezone ?? DEFAULT_TIMEZONE;
+    const todayIsoDate = this.clock.todayIsoDate(resolvedTimeZone);
     const flowsMap = await this.flowRegistry.getAggregatedFlows(
       ownerUserId,
       stmts.map((s) => s.id),
@@ -99,7 +110,7 @@ export class StatementService implements StatementPort {
       result.set(
         stmt.id,
         stmt.computeTotals({
-          todayIsoBrt,
+          todayIsoDate,
           totalExpensesCents: flow?.totalExpensesCents ?? 0,
           refundCreditsCents: flow?.refundCreditsCents ?? 0,
           paidAmountCents: flow?.paidAmountCents ?? 0,
@@ -113,13 +124,14 @@ export class StatementService implements StatementPort {
   public async reconcileStatuses(
     statementIds: readonly string[],
     ownerUserId: string,
+    referenceTimeZone?: string,
   ): Promise<Map<string, StatementStatus>> {
     const uniqueIds = Array.from(new Set(statementIds));
     const nextStatusById = new Map<string, StatementStatus>();
     if (uniqueIds.length === 0) return nextStatusById;
 
     const stmts = await this.statementRepository.findByIdsAndOwner(uniqueIds, ownerUserId);
-    const totalsMap = await this.computeTotalsMap(ownerUserId, stmts);
+    const totalsMap = await this.computeTotalsMap(ownerUserId, stmts, referenceTimeZone);
 
     const idsToUpdateByStatus: Record<StatementStatus, string[]> = {
       open: [],
@@ -150,6 +162,7 @@ export class StatementService implements StatementPort {
     ownerUserId: string,
     referenceYear: number,
     referenceMonth: number,
+    referenceTimeZone?: string,
   ): Promise<DashboardStatementSummaryDto[]> {
     const [stmts, cards] = await Promise.all([
       this.statementRepository.findByOwnerAndPeriod(ownerUserId, referenceYear, referenceMonth),
@@ -158,7 +171,7 @@ export class StatementService implements StatementPort {
     if (stmts.length === 0) return [];
 
     const cardsById = new Map(cards.map((c) => [c.id, c]));
-    const totalsMap = await this.computeTotalsMap(ownerUserId, stmts);
+    const totalsMap = await this.computeTotalsMap(ownerUserId, stmts, referenceTimeZone);
 
     const summaries: DashboardStatementSummaryDto[] = [];
     for (const stmt of stmts) {
@@ -181,6 +194,7 @@ export class StatementService implements StatementPort {
         closingDate: stmt.closingDate,
         dueDate: stmt.dueDate,
         status: totals.status,
+        currencyCode: card.currencyCode,
         totalExpensesCents: totals.totalExpensesCents,
         refundCreditsCents: totals.refundCreditsCents,
         paidAmountCents: totals.paidAmountCents,
@@ -205,11 +219,11 @@ export class ListCardStatementsUseCase {
     private readonly statementService: StatementService,
   ) {}
 
-  public async execute(ownerUserId: string, cardId: string): Promise<StatementDto[]> {
+  public async execute(ownerUserId: string, cardId: string, referenceTimeZone?: string): Promise<StatementDto[]> {
     const card = await this.cardPort.assertOwned(cardId, ownerUserId);
     const statements = await this.statementRepository.findByCardAndOwner(card.id, ownerUserId);
-    const totalsMap = await this.statementService.computeTotalsMap(ownerUserId, statements);
-    return statements.map((stmt) => toStatementDto(stmt, totalsMap.get(stmt.id)));
+    const totalsMap = await this.statementService.computeTotalsMap(ownerUserId, statements, referenceTimeZone);
+    return statements.map((stmt) => toStatementDto(stmt, card.currencyCode, totalsMap.get(stmt.id)));
   }
 }
 

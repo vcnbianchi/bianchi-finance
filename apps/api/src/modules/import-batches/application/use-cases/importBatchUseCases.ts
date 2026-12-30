@@ -1,11 +1,14 @@
-import type {
-  ConfirmImportBatchResponse,
-  DuplicateCandidateTransactionDto,
-  ImportBatchDetailDto,
-  ImportBatchItemAction,
-  ImportBatchItemDto,
-  ImportBatchItemType,
-  ImportBatchSummaryDto,
+import {
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_TIMEZONE,
+  type BankCode,
+  type ConfirmImportBatchResponse,
+  type DuplicateCandidateTransactionDto,
+  type ImportBatchDetailDto,
+  type ImportBatchItemAction,
+  type ImportBatchItemDto,
+  type ImportBatchItemType,
+  type ImportBatchSummaryDto,
 } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
@@ -34,6 +37,11 @@ import {
   validateExtractionOutput,
 } from '../../domain/services/extractorValidation.js';
 import type { DocumentExtractorPort } from '../ports/documentExtractorPort.js';
+import type {
+  PdfExtractionJobContext,
+  PdfExtractionJobPayload,
+  PdfExtractionQueuePort,
+} from '../ports/pdfExtractionQueuePort.js';
 
 interface BatchItemCounts {
   totalItemsCount: number;
@@ -78,6 +86,7 @@ function toImportBatchItemDto(
     type: item.type,
     description: item.description,
     amountCents: item.amountCents,
+    currencyCode: item.currencyCode,
     occurredOn: item.occurredOn,
     financialAccountId: item.financialAccountId,
     creditCardId: item.creditCardId,
@@ -96,17 +105,17 @@ export interface CreateImportBatchInput {
   importedDocumentId: string;
   defaultFinancialAccountId?: string | null;
   defaultCreditCardId?: string | null;
+  referenceTimeZone?: string;
+  defaultCurrencyCode?: string;
 }
 
 export class CreateImportBatchUseCase {
   constructor(
     private readonly importedDocumentPort: ImportedDocumentPort,
     private readonly batchRepository: ImportBatchRepository,
-    private readonly itemRepository: ImportBatchItemRepository,
     private readonly accountPort: AccountPort,
     private readonly cardPort: CardPort,
-    private readonly transactionPort: TransactionPort,
-    private readonly documentExtractor: DocumentExtractorPort,
+    private readonly pdfExtractionQueue: PdfExtractionQueuePort,
     private readonly clock: Clock,
   ) {}
 
@@ -121,10 +130,8 @@ export class CreateImportBatchUseCase {
       );
     }
 
-    let sourceBank = null;
     if (defaultFinancialAccountId) {
       await this.accountPort.assertOwned(defaultFinancialAccountId, input.ownerUserId);
-      sourceBank = await this.accountPort.findBankCodeById(defaultFinancialAccountId, input.ownerUserId);
     }
     if (defaultCreditCardId) {
       await this.cardPort.assertOwned(defaultCreditCardId, input.ownerUserId);
@@ -138,7 +145,10 @@ export class CreateImportBatchUseCase {
       );
     }
 
-    const doc = await this.importedDocumentPort.findActiveForExtraction(input.importedDocumentId, input.ownerUserId);
+    const doc = await this.importedDocumentPort.findActiveHeaderForExtraction(
+      input.importedDocumentId,
+      input.ownerUserId,
+    );
 
     const duplicateDocumentId = await this.importedDocumentPort.findDuplicateDocumentId(
       input.ownerUserId,
@@ -159,28 +169,134 @@ export class CreateImportBatchUseCase {
       }),
     );
 
+    try {
+      await this.pdfExtractionQueue.enqueue({
+        batchId: batch.id,
+        ownerUserId: input.ownerUserId,
+        importedDocumentId: doc.id,
+        referenceTimeZone: input.referenceTimeZone ?? DEFAULT_TIMEZONE,
+        defaultCurrencyCode: input.defaultCurrencyCode ?? DEFAULT_CURRENCY_CODE,
+      });
+    } catch (error) {
+      await this.batchRepository
+        .markFailed(
+          batch.id,
+          'Não foi possível enfileirar a extração do PDF no momento. Cancele o lote e tente novamente.',
+          this.clock.now(),
+        )
+        .catch(() => undefined);
+      throw error;
+    }
+
+    return {
+      batch: toImportBatchSummaryDto(batch, doc, {
+        totalItemsCount: 0,
+        possibleDuplicatesCount: 0,
+      }),
+      items: [],
+    };
+  }
+}
+
+export class ProcessImportBatchExtractionUseCase {
+  constructor(
+    private readonly importedDocumentPort: ImportedDocumentPort,
+    private readonly batchRepository: ImportBatchRepository,
+    private readonly itemRepository: ImportBatchItemRepository,
+    private readonly accountPort: AccountPort,
+    private readonly cardPort: CardPort,
+    private readonly transactionPort: TransactionPort,
+    private readonly documentExtractor: DocumentExtractorPort,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly clock: Clock,
+  ) {}
+
+  private async markFailedIfProcessing(batchId: string, ownerUserId: string, message: string): Promise<void> {
+    await this.unitOfWork.runInTransaction(async () => {
+      const locked = await this.batchRepository.findByIdForUpdate(batchId, ownerUserId);
+      if (!locked || locked.status !== 'processing') {
+        return;
+      }
+      await this.batchRepository.markFailed(locked.id, message, this.clock.now());
+    });
+  }
+
+  public async execute(
+    payload: PdfExtractionJobPayload,
+    context: PdfExtractionJobContext = { attemptNumber: 1, maxAttempts: 1 },
+  ): Promise<void> {
+    const batch = await this.batchRepository.findByIdAndOwner(payload.batchId, payload.ownerUserId);
+    if (!batch || batch.status !== 'processing') {
+      return;
+    }
+
+    let sourceBank: BankCode | null = null;
+    let itemCurrencyCode = payload.defaultCurrencyCode || DEFAULT_CURRENCY_CODE;
+
+    if (batch.defaultFinancialAccountId) {
+      try {
+        const account = await this.accountPort.assertOwned(batch.defaultFinancialAccountId, payload.ownerUserId);
+        sourceBank = account.bankCode;
+        itemCurrencyCode = account.currencyCode;
+      } catch {
+        // Account may have been deleted/removed after queuing; fallback gracefully.
+      }
+    } else if (batch.defaultCreditCardId) {
+      try {
+        const card = await this.cardPort.assertOwned(batch.defaultCreditCardId, payload.ownerUserId);
+        itemCurrencyCode = card.currencyCode;
+      } catch {
+        // Card may have been removed after queuing; fallback gracefully.
+      }
+    }
+
+    let doc;
+    try {
+      doc = await this.importedDocumentPort.findActiveForExtraction(payload.importedDocumentId, payload.ownerUserId);
+    } catch (error) {
+      if (error instanceof NotFoundError) {
+        await this.markFailedIfProcessing(
+          batch.id,
+          payload.ownerUserId,
+          'O documento PDF não está mais disponível para extração.',
+        );
+        return;
+      }
+      if (context.attemptNumber >= context.maxAttempts) {
+        await this.markFailedIfProcessing(
+          batch.id,
+          payload.ownerUserId,
+          'Não foi possível baixar o documento PDF para extração. Tente enviar novamente.',
+        );
+        return;
+      }
+      throw error;
+    }
+
     let validated;
     try {
       const rawOutput = await this.documentExtractor.extract({
         buffer: doc.buffer,
         documentType: doc.documentType,
         filename: doc.originalFilename,
+        referenceTimeZone: payload.referenceTimeZone,
         sourceBank,
       });
       validated = validateExtractionOutput(rawOutput);
     } catch (error) {
-      const cleanMessage =
-        error instanceof DocumentExtractionError ? error.message : 'Não foi possível extrair os lançamentos deste PDF.';
-
-      const failedBatch = await this.batchRepository.markFailed(batch.id, cleanMessage, this.clock.now());
-
-      return {
-        batch: toImportBatchSummaryDto(failedBatch, doc, {
-          totalItemsCount: 0,
-          possibleDuplicatesCount: 0,
-        }),
-        items: [],
-      };
+      if (error instanceof DocumentExtractionError) {
+        await this.markFailedIfProcessing(batch.id, payload.ownerUserId, error.message);
+        return;
+      }
+      if (context.attemptNumber >= context.maxAttempts) {
+        await this.markFailedIfProcessing(
+          batch.id,
+          payload.ownerUserId,
+          'Não foi possível extrair os lançamentos deste PDF.',
+        );
+        return;
+      }
+      throw error;
     }
 
     let candidates: DuplicateCandidateTransactionDto[] = [];
@@ -194,39 +310,35 @@ export class CreateImportBatchUseCase {
         .filter((key): key is string => Boolean(key));
 
       [candidates, exactByNaturalKey] = await Promise.all([
-        this.transactionPort.findDuplicateCandidates(input.ownerUserId, {
+        this.transactionPort.findDuplicateCandidates(payload.ownerUserId, {
           minOccurredOn: minDate,
           maxOccurredOn: maxDate,
           amountCentsList: validated.items.map((item) => item.amountCents),
         }),
         naturalKeys.length > 0
-          ? this.transactionPort.findByImportNaturalKeys(input.ownerUserId, naturalKeys)
+          ? this.transactionPort.findByImportNaturalKeys(payload.ownerUserId, naturalKeys)
           : Promise.resolve(new Map<string, DuplicateCandidateTransactionDto>()),
       ]);
     }
 
-    const candidatesById = new Map<string, DuplicateCandidateTransactionDto>(candidates.map((c) => [c.id, c]));
-    for (const exact of exactByNaturalKey.values()) {
-      candidatesById.set(exact.id, exact);
-    }
     const itemNow = this.clock.now();
-
     const itemEntities = validated.items.map((item, index) => {
       // Income items must never receive a creditCardId (PostgreSQL Core invariant).
       const itemDestination: DestinationRef = {
-        financialAccountId: defaultFinancialAccountId,
-        creditCardId: item.type === 'income' ? null : defaultCreditCardId,
+        financialAccountId: batch.defaultFinancialAccountId,
+        creditCardId: item.type === 'income' ? null : batch.defaultCreditCardId,
       };
       const exactNaturalMatch = item.importNaturalKey ? (exactByNaturalKey.get(item.importNaturalKey) ?? null) : null;
       const matchedCandidate = exactNaturalMatch ?? findBestDuplicateCandidate(item, candidates, itemDestination);
 
       return ImportBatchItem.create({
         importBatchId: batch.id,
-        ownerUserId: input.ownerUserId,
+        ownerUserId: payload.ownerUserId,
         lineOrder: index + 1,
         type: item.type,
         description: item.description,
         amountCents: item.amountCents,
+        currencyCode: itemCurrencyCode,
         occurredOn: item.occurredOn,
         financialAccountId: itemDestination.financialAccountId,
         creditCardId: itemDestination.creditCardId,
@@ -238,20 +350,15 @@ export class CreateImportBatchUseCase {
       });
     });
 
-    const insertedItems = await this.itemRepository.createMany(itemEntities);
-    const readyBatch = await this.batchRepository.markReadyForReview(batch.id, validated.warnings, this.clock.now());
+    await this.unitOfWork.runInTransaction(async () => {
+      const locked = await this.batchRepository.findByIdForUpdate(batch.id, payload.ownerUserId);
+      if (!locked || locked.status !== 'processing') {
+        return;
+      }
 
-    const possibleDuplicatesCount = insertedItems.filter((item) => item.possibleDuplicate).length;
-
-    return {
-      batch: toImportBatchSummaryDto(readyBatch, doc, {
-        totalItemsCount: insertedItems.length,
-        possibleDuplicatesCount,
-      }),
-      items: insertedItems
-        .sort((a, b) => a.lineOrder - b.lineOrder)
-        .map((item) => toImportBatchItemDto(item, candidatesById)),
-    };
+      await this.itemRepository.createMany(itemEntities);
+      await this.batchRepository.markReadyForReview(locked.id, validated.warnings, this.clock.now());
+    });
   }
 }
 

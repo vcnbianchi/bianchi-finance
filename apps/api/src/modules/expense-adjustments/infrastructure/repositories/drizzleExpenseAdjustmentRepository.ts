@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import type { ExpenseAdjustment } from '../../domain/entities/expenseAdjustment.js';
 import type {
   AdjustmentTotals,
@@ -50,8 +51,8 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
     const map = new Map<string, AdjustmentTotals>();
     for (const row of rows) {
       map.set(row.originalTransactionId, {
-        refundedCents: Number(row.refunded),
-        reimbursedCents: Number(row.reimbursed),
+        refundedCents: parseDbSafeIntCents(row.refunded),
+        reimbursedCents: parseDbSafeIntCents(row.reimbursed),
       });
     }
     return map;
@@ -68,8 +69,8 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       .where(eq(expenseAdjustments.originalTransactionId, transactionId));
 
     return {
-      refundedCents: Number(row?.refunded ?? 0),
-      reimbursedCents: Number(row?.reimbursed ?? 0),
+      refundedCents: parseDbSafeIntCents(row?.refunded),
+      reimbursedCents: parseDbSafeIntCents(row?.reimbursed),
     };
   }
 
@@ -136,7 +137,7 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       .map((r) => ({
         originalTransactionId: r.originalTransactionId,
         financialAccountId: r.financialAccountId,
-        amountCents: Number(r.amountCents),
+        amountCents: parseDbSafeIntCents(r.amountCents),
       }));
   }
 
@@ -170,7 +171,7 @@ export class DrizzleExpenseAdjustmentRepository implements ExpenseAdjustmentRepo
       .map((r) => ({
         originalTransactionId: r.originalTransactionId,
         statementId: r.statementId,
-        amountCents: Number(r.amountCents),
+        amountCents: parseDbSafeIntCents(r.amountCents),
       }));
   }
 

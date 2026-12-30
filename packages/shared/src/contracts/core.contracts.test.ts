@@ -58,14 +58,28 @@ describe('Core domain contracts (health, auth, accounts, cards, statements, cate
 
     expect(
       authSessionResponseSchema.parse({
-        user: { id: UUID_1, name: 'Ana', email: 'ana@example.com' },
+        user: {
+          id: UUID_1,
+          name: 'Ana',
+          email: 'ana@example.com',
+          timezone: 'America/Sao_Paulo',
+          defaultCurrencyCode: 'BRL',
+        },
         csrfToken: 'csrf-token',
       }).user.id,
     ).toBe(UUID_1);
 
-    expect(authMeResponseSchema.parse({ user: { id: UUID_1, name: 'Ana', email: 'ana@example.com' } }).user.email).toBe(
-      'ana@example.com',
-    );
+    expect(
+      authMeResponseSchema.parse({
+        user: {
+          id: UUID_1,
+          name: 'Ana',
+          email: 'ana@example.com',
+          timezone: 'America/Sao_Paulo',
+          defaultCurrencyCode: 'BRL',
+        },
+      }).user.email,
+    ).toBe('ana@example.com');
 
     expect(
       registerAccountResponseSchema.safeParse({ message: 'Verifique seu e-mail', requiresEmailVerification: true })
@@ -153,6 +167,7 @@ describe('Core domain contracts (health, auth, accounts, cards, statements, cate
             closingDate: '2026-04-10',
             dueDate: '2026-04-17',
             status: 'open',
+            currencyCode: 'BRL',
             totalExpensesCents: 50000,
             refundCreditsCents: 5000,
             paidAmountCents: 0,

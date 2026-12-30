@@ -1,5 +1,7 @@
+import { safeAddCents } from '@bianchi-finance/shared';
 import { and, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import type { Settlement } from '../../domain/entities/settlement.js';
 import type { SettlementRepository } from '../../domain/repositories/settlementRepository.js';
 import { SettlementMapper } from '../mappers/settlementMapper.js';
@@ -168,11 +170,11 @@ export class DrizzleSettlementRepository implements SettlementRepository {
     const deltas = new Map<string, number>();
     const add = (id: string | null, amount: number) => {
       if (!id) return;
-      deltas.set(id, (deltas.get(id) ?? 0) + amount);
+      deltas.set(id, safeAddCents(deltas.get(id) ?? 0, amount));
     };
 
-    for (const r of payerRows) add(r.accountId, Number(r.delta));
-    for (const r of receiverRows) add(r.accountId, Number(r.delta));
+    for (const r of payerRows) add(r.accountId, parseDbSafeIntCents(r.delta));
+    for (const r of receiverRows) add(r.accountId, parseDbSafeIntCents(r.delta));
 
     return deltas;
   }

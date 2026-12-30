@@ -33,6 +33,7 @@ export interface TransactionUpdateFields {
   type: TransactionType;
   description: string;
   amountCents: number;
+  currencyCode: string;
   occurredOn: string;
   financialAccountId: string | null;
   destinationFinancialAccountId: string | null;

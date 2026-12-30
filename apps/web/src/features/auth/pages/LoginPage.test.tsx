@@ -11,6 +11,8 @@ const TEST_USER = {
   id: '11111111-1111-4111-8111-111111111111',
   name: 'Ana Carolina',
   email: 'ana@exemplo.com',
+  timezone: 'America/Sao_Paulo',
+  defaultCurrencyCode: 'BRL',
 };
 
 function stubAuthFetch(handlers: {

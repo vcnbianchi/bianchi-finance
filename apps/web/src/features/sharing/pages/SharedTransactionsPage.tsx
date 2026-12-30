@@ -206,6 +206,7 @@ export function SharedTransactionsPage() {
       ) : (
         <>
           <SharedBalancesSection
+            currencyCode={balancesData?.currencyCode}
             totalReceivableCents={balancesData?.totalReceivableCents ?? 0}
             totalPayableCents={balancesData?.totalPayableCents ?? 0}
             participantBalances={balancesData?.balances ?? []}

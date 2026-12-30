@@ -11,6 +11,8 @@ export class UserDirectoryService implements UserDirectoryPort {
       id: user.id,
       name: user.name,
       emailNormalized: user.email.toString(),
+      timezone: user.timezone,
+      defaultCurrencyCode: user.defaultCurrencyCode,
     };
   }
 
@@ -22,6 +24,8 @@ export class UserDirectoryService implements UserDirectoryPort {
         id: user.id,
         name: user.name,
         emailNormalized: user.email.toString(),
+        timezone: user.timezone,
+        defaultCurrencyCode: user.defaultCurrencyCode,
       });
     }
     return map;
@@ -40,6 +44,8 @@ export class UserDirectoryService implements UserDirectoryPort {
         id: user.id,
         name: user.name,
         emailNormalized,
+        timezone: user.timezone,
+        defaultCurrencyCode: user.defaultCurrencyCode,
       });
     }
     return map;

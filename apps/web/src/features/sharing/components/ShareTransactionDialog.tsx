@@ -6,8 +6,8 @@ import {
   VISIBILITY_SCOPES,
   VISIBILITY_SCOPE_LABELS,
   calculateEqualSplitCents,
-  formatCentsBrl,
   formatCentsForInput,
+  formatMoneyCents,
   type InvitableParticipantRole,
   type SplitRule,
   type TransactionDto,
@@ -254,7 +254,7 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
                 <div className={pageStyles.formGrid}>
                   <Body1>
                     <strong>{transaction.description}</strong> — Valor total:{' '}
-                    <strong>{formatCentsBrl(transaction.amountCents)}</strong>
+                    <strong>{formatMoneyCents(transaction.amountCents, transaction.currencyCode)}</strong>
                   </Body1>
 
                   {serverError ? (
@@ -327,7 +327,9 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
                         <div className={styles.summaryLine}>
                           <strong>Sua cota (Proprietário)</strong>
                           <span>
-                            {computedShares.cents[0] !== undefined ? formatCentsBrl(computedShares.cents[0]) : '—'}
+                            {computedShares.cents[0] !== undefined
+                              ? formatMoneyCents(computedShares.cents[0], transaction.currencyCode)
+                              : '—'}
                           </span>
                         </div>
                         {splitRule === 'fixed_amount' ? (
@@ -335,7 +337,7 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
                             name="ownerFixedInput"
                             control={control}
                             render={({ field }) => (
-                              <Field label="Seu valor (BRL)">
+                              <Field label={`Seu valor (${transaction.currencyCode})`}>
                                 <Input value={field.value} onChange={(_, data) => field.onChange(data.value)} />
                               </Field>
                             )}
@@ -362,7 +364,7 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
                               <strong>Participante #{index + 1}</strong>
                               <span>
                                 {computedShares.cents[index + 1] !== undefined
-                                  ? formatCentsBrl(computedShares.cents[index + 1]!)
+                                  ? formatMoneyCents(computedShares.cents[index + 1]!, transaction.currencyCode)
                                   : '—'}
                               </span>
                             </div>
@@ -442,7 +444,7 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
                                   name={`participants.${index}.fixedAmountInput`}
                                   control={control}
                                   render={({ field }) => (
-                                    <Field label="Valor (BRL)">
+                                    <Field label={`Valor (${transaction.currencyCode})`}>
                                       <Input value={field.value} onChange={(_, data) => field.onChange(data.value)} />
                                     </Field>
                                   )}
@@ -504,7 +506,7 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
                         <MessageBar intent="warning">
                           <MessageBarBody>
                             {splitRule === 'fixed_amount'
-                              ? `Diferença pendente para fechar o total: ${formatCentsBrl(computedShares.diffCents)}.`
+                              ? `Diferença pendente para fechar o total: ${formatMoneyCents(computedShares.diffCents, transaction.currencyCode)}.`
                               : 'Verifique os valores ou percentuais para que a soma feche exatamente em 100% / valor total.'}
                           </MessageBarBody>
                         </MessageBar>

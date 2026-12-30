@@ -45,6 +45,7 @@ describe('ImportBatches Module — Pure Domain Services & Extractor (unit)', () 
           type: 'expense',
           description: 'Pão de Açúcar',
           amountCents: 12550,
+          currencyCode: 'BRL',
           occurredOn: '2026-06-12',
           financialAccountId: 'acc-1',
           creditCardId: null,

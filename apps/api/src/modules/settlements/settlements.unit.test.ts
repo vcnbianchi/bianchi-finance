@@ -39,6 +39,36 @@ describe('Settlements Domain — Participant Balance Calculator (ADR-0006)', () 
       ],
     );
 
-    expect(balances).toEqual([{ counterpartyUserId: 'carol', netBalanceCents: -2000 }]);
+    expect(balances).toEqual([{ counterpartyUserId: 'carol', currencyCode: 'BRL', netBalanceCents: -2000 }]);
+  });
+
+  it('keeps balances separated by currencyCode instead of summing distinct currencies', () => {
+    const balances = calculateParticipantBalances(
+      'alice',
+      [
+        {
+          ownerUserId: 'alice',
+          participantUserId: 'bob',
+          transactionType: 'expense',
+          confirmedShareAmountCents: 5000,
+          refundedShareAmountCents: 0,
+          currencyCode: 'BRL',
+        },
+        {
+          ownerUserId: 'alice',
+          participantUserId: 'bob',
+          transactionType: 'expense',
+          confirmedShareAmountCents: 2000,
+          refundedShareAmountCents: 0,
+          currencyCode: 'USD',
+        },
+      ],
+      [],
+    );
+
+    expect(balances).toEqual([
+      { counterpartyUserId: 'bob', currencyCode: 'BRL', netBalanceCents: 5000 },
+      { counterpartyUserId: 'bob', currencyCode: 'USD', netBalanceCents: 2000 },
+    ]);
   });
 });

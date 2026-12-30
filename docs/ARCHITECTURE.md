@@ -19,10 +19,10 @@ Este documento registra a **arquitetura e pilha tecnológica vigentes** do **Bia
 | ------ | ---------------- | ----------- |
 | **Backend** | **Node.js (LTS) + TypeScript + NestJS (`@nestjs/platform-fastify`) + Drizzle ORM** | 13 módulos DDD por agregado (`apps/api/src/modules/`) + 1 BFF explícito (`apps/api/src/bff/dashboard/`), cada um em 4 camadas estritas (`domain`, `application`, `infrastructure`, `presentation`), validação via Zod (`ZodValidationPipe`), `UnitOfWork` (`AsyncLocalStorage`) e migrações SQL versionadas. |
 | **Frontend** | **React 18 + TypeScript + Vite + Fluent UI v9 + TanStack Query v5 + React Router v7 + React Hook Form + Zod v4** | SPA modular por feature em `pt-BR` (`apps/web/src/app/`, `shared/`, `features/*`), 11 features com DAG acíclico validado por ESLint, tema Claro/Escuro/Sistema em tokens semânticos Fluent UI (paleta Finance Emerald + logo Fluent Cube), *code-splitting* por rota (`routes.ts`), estado de servidor unificado em TanStack Query e formulários tipados (`ADR-0014`). **Prototipagem opcional no Paper (sob demanda)** (`Bianchi Finance` — https://app.paper.design/file/01MADG619V6Y1TM392KW46VN85/Pa1): manter **1 artboard canônico por tela real**, editar in-place com reversão rápida e revalidar antes de codificar. |
-| **Banco de Dados** | **PostgreSQL** | Camada core de integridade estrutural e consistência transacional (`CHECK`, `FK`, índices únicos parciais, triggers de imutabilidade na tabela `audit`, ACID); zero `VIEW`s SQL de regra de negócio (`ADR-0006`). |
-| **Autenticação** | **Sessões próprias em banco (`Argon2id` + cookie `HttpOnly`/`Secure`/`SameSite=Lax`)** | Sem dependência de provedores externos; cadastro fechável por flag (`AUTH_REGISTRATION_ENABLED=false` em prod), verificação obrigatória de e-mail, recuperação de senha via `EmailSenderPort` (SMTP/Nodemailer), rate limit proxy-aware por IP e conta e revogação imediata no logout/reset (`ADR-0010`). |
+| **Banco de Dados** | **PostgreSQL** | Camada core de integridade estrutural e consistência transacional (`CHECK` com moeda ISO 4217 `^[A-Z]{3}$`, `FK`, índices únicos parciais, triggers de imutabilidade na tabela `audit`, ACID, leitura segura de `BIGINT` via `safeBigintCents`) e fila persistente de jobs (`pg-boss`); zero `VIEW`s SQL de regra de negócio (`ADR-0006`, `ADR-0015`, `ADR-0016`). |
+| **Autenticação** | **Sessões próprias em banco (`Argon2id` + cookie `HttpOnly`/`Secure`/`SameSite=Lax`)** | Sem dependência de provedores externos; preferências explícitas por usuário (`timezone` IANA e `default_currency_code`, `PATCH /auth/preferences`), cadastro fechável por flag (`AUTH_REGISTRATION_ENABLED=false` em prod), verificação obrigatória de e-mail, recuperação de senha via `EmailSenderPort` (SMTP/Nodemailer), rate limit proxy-aware por IP e conta e revogação imediata no logout/reset (`ADR-0010`, `ADR-0015`). |
 | **Storage de PDFs** | **Interface `FileStoragePort` + protocolo S3 (`MinIO` no Docker → qualquer S3 compatível em produção)** | Bucket 100% privado; download exclusivamente autenticado pelo backend; em produção, `http://` permitido apenas na rede privada interna Docker (`ADR-0009`). |
-| **Extração de PDFs** | **Interface `DocumentExtractorPort` (extrator determinístico local)** | Totalmente desacoplado do domínio financeiro; substituível no futuro (OCR/serviço externo). |
+| **Extração de PDFs** | **Interfaces `DocumentExtractorPort` + `PdfExtractionQueuePort` (`pg-boss` no PostgreSQL + extrator determinístico cooperativo local)** | Processamento assíncrono fora do request HTTP (`202 Accepted` + polling no Frontend), página a página com timeout/cancelamento cooperativo; totalmente desacoplado do domínio financeiro e pronto para worker/OCR dedicado no futuro (`ADR-0004`, `ADR-0016`). |
 | **Testes** | **Vitest (unitários + integração com PostgreSQL 17 e MinIO reais) + Playwright (E2E)** | Foco em comportamento externo, cálculos em centavos, fronteiras arquiteturais (ESLint DAG) e testes negativos de autorização. |
 | **Observabilidade** | **Logs estruturados JSON (Pino) com redação de dados sensíveis + `/health` + taxonomia de erros (`ADR-0008`)** | `requestId` em toda resposta de erro (`{ error, code, requestId, details? }`), catálogo público em `@bianchi-finance/shared`, proibição de logar senhas, tokens, PDFs ou payloads financeiros sensíveis. |
 | **Qualidade e CI** | **ESLint v9 + Prettier + Husky (`lint-staged`) + GitHub Actions CI** | Fronteiras entre pacotes, DAG acíclico dos 13 módulos DDD no Backend (`ADR-0007`) e DAG acíclico das 11 features no Frontend (`ADR-0014`) validados estaticamente, `react-hooks`, formatação padronizada em `LF`, pre-commit automático e suíte completa (lint, format, typecheck, build, unit/integration com PostgreSQL+MinIO, E2E Playwright e `pnpm audit`) em PRs e pushes na `main`. |
@@ -35,11 +35,11 @@ Este documento registra a **arquitetura e pilha tecnológica vigentes** do **Bia
 
 Todas as regras de negócio, validações e cálculos financeiros (incluindo **Effective Amount**, saldos de `accounts`, resumos de `statements` e saldos entre participantes) possuem **fonte única tipada em TypeScript + Drizzle**, encapsulada nos módulos DDD e no BFF de leitura. O **PostgreSQL** atua como camada core de integridade estrutural e defesa em profundidade:
 
-- **Constraints nativas:** `CHECK` constraints para invariantes financeiras (valores positivos em centavos, `currency_code = 'BRL'`, dias de fechamento/vencimento entre 1 e 31, estados permitidos), `NOT NULL` e `FOREIGN KEY`.
+- **Constraints nativas:** `CHECK` constraints para invariantes financeiras (valores positivos em centavos, `currency_code ~ '^[A-Z]{3}$'` ISO 4217, dias de fechamento/vencimento entre 1 e 31, estados permitidos), `NOT NULL` e `FOREIGN KEY`. Na fronteira Drizzle, colunas monetárias usam `safeBigintCents` / `parseDbSafeIntCents` (`ADR-0015`).
 - **Unicidade e prevenção de duplicidade:** índices únicos parciais (`UNIQUE ... WHERE ...`) para idempotência de confirmação de `Import Batch`, unicidade de faturas por mês/cartão e unicidade de `Transaction Share` por participante.
 - **Triggers de imutabilidade:** proteção em nível de banco na tabela `audit` contra `UPDATE`/`DELETE` indevido (permitindo apenas anonimização controlada via LGPD).
 - **Transações ACID (`UnitOfWork` via `AsyncLocalStorage`):** operações compostas executadas atomicamente entre múltiplos repositórios e subscribers de eventos in-process.
-- **Nomenclatura canônica das tabelas (`ADR-0007`, `ADR-0013`, migrations `0021`–`0023`):** `users`, `sessions`, `auth_action_tokens`, `idempotency_keys`, `audit`, `accounts`, `cards`, `categories`, `statements`, `transactions`, `installment_purchases`, `expense_adjustments`, `imported_documents`, `import_batches`, `import_batch_items`, `transaction_shares` e `settlements`.
+- **Nomenclatura canônica das tabelas (`ADR-0007`, `ADR-0013`, `ADR-0015`, migrations `0021`–`0024`):** `users` (com `timezone` e `default_currency_code`), `sessions`, `auth_action_tokens`, `idempotency_keys`, `audit`, `accounts`, `cards`, `categories`, `statements`, `transactions`, `installment_purchases`, `expense_adjustments`, `imported_documents`, `import_batches`, `import_batch_items`, `transaction_shares` e `settlements` (além do schema interno `pgboss` gerenciado pela fila de extração assíncrona).
 
 ---
 
@@ -59,7 +59,7 @@ Não existem módulos guarda-chuva (`ledger`, `documents`, `sharing`, `reporting
 | 8 | `installment-purchases` | `installment_purchases` | `/installment-purchases/*` | Compras Parceladas e Geração de Parcelas |
 | 9 | `expense-adjustments` | `expense_adjustments` | `/transactions/:id/adjustments` | Estornos e Reembolsos |
 | 10 | `imported-documents` | `imported_documents` | `/imported-documents/*` | Armazenamento Seguro de PDFs (`FileStoragePort`) |
-| 11 | `import-batches` | `import_batches` + `import_batch_items` | `/imported-documents/:id/import-batch`, `/import-batches/*` | Extração, Revisão, Duplicidade e Confirmação Idempotente (`DocumentExtractorPort`) |
+| 11 | `import-batches` | `import_batches` + `import_batch_items` | `/imported-documents/:id/import-batch` (`202 Accepted`), `/import-batches/*` | Enfileiramento (`PdfExtractionQueuePort` / `pg-boss`), Extração Assíncrona (`DocumentExtractorPort`), Revisão, Duplicidade e Confirmação Idempotente |
 | 12 | `transaction-shares` | `transaction_shares` | `/transactions/:id/share`, `/share-invitations/*`, `/shared-transactions/*` | Divisão Compartilhada (`PercentageBps` e `SplitAllocation` VOs), Authorizer + Field Projector |
 | 13 | `settlements` | `settlements` | `/shared-balances`, `/settlements/*` | Acertos entre Participantes e Saldo Líquido entre Pessoas |
 
@@ -125,7 +125,7 @@ flowchart LR
   Auth -.->|"DomainEventBus in-tx"| Collab
 
   ImpDoc -->|"FileStoragePort"| Storage["Storage Privado S3\n(MinIO local / S3 prod)"]
-  ImpBatch -->|"DocumentExtractorPort"| Extractor["Extrator de PDF\n(Deterministico local)"]
+  ImpBatch -->|"PdfExtractionQueuePort\n(pg-boss / PostgreSQL)"| Extractor["Worker + Extrator de PDF\n(Deterministico cooperativo)"]
 ```
 
 ---
@@ -197,7 +197,8 @@ erDiagram
 ```
 
 *Invariantes centrais do modelo:*
-- Todo valor monetário usa inteiro em centavos (`amount_cents BIGINT`) + `currency_code CHAR(3)` (`BRL` na v1).
+- Todo valor monetário usa inteiro seguro em centavos (`amount_cents BIGINT` lido via `safeBigintCents`, teto de domínio `MAX_MONEY_CENTS`) + `currency_code CHAR(3)` ISO 4217 (`BRL` padrão, preparado para multi-moeda sem mistura entre moedas distintas — `ADR-0015`).
+- Cada usuário possui `timezone` IANA explícito (padrão `America/Sao_Paulo`) e `default_currency_code` (padrão `BRL`).
 - `transaction_shares` registra `participant_user_id` (ou `invited_email_normalized` enquanto pendente), `role`, `visibility_scope`, `invitation_status`, `share_amount_cents` e `category_id` privado do participante.
 - `imported_documents` registra `owner_user_id`, `storage_key` (UUID), `sha256_hash` e `deleted_at`.
 
@@ -217,3 +218,5 @@ erDiagram
 - [`0012-minimal-observability-health-alerts-and-backup-monitoring.md`](./adr/0012-minimal-observability-health-alerts-and-backup-monitoring.md): observabilidade mínima com healthcheck de dependências, alertas operacionais, Sentry opcional e monitoramento de backups.
 - [`0013-financial-idempotency-optimistic-concurrency-and-import-natural-keys.md`](./adr/0013-financial-idempotency-optimistic-concurrency-and-import-natural-keys.md): idempotência transversal via `Idempotency-Key` (`idempotency_keys` + `pg_advisory_xact_lock`) nas criações financeiras, controle de concorrência otimista (`transactions.version` + `expectedVersion` -> `409 VERSION_CONFLICT`) nas edições e chave natural estável atrás de `DocumentExtractorPort` para reimportação sem duplicar.
 - [`0014-frontend-feature-architecture-server-state-and-routing.md`](./adr/0014-frontend-feature-architecture-server-state-and-routing.md): arquitetura modular por feature no Frontend (`app/`, `shared/`, 11 `features/*` com DAG acíclico no ESLint), **TanStack Query v5** como camada única de estado de servidor, **React Router v7** com *code-splitting* por rota e *search params* na URL, **React Hook Form + Zod v4**, Error Boundaries em 2 níveis e refatoração visual 100% em tokens semânticos do Fluent UI v9 com tema Claro/Escuro/Sistema e identidade visual Finance Emerald / Fluent Cube.
+- [`0015-safe-money-multi-currency-and-explicit-timezones.md`](./adr/0015-safe-money-multi-currency-and-explicit-timezones.md): dinheiro seguro com tipos *branded* (`MoneyCents`, `CurrencyCode`), teto `MAX_MONEY_CENTS`, leitura segura de `BIGINT` no Drizzle (`safeBigintCents` / `parseDbSafeIntCents`), aritmética com guarda de overflow, moeda sempre como dado (ISO 4217 `^[A-Z]{3}$` + `CURRENCY_MISMATCH`) e fuso horário IANA / moeda padrão explícitos por usuário (`users.timezone`, `users.default_currency_code`, `PATCH /auth/preferences`).
+- [`0016-async-pdf-extraction-queue-with-pg-boss.md`](./adr/0016-async-pdf-extraction-queue-with-pg-boss.md): extração assíncrona de PDFs fora do request HTTP via `PdfExtractionQueuePort` e **`pg-boss` v12** sobre PostgreSQL (`202 Accepted` + polling no Frontend), parsing página a página com cancelamento cooperativo em `DeterministicPdfExtractor` e política de privacidade para futura adoção de OCR/IA externa.

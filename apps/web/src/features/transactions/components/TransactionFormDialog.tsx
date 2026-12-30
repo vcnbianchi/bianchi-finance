@@ -1,7 +1,9 @@
 import {
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_TIMEZONE,
   TRANSACTION_TYPES,
-  formatCentsBrl,
-  getTodayIsoBrt,
+  formatMoneyCents,
+  getTodayIsoDate,
   type CategoryDto,
   type CreditCardDto,
   type FinancialAccountDto,
@@ -39,6 +41,7 @@ import {
 } from '../../../shared/model/financeMetadata.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { CurrencyInput, FormField } from '../../../shared/ui/index.js';
+import { useOptionalAuthUser } from '../../auth/index.js';
 import {
   useCreateInstallmentPurchaseMutation,
   useCreateTransactionMutation,
@@ -77,6 +80,8 @@ export function TransactionFormDialog({
   onSaved,
 }: TransactionFormDialogProps) {
   const pageStyles = usePageStyles();
+  const user = useOptionalAuthUser();
+  const userTimeZone = user?.timezone ?? DEFAULT_TIMEZONE;
   const idempotency = useIdempotencyKey();
   const createTx = useCreateTransactionMutation();
   const updateTx = useUpdateTransactionMutation();
@@ -95,7 +100,7 @@ export function TransactionFormDialog({
       installmentsInput: '2',
       description: '',
       amountCents: 0,
-      occurredOn: getTodayIsoBrt(),
+      occurredOn: getTodayIsoDate(userTimeZone),
       financialAccountId: '',
       destinationAccountId: '',
       creditCardId: '',
@@ -171,9 +176,10 @@ export function TransactionFormDialog({
         activeAccounts,
         activeCards,
         statementsByCard,
+        timeZone: userTimeZone,
       }),
     );
-  }, [open, editingTx, activeAccounts, activeCards, statementsByCard, reset, idempotency]);
+  }, [open, editingTx, activeAccounts, activeCards, statementsByCard, reset, idempotency, userTimeZone]);
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -230,6 +236,15 @@ export function TransactionFormDialog({
     formType === 'statement_payment';
   const showCreditCard = (formType === 'expense' && expenseSource === 'card') || formType === 'statement_payment';
   const showCategory = TRANSACTION_TYPE_META[formType].supportsCategory;
+
+  const selectedCurrencyCode =
+    editingTx?.currencyCode ??
+    (showOriginAccount && financialAccountId
+      ? accounts.find((a) => a.id === financialAccountId)?.currencyCode
+      : undefined) ??
+    (showCreditCard && creditCardId ? creditCards.find((c) => c.id === creditCardId)?.currencyCode : undefined) ??
+    user?.defaultCurrencyCode ??
+    DEFAULT_CURRENCY_CODE;
 
   return (
     <Dialog open={open} onOpenChange={(_, data) => !data.open && !isSaving && onClose()}>
@@ -342,13 +357,18 @@ export function TransactionFormDialog({
                   control={control}
                   render={({ field, fieldState }) => (
                     <FormField
-                      label={isInstallmentMode ? 'Valor total da compra (BRL)' : 'Valor (BRL)'}
+                      label={
+                        isInstallmentMode
+                          ? `Valor total da compra (${selectedCurrencyCode})`
+                          : `Valor (${selectedCurrencyCode})`
+                      }
                       required
                       error={fieldState.error}
                     >
                       <CurrencyInput
                         className={pageStyles.fullWidthControl}
                         disabled={isEditingInstallment}
+                        currencyCode={selectedCurrencyCode}
                         cents={field.value}
                         onCentsChange={field.onChange}
                       />
@@ -422,7 +442,7 @@ export function TransactionFormDialog({
                             const label = acc.archivedAt ? `${acc.name} (Arquivada)` : acc.name;
                             return (
                               <Option key={acc.id} value={acc.id} text={label}>
-                                {label} ({formatCentsBrl(acc.currentBalanceCents)})
+                                {label} ({formatMoneyCents(acc.currentBalanceCents, acc.currencyCode)})
                               </Option>
                             );
                           })}
@@ -451,7 +471,7 @@ export function TransactionFormDialog({
                               const label = acc.archivedAt ? `${acc.name} (Arquivada)` : acc.name;
                               return (
                                 <Option key={acc.id} value={acc.id} text={label}>
-                                  {label} ({formatCentsBrl(acc.currentBalanceCents)})
+                                  {label} ({formatMoneyCents(acc.currentBalanceCents, acc.currencyCode)})
                                 </Option>
                               );
                             })}
@@ -512,7 +532,7 @@ export function TransactionFormDialog({
                           onOptionSelect={(_, data) => field.onChange(data.optionValue ?? '')}
                         >
                           {formCardStatements.map((stmt) => {
-                            const label = `${formatStatementLabel(stmt)} — Em aberto: ${formatCentsBrl(stmt.remainingBalanceCents)}`;
+                            const label = `${formatStatementLabel(stmt)} — Em aberto: ${formatMoneyCents(stmt.remainingBalanceCents, stmt.currencyCode)}`;
                             return (
                               <Option key={stmt.id} value={stmt.id} text={formatStatementLabel(stmt)}>
                                 {label}

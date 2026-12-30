@@ -50,6 +50,7 @@ const STATEMENT_A: StatementDto = {
   closingDate: '2026-04-25',
   dueDate: '2026-05-05',
   status: 'open',
+  currencyCode: 'BRL',
   totalExpensesCents: 0,
   paidAmountCents: 0,
   remainingBalanceCents: 0,

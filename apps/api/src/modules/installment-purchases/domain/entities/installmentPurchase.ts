@@ -2,7 +2,7 @@ import { DEFAULT_CURRENCY_CODE, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from '@bian
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
-import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
+import { MoneyCents, validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 
 export interface InstallmentPurchaseProps {
   id: string;
@@ -53,6 +53,7 @@ export class InstallmentPurchase extends AggregateRoot {
     description: string;
     totalAmountCents: number;
     totalInstallments: number;
+    currencyCode?: string;
     purchaseDate: string;
     now: Date;
   }): InstallmentPurchase {
@@ -80,6 +81,7 @@ export class InstallmentPurchase extends AggregateRoot {
     }
 
     const purchaseDate = IsoDate.parse(input.purchaseDate);
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
 
     return new InstallmentPurchase({
       id: '',
@@ -89,7 +91,7 @@ export class InstallmentPurchase extends AggregateRoot {
       description: trimmedDescription,
       totalAmountCents: totalAmount.toNumber(),
       totalInstallments: input.totalInstallments,
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode,
       purchaseDate: purchaseDate.toString(),
       createdAt: input.now,
       updatedAt: input.now,

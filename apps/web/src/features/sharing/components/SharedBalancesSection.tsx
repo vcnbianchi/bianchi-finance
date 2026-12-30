@@ -1,6 +1,7 @@
 import {
-  formatCentsBrl,
+  DEFAULT_CURRENCY_CODE,
   formatIsoDateBr,
+  formatMoneyCents,
   type ParticipantBalanceDto,
   type SettlementDto,
 } from '@bianchi-finance/shared';
@@ -33,6 +34,7 @@ const useStyles = makeStyles({
 });
 
 export interface SharedBalancesSectionProps {
+  currencyCode?: string;
   totalReceivableCents: number;
   totalPayableCents: number;
   participantBalances: ParticipantBalanceDto[];
@@ -43,6 +45,7 @@ export interface SharedBalancesSectionProps {
 }
 
 export function SharedBalancesSection({
+  currencyCode = DEFAULT_CURRENCY_CODE,
   totalReceivableCents,
   totalPayableCents,
   participantBalances,
@@ -59,13 +62,13 @@ export function SharedBalancesSection({
       <section className={pageStyles.summaryGrid} aria-label="Resumo de saldos entre participantes">
         <StatCard
           label="Total a receber"
-          value={formatCentsBrl(totalReceivableCents)}
+          value={formatMoneyCents(totalReceivableCents, currencyCode)}
           tone="success"
           note="Cotas aceitas que outros participantes devem a você"
         />
         <StatCard
           label="Total a pagar"
-          value={formatCentsBrl(totalPayableCents)}
+          value={formatMoneyCents(totalPayableCents, currencyCode)}
           tone="danger"
           note="Cotas aceitas que você deve a outros participantes"
         />
@@ -81,7 +84,7 @@ export function SharedBalancesSection({
           participantBalances.map((balance) => {
             const isReceivable = balance.netBalanceCents > 0;
             return (
-              <div key={balance.counterpartyUserId} className={pageStyles.rowItem}>
+              <div key={`${balance.counterpartyUserId}-${balance.currencyCode}`} className={pageStyles.rowItem}>
                 <div className={styles.cardBody}>
                   <div className={styles.badgesRow}>
                     <span className={pageStyles.rowTitle}>{balance.counterpartyName}</span>
@@ -90,7 +93,8 @@ export function SharedBalancesSection({
                     </StatusBadge>
                   </div>
                   <span className={pageStyles.rowMeta}>
-                    Saldo líquido: <strong>{formatCentsBrl(Math.abs(balance.netBalanceCents))}</strong>
+                    Saldo líquido:{' '}
+                    <strong>{formatMoneyCents(Math.abs(balance.netBalanceCents), balance.currencyCode)}</strong>
                   </span>
                 </div>
                 <div className={styles.actionsRow}>
@@ -120,7 +124,9 @@ export function SharedBalancesSection({
                       ? `Pago para ${settlement.counterpartyName}`
                       : `Recebido de ${settlement.counterpartyName}`}
                   </span>
-                  <StatusBadge tone="brand">{formatCentsBrl(settlement.amountCents)}</StatusBadge>
+                  <StatusBadge tone="brand">
+                    {formatMoneyCents(settlement.amountCents, settlement.currencyCode)}
+                  </StatusBadge>
                 </div>
                 <span className={pageStyles.rowMeta}>
                   Data: {formatIsoDateBr(settlement.settledOn)} · Minha conta:{' '}

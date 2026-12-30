@@ -24,6 +24,7 @@ export interface AuthSessionContextValue {
   sessionNotice: string | null;
   clearSessionNotice: () => void;
   setAuthenticatedSession: (session: AuthSessionResponse) => void;
+  updateCurrentUser: (user: AuthUser) => void;
   logout: () => Promise<void>;
   clearSessionAfterDeletion: () => void;
 }
@@ -99,6 +100,13 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     [clearSensitiveCache, queryClient],
   );
 
+  const updateCurrentUser = useCallback(
+    (nextUser: AuthUser) => {
+      queryClient.setQueryData(queryKeys.auth.me(), nextUser);
+    },
+    [queryClient],
+  );
+
   const logout = useCallback(async () => {
     try {
       await logoutSession();
@@ -125,6 +133,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       sessionNotice,
       clearSessionNotice,
       setAuthenticatedSession,
+      updateCurrentUser,
       logout,
       clearSessionAfterDeletion,
     }),
@@ -135,6 +144,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       sessionNotice,
       clearSessionNotice,
       setAuthenticatedSession,
+      updateCurrentUser,
       logout,
       clearSessionAfterDeletion,
     ],
@@ -149,4 +159,9 @@ export function useAuthSession(): AuthSessionContextValue {
     throw new Error('useAuthSession must be used inside AuthSessionProvider');
   }
   return ctx;
+}
+
+export function useOptionalAuthUser(): AuthUser | null {
+  const ctx = useContext(AuthSessionContext);
+  return ctx?.user ?? null;
 }

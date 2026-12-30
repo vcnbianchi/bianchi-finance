@@ -70,6 +70,7 @@ export function ImportBatchReviewPanel({
   const styles = useStyles();
 
   const { batch, items } = detail;
+  const isProcessing = batch.status === 'processing';
   const isEditable = batch.status === 'ready_for_review';
 
   const idempotencyKeyRef = useRef<{ batchId: string; key: string }>({
@@ -239,11 +240,19 @@ export function ImportBatchReviewPanel({
       ) : null}
 
       <SectionCard
-        title={`Lançamentos detectados (${items.length})`}
-        subtitle={`Importar: ${counts.toImport} • Vincular: ${counts.toLink} • Ignorar: ${counts.toIgnore}`}
+        title={isProcessing ? 'Processando documento em segundo plano' : `Lançamentos detectados (${items.length})`}
+        subtitle={
+          isProcessing
+            ? 'A extração ocorre fora da requisição e esta tela atualiza automaticamente assim que concluir.'
+            : `Importar: ${counts.toImport} • Vincular: ${counts.toLink} • Ignorar: ${counts.toIgnore}`
+        }
         ariaLabel="Itens extraídos para revisão"
       >
-        {items.length === 0 ? (
+        {isProcessing ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 0' }}>
+            <Spinner size="medium" label="Extraindo lançamentos do PDF em segundo plano..." />
+          </div>
+        ) : items.length === 0 ? (
           <EmptyState message="Nenhum item disponível neste lote. Você pode cancelar o lote para remover o PDF enviado." />
         ) : (
           items.map((item) => (
@@ -264,10 +273,12 @@ export function ImportBatchReviewPanel({
           ))
         )}
 
-        {isEditable || batch.status === 'failed' ? (
+        {isProcessing || isEditable || batch.status === 'failed' ? (
           <div className={styles.footerBar}>
             <span className={pageStyles.rowMeta}>
-              Nenhuma transação entra no seu financeiro antes de você clicar em Confirmar importação.
+              {isProcessing
+                ? 'Você pode aguardar a conclusão ou cancelar o lote para remover o arquivo enviado.'
+                : 'Nenhuma transação entra no seu financeiro antes de você clicar em Confirmar importação.'}
             </span>
             <div className={styles.footerActions}>
               <Button

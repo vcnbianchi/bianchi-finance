@@ -2,6 +2,8 @@ export interface UserDirectoryEntry {
   id: string;
   name: string;
   emailNormalized: string;
+  timezone: string;
+  defaultCurrencyCode: string;
 }
 
 /**

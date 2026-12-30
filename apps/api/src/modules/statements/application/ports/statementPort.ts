@@ -1,4 +1,4 @@
-import type { DashboardStatementSummaryDto, StatementStatus } from '@bianchi-finance/shared';
+import { safeAddCents, type DashboardStatementSummaryDto, type StatementStatus } from '@bianchi-finance/shared';
 import type { StatementCycleInfo } from '../../../cards/index.js';
 
 export interface StatementFlowDelta {
@@ -49,9 +49,9 @@ export class StatementFlowRegistry {
           paidAmountCents: 0,
         };
         merged.set(id, {
-          totalExpensesCents: prev.totalExpensesCents + (delta.expensesCents ?? 0),
-          refundCreditsCents: prev.refundCreditsCents + (delta.refundCreditsCents ?? 0),
-          paidAmountCents: prev.paidAmountCents + (delta.paidAmountCents ?? 0),
+          totalExpensesCents: safeAddCents(prev.totalExpensesCents, delta.expensesCents ?? 0),
+          refundCreditsCents: safeAddCents(prev.refundCreditsCents, delta.refundCreditsCents ?? 0),
+          paidAmountCents: safeAddCents(prev.paidAmountCents, delta.paidAmountCents ?? 0),
         });
       }
     }
@@ -81,10 +81,15 @@ export interface StatementPort {
     ownerUserId: string,
     cycles: readonly StatementCycleInfo[],
   ): Promise<StatementSummary[]>;
-  reconcileStatuses(statementIds: readonly string[], ownerUserId: string): Promise<Map<string, StatementStatus>>;
+  reconcileStatuses(
+    statementIds: readonly string[],
+    ownerUserId: string,
+    referenceTimeZone?: string,
+  ): Promise<Map<string, StatementStatus>>;
   listDashboardStatementsForMonth(
     ownerUserId: string,
     referenceYear: number,
     referenceMonth: number,
+    referenceTimeZone?: string,
   ): Promise<DashboardStatementSummaryDto[]>;
 }

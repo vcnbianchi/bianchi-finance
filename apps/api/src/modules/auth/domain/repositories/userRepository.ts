@@ -9,5 +9,10 @@ export interface UserRepository {
   findByIdForUpdate(userId: string): Promise<User | null>;
   markEmailVerified(userId: string, verifiedAt: Date): Promise<void>;
   updatePasswordHash(userId: string, passwordHash: string, updatedAt: Date): Promise<void>;
+  updatePreferences(
+    userId: string,
+    patch: { timezone?: string; defaultCurrencyCode?: string },
+    updatedAt: Date,
+  ): Promise<User | null>;
   deleteById(userId: string): Promise<void>;
 }

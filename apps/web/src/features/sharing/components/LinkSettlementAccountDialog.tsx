@@ -1,4 +1,4 @@
-import { formatCentsBrl, type FinancialAccountDto, type SettlementDto } from '@bianchi-finance/shared';
+import { formatMoneyCents, type FinancialAccountDto, type SettlementDto } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
@@ -96,8 +96,8 @@ export function LinkSettlementAccountDialog({
                   ) : null}
                   <Body1>
                     Escolha qual das suas contas financeiras recebeu ou pagou{' '}
-                    <strong>{formatCentsBrl(target.amountCents)}</strong> neste acerto. A outra parte nunca vê a sua
-                    conta.
+                    <strong>{formatMoneyCents(target.amountCents, target.currencyCode)}</strong> neste acerto. A outra
+                    parte nunca vê a sua conta.
                   </Body1>
                   <Controller
                     name="financialAccountId"

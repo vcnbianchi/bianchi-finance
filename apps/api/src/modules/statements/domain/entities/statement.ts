@@ -1,4 +1,4 @@
-import type { StatementStatus } from '@bianchi-finance/shared';
+import { safeAddCents, safeSubtractCents, type StatementStatus } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
@@ -13,17 +13,18 @@ export interface StatementTotals {
 
 export function computeStatementTotals(input: {
   closingDate: string;
-  todayIsoBrt: string;
+  todayIsoDate: string;
   totalExpensesCents: number;
   refundCreditsCents: number;
   paidAmountCents: number;
 }): StatementTotals {
-  const remainingBalanceCents = input.totalExpensesCents - input.paidAmountCents - input.refundCreditsCents;
+  const creditedTotal = safeAddCents(input.paidAmountCents, input.refundCreditsCents);
+  const remainingBalanceCents = safeSubtractCents(input.totalExpensesCents, creditedTotal);
 
   let status: StatementStatus;
-  if (input.totalExpensesCents > 0 && input.paidAmountCents + input.refundCreditsCents >= input.totalExpensesCents) {
+  if (input.totalExpensesCents > 0 && creditedTotal >= input.totalExpensesCents) {
     status = 'paid';
-  } else if (input.todayIsoBrt > input.closingDate) {
+  } else if (input.todayIsoDate > input.closingDate) {
     status = 'closed';
   } else {
     status = 'open';
@@ -110,7 +111,7 @@ export class Statement extends AggregateRoot {
   }
 
   public computeTotals(params: {
-    todayIsoBrt: string;
+    todayIsoDate: string;
     totalExpensesCents: number;
     refundCreditsCents: number;
     paidAmountCents: number;

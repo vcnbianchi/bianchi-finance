@@ -6,7 +6,7 @@ describe('Statements Module — Pure DDD Domain (unit)', () => {
     expect(
       computeStatementTotals({
         closingDate: '2026-06-10',
-        todayIsoBrt: '2026-06-05',
+        todayIsoDate: '2026-06-05',
         totalExpensesCents: 20000,
         refundCreditsCents: 0,
         paidAmountCents: 5000,
@@ -22,7 +22,7 @@ describe('Statements Module — Pure DDD Domain (unit)', () => {
     expect(
       computeStatementTotals({
         closingDate: '2026-06-10',
-        todayIsoBrt: '2026-06-15',
+        todayIsoDate: '2026-06-15',
         totalExpensesCents: 20000,
         refundCreditsCents: 5000,
         paidAmountCents: 10000,
@@ -38,7 +38,7 @@ describe('Statements Module — Pure DDD Domain (unit)', () => {
     expect(
       computeStatementTotals({
         closingDate: '2026-06-10',
-        todayIsoBrt: '2026-06-05',
+        todayIsoDate: '2026-06-05',
         totalExpensesCents: 20000,
         refundCreditsCents: 5000,
         paidAmountCents: 15000,

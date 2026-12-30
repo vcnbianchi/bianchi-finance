@@ -24,7 +24,7 @@ export const cards = pgTable(
     ),
     check('credit_cards_closing_day_range', sql`${table.closingDay} BETWEEN 1 AND 31`),
     check('credit_cards_due_day_range', sql`${table.dueDay} BETWEEN 1 AND 31`),
-    check('credit_cards_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check('cards_currency_iso4217', sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
   ],
 );
 

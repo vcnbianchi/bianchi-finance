@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, isoDateTimeSchema, safeIntCentsSchema, uuidSchema } from '../common.js';
+import { currencyCodeSchema, isoDateSchema, isoDateTimeSchema, safeIntCentsSchema, uuidSchema } from '../common.js';
 
 export const STATEMENT_STATUSES = ['open', 'closed', 'paid'] as const;
 export const statementStatusSchema = z.enum(STATEMENT_STATUSES);
@@ -13,6 +13,7 @@ export const statementSchema = z.object({
   closingDate: isoDateSchema,
   dueDate: isoDateSchema,
   status: statementStatusSchema,
+  currencyCode: currencyCodeSchema,
   totalExpensesCents: safeIntCentsSchema,
   refundCreditsCents: safeIntCentsSchema.optional(),
   paidAmountCents: safeIntCentsSchema,

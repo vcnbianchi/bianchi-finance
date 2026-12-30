@@ -1,4 +1,5 @@
 import type { InvitationStatus, ParticipantRole, VisibilityScope } from '@bianchi-finance/shared';
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import { TransactionShare } from '../../domain/entities/transactionShare.js';
 import type { TransactionShareRecord } from '../schema.js';
 
@@ -13,9 +14,10 @@ export class TransactionShareMapper {
       role: row.role as ParticipantRole,
       visibilityScope: row.visibilityScope as VisibilityScope,
       invitationStatus: row.invitationStatus as InvitationStatus,
-      shareAmountCents: Number(row.shareAmountCents),
-      confirmedShareAmountCents: row.confirmedShareAmountCents !== null ? Number(row.confirmedShareAmountCents) : null,
-      refundedShareAmountCents: Number(row.refundedShareAmountCents ?? 0),
+      shareAmountCents: parseDbSafeIntCents(row.shareAmountCents),
+      confirmedShareAmountCents:
+        row.confirmedShareAmountCents !== null ? parseDbSafeIntCents(row.confirmedShareAmountCents) : null,
+      refundedShareAmountCents: parseDbSafeIntCents(row.refundedShareAmountCents),
       sharePercentageBps: row.sharePercentageBps,
       currencyCode: row.currencyCode,
       categoryId: row.categoryId,

@@ -16,6 +16,7 @@ import {
   type RegisterBodyInput,
   type ResendVerificationBodyInput,
   type ResetPasswordBodyInput,
+  type UpdateProfilePreferencesBodyInput,
   type VerifyEmailBodyInput,
 } from '@bianchi-finance/shared';
 import { ApiError, parseApiResponse, requestJson, requestVoid } from '../../../shared/api/index.js';
@@ -128,6 +129,16 @@ export async function logoutSession(): Promise<void> {
     }
     throw error;
   }
+}
+
+export async function updateProfilePreferences(patch: UpdateProfilePreferencesBodyInput): Promise<AuthUser> {
+  const payload = await requestJson('/auth/preferences', authMeResponseSchema, {
+    method: 'PATCH',
+    body: patch,
+    notifyOnSessionExpired: true,
+    fallbackErrorMessage: 'Não foi possível atualizar suas preferências.',
+  });
+  return payload.user;
 }
 
 export async function deleteAccountPermanently(password: string): Promise<void> {

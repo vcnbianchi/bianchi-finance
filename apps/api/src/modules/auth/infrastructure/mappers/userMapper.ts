@@ -10,6 +10,8 @@ export class UserMapper {
       email: Email.reconstitute(row.emailNormalized),
       passwordHash: row.passwordHash,
       emailVerifiedAt: row.emailVerifiedAt ?? null,
+      timezone: row.timezone,
+      defaultCurrencyCode: row.defaultCurrencyCode,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     });
@@ -21,6 +23,8 @@ export class UserMapper {
       emailNormalized: user.email.toString(),
       passwordHash: user.passwordHash,
       emailVerifiedAt: user.emailVerifiedAt,
+      timezone: user.timezone,
+      defaultCurrencyCode: user.defaultCurrencyCode,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };

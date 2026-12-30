@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { bigint, char, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { char, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { safeBigintCents } from '../../../shared/infrastructure/database/moneyColumn.js';
 
 export const accounts = pgTable(
   'accounts',
@@ -12,7 +13,7 @@ export const accounts = pgTable(
     branchNumber: text('branch_number'),
     accountNumber: text('account_number'),
     accountDigit: text('account_digit'),
-    initialBalanceCents: bigint('initial_balance_cents', { mode: 'number' }).notNull().default(0),
+    initialBalanceCents: safeBigintCents('initial_balance_cents').notNull().default(0),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -26,7 +27,7 @@ export const accounts = pgTable(
       'financial_accounts_bank_code_valid',
       sql`${table.bankCode} IN ('nubank', 'itau', 'bradesco', 'bb', 'santander', 'caixa', 'inter', 'btg', 'c6', 'cash', 'other')`,
     ),
-    check('financial_accounts_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check('accounts_currency_iso4217', sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
   ],
 );
 

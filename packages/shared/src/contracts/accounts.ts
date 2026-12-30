@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { currencyCodeSchema, isoDateTimeSchema, safeIntCentsSchema, uuidSchema } from '../common.js';
+import {
+  currencyCodeSchema,
+  domainMoneyCentsSchema,
+  isoDateTimeSchema,
+  safeIntCentsSchema,
+  uuidSchema,
+} from '../common.js';
 
 export const FINANCIAL_ACCOUNT_TYPES = ['checking', 'savings', 'cash', 'digital_wallet'] as const;
 export const financialAccountTypeSchema = z.enum(FINANCIAL_ACCOUNT_TYPES, {
@@ -38,7 +44,8 @@ export const createAccountBodySchema = z.object({
   branchNumber: optionalShortTextSchema,
   accountNumber: optionalShortTextSchema,
   accountDigit: optionalShortTextSchema,
-  initialBalanceCents: safeIntCentsSchema.default(0),
+  initialBalanceCents: domainMoneyCentsSchema.default(0),
+  currencyCode: currencyCodeSchema.optional(),
 });
 export type CreateAccountBodyInput = z.input<typeof createAccountBodySchema>;
 export type CreateAccountBodyDto = z.output<typeof createAccountBodySchema>;
@@ -51,7 +58,7 @@ export const updateAccountBodySchema = z
     branchNumber: optionalShortTextSchema,
     accountNumber: optionalShortTextSchema,
     accountDigit: optionalShortTextSchema,
-    initialBalanceCents: safeIntCentsSchema.optional(),
+    initialBalanceCents: domainMoneyCentsSchema.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {
     message: 'Informe ao menos um campo para atualizar.',

@@ -69,7 +69,7 @@ export function DashboardPage() {
     <>
       <PageHeader
         title={`Olá, ${user.name}`}
-        subtitle="Visão geral dos seus saldos, faturas e despesas mensais em BRL."
+        subtitle={`Visão geral dos seus saldos, faturas e despesas mensais (${dashboard?.currencyCode ?? user.defaultCurrencyCode}).`}
         actions={
           <>
             {dashboardQuery.isFetching && dashboard ? <Spinner size="tiny" aria-label="Atualizando mês..." /> : null}
@@ -133,6 +133,7 @@ export function DashboardPage() {
           <div className={styles.twoColSections}>
             <DashboardAccountsSection accounts={dashboard.accounts} onManageAccounts={() => navigate('/accounts')} />
             <DashboardStatementsSection
+              currencyCode={dashboard.currencyCode}
               statements={dashboard.statements}
               totalStatementsExpensesCents={dashboard.totalStatementsExpensesCents}
               totalStatementsRemainingCents={dashboard.totalStatementsRemainingCents}
@@ -141,6 +142,7 @@ export function DashboardPage() {
           </div>
 
           <DashboardSharedBalancesSection
+            currencyCode={dashboard.currencyCode}
             participantBalances={dashboard.participantBalances}
             totalReceivableCents={dashboard.totalReceivableCents}
             totalPayableCents={dashboard.totalPayableCents}
@@ -148,6 +150,7 @@ export function DashboardPage() {
           />
 
           <DashboardCategoriesSection
+            currencyCode={dashboard.currencyCode}
             expensesByCategory={dashboard.expensesByCategory}
             totalExpenseCents={dashboard.monthlySummary.totalExpenseCents}
             onManageCategories={() => navigate('/categories')}

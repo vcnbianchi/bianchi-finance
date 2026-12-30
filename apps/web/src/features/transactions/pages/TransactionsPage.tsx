@@ -1,6 +1,7 @@
 import {
-  formatCentsBrl,
+  DEFAULT_CURRENCY_CODE,
   formatIsoDateBr,
+  formatMoneyCents,
   type CategoryDto,
   type CreditCardDto,
   type FinancialAccountDto,
@@ -66,6 +67,7 @@ const EMPTY_CATEGORIES: CategoryDto[] = [];
 const EMPTY_ITEMS: TransactionDto[] = [];
 
 const EMPTY_SUMMARY: TransactionSummaryDto = {
+  currencyCode: DEFAULT_CURRENCY_CODE,
   totalIncomeCents: 0,
   totalExpenseCents: 0,
   netBalanceCents: 0,
@@ -275,7 +277,7 @@ export function TransactionsPage() {
 
   const transferNote =
     summary.totalTransfersCents > 0 || summary.totalStatementPaymentsCents > 0
-      ? `Transferências (${formatCentsBrl(summary.totalTransfersCents)}) e pagamentos de fatura (${formatCentsBrl(summary.totalStatementPaymentsCents)}) não alteram receitas/despesas.`
+      ? `Transferências (${formatMoneyCents(summary.totalTransfersCents, summary.currencyCode)}) e pagamentos de fatura (${formatMoneyCents(summary.totalStatementPaymentsCents, summary.currencyCode)}) não alteram receitas/despesas.`
       : undefined;
 
   return (
@@ -299,9 +301,21 @@ export function TransactionsPage() {
       />
 
       <section className={pageStyles.summaryGrid} aria-label="Resumo das transações filtradas">
-        <StatCard label="Receitas (filtro atual)" value={formatCentsBrl(summary.totalIncomeCents)} tone="success" />
-        <StatCard label="Despesas (filtro atual)" value={formatCentsBrl(summary.totalExpenseCents)} tone="danger" />
-        <StatCard label="Balanço líquido" value={formatCentsBrl(summary.netBalanceCents)} note={transferNote} />
+        <StatCard
+          label="Receitas (filtro atual)"
+          value={formatMoneyCents(summary.totalIncomeCents, summary.currencyCode)}
+          tone="success"
+        />
+        <StatCard
+          label="Despesas (filtro atual)"
+          value={formatMoneyCents(summary.totalExpenseCents, summary.currencyCode)}
+          tone="danger"
+        />
+        <StatCard
+          label="Balanço líquido"
+          value={formatMoneyCents(summary.netBalanceCents, summary.currencyCode)}
+          note={transferNote}
+        />
       </section>
 
       <TransactionFiltersBar
@@ -367,19 +381,20 @@ export function TransactionsPage() {
                     <div className={styles.amountColumn}>
                       <span className={mergeClasses(styles.amountText, amountToneClass[meta.tone])}>
                         {meta.amountPrefix}
-                        {formatCentsBrl(tx.amountCents)}
+                        {formatMoneyCents(tx.amountCents, tx.currencyCode)}
                       </span>
                       {tx.type === 'expense' &&
                       ((tx.refundedAmountCents ?? 0) > 0 || (tx.reimbursedAmountCents ?? 0) > 0) ? (
                         <span className={pageStyles.rowMeta}>
                           Líquido:{' '}
                           <strong>
-                            {formatCentsBrl(
+                            {formatMoneyCents(
                               tx.netAmountCents ??
                                 Math.max(
                                   0,
                                   tx.amountCents - (tx.refundedAmountCents ?? 0) - (tx.reimbursedAmountCents ?? 0),
                                 ),
+                              tx.currencyCode,
                             )}
                           </strong>
                         </span>
@@ -526,7 +541,7 @@ export function TransactionsPage() {
         onConfirm={handleConfirmDelete}
         description={
           deletingTx
-            ? `Tem certeza que deseja excluir "${deletingTx.description}" (${formatCentsBrl(deletingTx.amountCents)})? Os saldos das contas e faturas afetadas serão recalculados automaticamente.`
+            ? `Tem certeza que deseja excluir "${deletingTx.description}" (${formatMoneyCents(deletingTx.amountCents, deletingTx.currencyCode)})? Os saldos das contas e faturas afetadas serão recalculados automaticamente.`
             : undefined
         }
       />

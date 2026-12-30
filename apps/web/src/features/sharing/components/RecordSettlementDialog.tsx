@@ -1,8 +1,9 @@
 import {
-  formatCentsBrl,
+  DEFAULT_TIMEZONE,
   formatCentsForInput,
-  getTodayIsoBrt,
-  parseBrlInputToCents,
+  formatMoneyCents,
+  getTodayIsoDate,
+  parseCurrencyInputToCents,
   type FinancialAccountDto,
   type ParticipantBalanceDto,
   type SettlementDirection,
@@ -30,14 +31,15 @@ import { z } from 'zod';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
 import { useIdempotencyKey } from '../../../shared/hooks/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { useOptionalAuthUser } from '../../auth/index.js';
 import { useCreateSettlementMutation } from '../hooks/useSharing.js';
 
 const settlementFormSchema = z.object({
   direction: z.enum(['pay', 'receive']),
   amountInput: z.string().refine((raw) => {
-    const parsed = parseBrlInputToCents(raw);
+    const parsed = parseCurrencyInputToCents(raw);
     return parsed !== null && parsed > 0;
-  }, 'Informe um valor válido maior que zero em BRL.'),
+  }, 'Informe um valor válido maior que zero.'),
   settledOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe uma data válida.'),
   financialAccountId: z.string(),
   notes: z.string().max(500),
@@ -54,6 +56,8 @@ export interface RecordSettlementDialogProps {
 
 export function RecordSettlementDialog({ target, accounts, onClose, onRecorded }: RecordSettlementDialogProps) {
   const pageStyles = usePageStyles();
+  const user = useOptionalAuthUser();
+  const userTimeZone = user?.timezone ?? DEFAULT_TIMEZONE;
   const createSettlement = useCreateSettlementMutation();
   const idempotency = useIdempotencyKey();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -69,7 +73,7 @@ export function RecordSettlementDialog({ target, accounts, onClose, onRecorded }
     defaultValues: {
       direction: 'pay',
       amountInput: '',
-      settledOn: getTodayIsoBrt(),
+      settledOn: getTodayIsoDate(userTimeZone),
       financialAccountId: '',
       notes: '',
     },
@@ -89,16 +93,16 @@ export function RecordSettlementDialog({ target, accounts, onClose, onRecorded }
     reset({
       direction: target.netBalanceCents > 0 ? 'receive' : 'pay',
       amountInput: formatCentsForInput(Math.abs(target.netBalanceCents)),
-      settledOn: getTodayIsoBrt(),
+      settledOn: getTodayIsoDate(userTimeZone),
       financialAccountId: accounts[0]?.id ?? '',
       notes: '',
     });
     setServerError(null);
-  }, [target, accounts, reset, idempotency]);
+  }, [target, accounts, reset, idempotency, userTimeZone]);
 
   const onSubmit = handleSubmit(async (values) => {
     if (!target) return;
-    const parsedCents = parseBrlInputToCents(values.amountInput);
+    const parsedCents = parseCurrencyInputToCents(values.amountInput);
     if (parsedCents === null || parsedCents <= 0) return;
 
     setServerError(null);
@@ -145,8 +149,8 @@ export function RecordSettlementDialog({ target, accounts, onClose, onRecorded }
                     Participante: <strong>{target.counterpartyName}</strong> · Saldo atual:{' '}
                     <strong>
                       {target.netBalanceCents > 0
-                        ? `${formatCentsBrl(target.netBalanceCents)} a receber`
-                        : `${formatCentsBrl(Math.abs(target.netBalanceCents))} a pagar`}
+                        ? `${formatMoneyCents(target.netBalanceCents, target.currencyCode)} a receber`
+                        : `${formatMoneyCents(Math.abs(target.netBalanceCents), target.currencyCode)} a pagar`}
                     </strong>
                   </Body1>
 
@@ -183,7 +187,7 @@ export function RecordSettlementDialog({ target, accounts, onClose, onRecorded }
                       control={control}
                       render={({ field }) => (
                         <Field
-                          label="Valor (BRL)"
+                          label={`Valor (${target.currencyCode})`}
                           validationMessage={errors.amountInput?.message}
                           validationState={errors.amountInput ? 'error' : undefined}
                         >

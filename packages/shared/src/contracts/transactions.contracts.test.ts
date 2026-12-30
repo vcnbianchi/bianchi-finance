@@ -80,6 +80,7 @@ describe('Transactions, installment purchases, and expense adjustments contracts
       ],
       pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
       summary: {
+        currencyCode: 'BRL',
         totalIncomeCents: 0,
         totalExpenseCents: 14990,
         netBalanceCents: -14990,

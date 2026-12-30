@@ -1,8 +1,9 @@
-import { API_ERROR_CODES, UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
+import { API_ERROR_CODES, safeAddCents, UNCATEGORIZED_CATEGORY_FILTER } from '@bianchi-finance/shared';
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { getPgErrorCode, getPgErrorConstraint } from '../../../../db/pgErrors.js';
 import { ConflictError } from '../../../../shared/domain/errors/domainError.js';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { parseDbSafeIntCents, parseDbSafeIntCount } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import type { Transaction } from '../../domain/entities/transaction.js';
 import type {
   SharedTransactionPatchFields,
@@ -109,11 +110,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     return {
       transactions: pageRows.map((row) => TransactionMapper.toDomain(row)),
       aggregates: {
-        totalItems: Number(agg?.totalItems ?? 0),
-        totalIncomeCents: Number(agg?.totalIncome ?? 0),
-        grossExpenseCents: Number(agg?.totalExpense ?? 0),
-        totalTransfersCents: Number(agg?.totalTransfers ?? 0),
-        totalStatementPaymentsCents: Number(agg?.totalStatementPayments ?? 0),
+        totalItems: parseDbSafeIntCount(agg?.totalItems),
+        totalIncomeCents: parseDbSafeIntCents(agg?.totalIncome),
+        grossExpenseCents: parseDbSafeIntCents(agg?.totalExpense),
+        totalTransfersCents: parseDbSafeIntCents(agg?.totalTransfers),
+        totalStatementPaymentsCents: parseDbSafeIntCents(agg?.totalStatementPayments),
         matchingExpenseIds: expenseIdRows.map((r) => r.id),
       },
     };
@@ -457,7 +458,7 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     const map = new Map<string, number>();
     for (const row of rows) {
       if (row.categoryId) {
-        map.set(row.categoryId, Number(row.count));
+        map.set(row.categoryId, parseDbSafeIntCount(row.count));
       }
     }
     return map;
@@ -516,11 +517,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     const deltas = new Map<string, number>();
     const add = (id: string | null, amount: number) => {
       if (!id) return;
-      deltas.set(id, (deltas.get(id) ?? 0) + amount);
+      deltas.set(id, safeAddCents(deltas.get(id) ?? 0, amount));
     };
 
-    for (const r of primaryRows) add(r.accountId, Number(r.delta));
-    for (const r of destRows) add(r.accountId, Number(r.delta));
+    for (const r of primaryRows) add(r.accountId, parseDbSafeIntCents(r.delta));
+    for (const r of destRows) add(r.accountId, parseDbSafeIntCents(r.delta));
     return deltas;
   }
 
@@ -550,8 +551,8 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     for (const row of rows) {
       if (row.statementId) {
         map.set(row.statementId, {
-          expensesCents: Number(row.expensesCents),
-          paidAmountCents: Number(row.paidAmountCents),
+          expensesCents: parseDbSafeIntCents(row.expensesCents),
+          paidAmountCents: parseDbSafeIntCents(row.paidAmountCents),
         });
       }
     }

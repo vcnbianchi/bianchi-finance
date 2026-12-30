@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { char, check, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const users = pgTable(
   'users',
@@ -9,6 +9,8 @@ export const users = pgTable(
     emailNormalized: text('email_normalized').notNull(),
     passwordHash: text('password_hash').notNull(),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    timezone: text('timezone').notNull().default('America/Sao_Paulo'),
+    defaultCurrencyCode: char('default_currency_code', { length: 3 }).notNull().default('BRL'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -20,6 +22,8 @@ export const users = pgTable(
       sql`${table.emailNormalized} = lower(btrim(${table.emailNormalized})) AND position('@' in ${table.emailNormalized}) > 1`,
     ),
     check('users_password_hash_argon2id', sql`${table.passwordHash} LIKE '$argon2id$%'`),
+    check('users_timezone_valid', sql`length(btrim(${table.timezone})) BETWEEN 1 AND 64`),
+    check('users_default_currency_iso4217', sql`${table.defaultCurrencyCode} ~ '^[A-Z]{3}$'`),
   ],
 );
 

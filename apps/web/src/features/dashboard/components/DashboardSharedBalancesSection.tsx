@@ -1,4 +1,4 @@
-import { formatCentsBrl, type DashboardResponse } from '@bianchi-finance/shared';
+import { formatMoneyCents, type DashboardResponse } from '@bianchi-finance/shared';
 import { Button, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { PeopleFilled } from '@fluentui/react-icons';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
@@ -23,6 +23,7 @@ const useStyles = makeStyles({
 });
 
 interface DashboardSharedBalancesSectionProps {
+  currencyCode: string;
   participantBalances: DashboardResponse['participantBalances'];
   totalReceivableCents: number;
   totalPayableCents: number;
@@ -30,6 +31,7 @@ interface DashboardSharedBalancesSectionProps {
 }
 
 export function DashboardSharedBalancesSection({
+  currencyCode,
   participantBalances,
   totalReceivableCents,
   totalPayableCents,
@@ -50,8 +52,8 @@ export function DashboardSharedBalancesSection({
       }
     >
       <span className={sharedStyles.rowMeta}>
-        A receber: <strong>{formatCentsBrl(totalReceivableCents)}</strong> · A pagar:{' '}
-        <strong>{formatCentsBrl(totalPayableCents)}</strong>
+        A receber: <strong>{formatMoneyCents(totalReceivableCents, currencyCode)}</strong> · A pagar:{' '}
+        <strong>{formatMoneyCents(totalPayableCents, currencyCode)}</strong>
       </span>
 
       {participantBalances.length === 0 ? (
@@ -60,14 +62,14 @@ export function DashboardSharedBalancesSection({
         participantBalances.map((item) => {
           const isReceivable = item.netBalanceCents > 0;
           return (
-            <div key={item.counterpartyUserId} className={sharedStyles.rowItem}>
+            <div key={`${item.counterpartyUserId}-${item.currencyCode}`} className={sharedStyles.rowItem}>
               <div className={styles.rowInfo}>
                 <span className={sharedStyles.rowTitle}>{item.counterpartyName}</span>
                 <span className={sharedStyles.rowMeta}>{isReceivable ? 'Você tem a receber' : 'Você tem a pagar'}</span>
               </div>
               <span className={mergeClasses(styles.rowAmount, !isReceivable && styles.rowAmountNegative)}>
                 {isReceivable ? '+' : '-'}
-                {formatCentsBrl(Math.abs(item.netBalanceCents))}
+                {formatMoneyCents(Math.abs(item.netBalanceCents), item.currencyCode)}
               </span>
             </div>
           );

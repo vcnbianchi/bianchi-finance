@@ -1,4 +1,9 @@
-import type { DashboardCategoryExpenseDto, DashboardMonthlySummaryDto } from '@bianchi-finance/shared';
+import {
+  safeAddCents,
+  safeSubtractCents,
+  type DashboardCategoryExpenseDto,
+  type DashboardMonthlySummaryDto,
+} from '@bianchi-finance/shared';
 
 export interface OwnerEffectiveAmountInput {
   type: 'income' | 'expense';
@@ -26,19 +31,22 @@ export interface EffectivePersonalEntry {
  */
 export function computeOwnerEffectiveAmountCents(input: OwnerEffectiveAmountInput): number {
   if (!input.isShared) {
-    return input.type === 'expense' ? Math.max(0, input.amountCents - input.totalAdjustmentsCents) : input.amountCents;
+    return input.type === 'expense'
+      ? Math.max(0, safeSubtractCents(input.amountCents, input.totalAdjustmentsCents))
+      : input.amountCents;
   }
 
   if (input.type === 'expense') {
-    return Math.max(0, input.amountCents - input.totalAdjustmentsCents - input.nonOwnerNetConfirmedSharesCents);
+    const deducted = safeAddCents(input.totalAdjustmentsCents, input.nonOwnerNetConfirmedSharesCents);
+    return Math.max(0, safeSubtractCents(input.amountCents, deducted));
   }
 
-  return Math.max(0, input.amountCents - input.nonOwnerNetConfirmedSharesCents);
+  return Math.max(0, safeSubtractCents(input.amountCents, input.nonOwnerNetConfirmedSharesCents));
 }
 
 export function computeGuestEffectiveAmountCents(input: GuestEffectiveAmountInput): number {
   if (input.type === 'expense') {
-    return Math.max(0, input.confirmedShareAmountCents - input.refundedShareAmountCents);
+    return Math.max(0, safeSubtractCents(input.confirmedShareAmountCents, input.refundedShareAmountCents));
   }
   return Math.max(0, input.confirmedShareAmountCents);
 }
@@ -69,11 +77,11 @@ export function aggregateMonthlyDashboardMetrics(
 
   for (const entry of entries) {
     if (entry.type === 'income') {
-      totalIncomeCents += entry.effectiveAmountCents;
+      totalIncomeCents = safeAddCents(totalIncomeCents, entry.effectiveAmountCents);
       continue;
     }
 
-    totalExpenseCents += entry.effectiveAmountCents;
+    totalExpenseCents = safeAddCents(totalExpenseCents, entry.effectiveAmountCents);
     if (entry.effectiveAmountCents <= 0) {
       continue;
     }
@@ -84,7 +92,7 @@ export function aggregateMonthlyDashboardMetrics(
     const key = entry.categoryId ?? '__uncategorized__';
     const existing = categoryGroups.get(key);
     if (existing) {
-      existing.totalExpenseCents += entry.effectiveAmountCents;
+      existing.totalExpenseCents = safeAddCents(existing.totalExpenseCents, entry.effectiveAmountCents);
       existing.transactionCount += 1;
     } else {
       categoryGroups.set(key, {
@@ -106,7 +114,7 @@ export function aggregateMonthlyDashboardMetrics(
     monthlySummary: {
       totalIncomeCents,
       totalExpenseCents,
-      netBalanceCents: totalIncomeCents - totalExpenseCents,
+      netBalanceCents: safeSubtractCents(totalIncomeCents, totalExpenseCents),
     },
     expensesByCategory,
   };

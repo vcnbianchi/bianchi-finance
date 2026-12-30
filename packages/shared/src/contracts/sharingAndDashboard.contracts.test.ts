@@ -224,15 +224,18 @@ describe('Transaction shares, settlements, and dashboard contracts', () => {
     expect(
       createSettlementResponseSchema.parse({
         settlement,
-        balances: [{ counterpartyUserId: UUID_2, counterpartyName: 'Bruno', netBalanceCents: 0 }],
+        balances: [{ counterpartyUserId: UUID_2, counterpartyName: 'Bruno', netBalanceCents: 0, currencyCode: 'BRL' }],
       }).settlement.id,
     ).toBe(UUID_1);
 
     expect(
       sharedBalancesResponseSchema.parse({
+        currencyCode: 'BRL',
         totalReceivableCents: 0,
         totalPayableCents: 5000,
-        balances: [{ counterpartyUserId: UUID_2, counterpartyName: 'Bruno', netBalanceCents: -5000 }],
+        balances: [
+          { counterpartyUserId: UUID_2, counterpartyName: 'Bruno', netBalanceCents: -5000, currencyCode: 'BRL' },
+        ],
         settlements: [settlement],
       }).totalPayableCents,
     ).toBe(5000);

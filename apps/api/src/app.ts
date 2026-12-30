@@ -13,7 +13,7 @@ import { createLoggerOptions } from './config/logger.js';
 import type { FastifyTrustProxyValue } from './config/networkUtils.js';
 import * as schema from './db/schema.js';
 import { InMemoryEmailSender, type EmailSenderPort } from './modules/auth/index.js';
-import type { DocumentExtractorPort } from './modules/import-batches/index.js';
+import type { DocumentExtractorPort, PdfExtractionQueuePort } from './modules/import-batches/index.js';
 import type { FileStoragePort } from './modules/imported-documents/index.js';
 import { NoopObservabilityService, type ObservabilityPort } from './shared/application/ports/observabilityPort.js';
 import { GlobalExceptionFilter } from './shared/presentation/filters/globalExceptionFilter.js';
@@ -22,6 +22,13 @@ export interface BuildAppOptions {
   pool: Pool;
   fileStorage?: FileStoragePort;
   documentExtractor?: DocumentExtractorPort;
+  pdfExtractionQueue?: PdfExtractionQueuePort;
+  usePgBoss?: boolean;
+  databaseUrl?: string;
+  pgBossSchema?: string;
+  pdfExtractionWorkerEnabled?: boolean;
+  pdfExtractionPollIntervalSeconds?: number;
+  onPdfQueueError?: (error: unknown) => void;
   emailSender?: EmailSenderPort;
   observability?: ObservabilityPort;
   logLevel?: string;
@@ -68,6 +75,13 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
       },
       importBatches: {
         documentExtractor: options.documentExtractor,
+        pdfExtractionQueue: options.pdfExtractionQueue,
+        usePgBoss: options.usePgBoss,
+        databaseUrl: options.databaseUrl,
+        pgBossSchema: options.pgBossSchema,
+        workerEnabled: options.pdfExtractionWorkerEnabled,
+        pollingIntervalSeconds: options.pdfExtractionPollIntervalSeconds,
+        onQueueError: options.onPdfQueueError,
       },
     }),
     fastifyAdapter,

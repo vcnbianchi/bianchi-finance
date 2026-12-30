@@ -48,6 +48,8 @@ export class AuthenticateSessionUseCase {
         id: user.id,
         name: user.name,
         email: user.email.toString(),
+        timezone: user.timezone,
+        defaultCurrencyCode: user.defaultCurrencyCode,
       },
     };
   }

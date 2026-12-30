@@ -16,6 +16,7 @@ function makeStmt(
     closingDate: `${referenceYear}-${String(referenceMonth).padStart(2, '0')}-10`,
     dueDate: `${referenceYear}-${String(referenceMonth).padStart(2, '0')}-20`,
     status,
+    currencyCode: 'BRL',
     totalExpensesCents: 0,
     paidAmountCents: 0,
     remainingBalanceCents: 0,

@@ -1,4 +1,5 @@
 export * from './common.js';
+export * from './money.js';
 export * from './errors.js';
 export * from './labels.js';
 export * from './formatting.js';

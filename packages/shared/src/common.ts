@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidIanaTimeZone, MAX_MONEY_CENTS, MIN_MONEY_CENTS } from './money.js';
 
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key' as const;
 export const DEFAULT_CURRENCY_CODE = 'BRL' as const;
@@ -64,9 +65,32 @@ export const isoDateSchema = createIsoDateSchema();
 
 export const isoDateTimeSchema = z.iso.datetime({ offset: true });
 
-export const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/);
+export const currencyCodeSchema = z
+  .string({ error: 'Informe um código de moeda ISO 4217 válido.' })
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, 'Código de moeda deve seguir o padrão ISO 4217 (3 letras maiúsculas, ex.: BRL, USD, EUR).');
 
-export const safeIntCentsSchema = z.number().int();
+export const timeZoneSchema = z
+  .string({ error: 'Informe um fuso horário IANA válido.' })
+  .trim()
+  .min(1, 'Informe um fuso horário IANA válido.')
+  .max(64, 'Fuso horário muito longo.')
+  .refine(isValidIanaTimeZone, {
+    message: 'Fuso horário IANA inválido (ex.: America/Sao_Paulo, UTC, Europe/Lisbon).',
+  });
+
+export const safeIntCentsSchema = z
+  .number()
+  .int()
+  .min(-Number.MAX_SAFE_INTEGER, 'Valor monetário abaixo do limite seguro.')
+  .max(Number.MAX_SAFE_INTEGER, 'Valor monetário acima do limite seguro.');
+
+export const domainMoneyCentsSchema = z
+  .number({ error: 'Informe um valor numérico válido em centavos.' })
+  .int('O valor deve ser um número inteiro em centavos.')
+  .min(MIN_MONEY_CENTS, 'O valor está abaixo do limite suportado.')
+  .max(MAX_MONEY_CENTS, 'O valor excede o limite suportado.');
 
 export function createPositiveCentsSchema(options?: {
   requiredError?: string;
@@ -75,10 +99,12 @@ export function createPositiveCentsSchema(options?: {
   max?: { value: number; message: string };
 }) {
   const base = options?.requiredError ? z.number({ error: options.requiredError }) : z.number();
-  const positive = base
+  const maxValue = options?.max ? Math.min(options.max.value, MAX_MONEY_CENTS) : MAX_MONEY_CENTS;
+  const maxMessage = options?.max?.message ?? 'O valor excede o limite máximo suportado.';
+  return base
     .int(options?.intMessage ?? 'O valor deve ser um número inteiro em centavos.')
-    .positive(options?.positiveMessage ?? 'O valor deve ser maior que zero.');
-  return options?.max ? positive.max(options.max.value, options.max.message) : positive;
+    .positive(options?.positiveMessage ?? 'O valor deve ser maior que zero.')
+    .max(maxValue, maxMessage);
 }
 
 export const optionalBpsSchema = z

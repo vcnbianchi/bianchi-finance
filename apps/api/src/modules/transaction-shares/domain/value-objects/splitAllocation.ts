@@ -1,4 +1,4 @@
-import { validateExactSplitSum, type SplitRule } from '@bianchi-finance/shared';
+import { safeAddCents, validateExactSplitSum, type SplitRule } from '@bianchi-finance/shared';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { FULL_PERCENTAGE_BPS, PercentageBps } from './percentageBps.js';
 
@@ -79,10 +79,10 @@ export class SplitAllocation {
         );
       }
 
-      const baseFloors = validatedBps.map((bps) =>
-        Math.floor((totalAmountCents * bps.toNumber()) / FULL_PERCENTAGE_BPS),
-      );
-      const maxRemainder = totalAmountCents - baseFloors.reduce((a, b) => a + b, 0);
+      const totalBig = BigInt(totalAmountCents);
+      const fullBpsBig = BigInt(FULL_PERCENTAGE_BPS);
+      const baseFloors = validatedBps.map((bps) => Number((totalBig * BigInt(bps.toNumber())) / fullBpsBig));
+      const maxRemainder = totalAmountCents - baseFloors.reduce((a, b) => safeAddCents(a, b), 0);
       for (let i = 0; i < shares.length; i += 1) {
         const floorCents = baseFloors[i]!;
         const actualCents = shares[i]!.shareAmountCents;

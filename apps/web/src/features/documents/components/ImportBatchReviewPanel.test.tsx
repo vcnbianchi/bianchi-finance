@@ -51,6 +51,7 @@ const BATCH_DETAIL: ImportBatchDetailDto = {
       type: 'expense',
       description: 'Supermercado Central',
       amountCents: 14590,
+      currencyCode: 'BRL',
       occurredOn: '2026-04-10',
       financialAccountId: ACCOUNT_A.id,
       creditCardId: null,
@@ -62,6 +63,7 @@ const BATCH_DETAIL: ImportBatchDetailDto = {
         type: 'expense',
         description: 'Supermercado Central Existente',
         amountCents: 14590,
+        currencyCode: 'BRL',
         occurredOn: '2026-04-10',
         financialAccountId: ACCOUNT_A.id,
         creditCardId: null,
@@ -97,6 +99,7 @@ describe('ImportBatchReviewPanel', () => {
             transactions: [],
             pagination: { page: 1, pageSize: 50, totalItems: 0, totalPages: 1 },
             summary: {
+              currencyCode: 'BRL',
               totalIncomeCents: 0,
               totalExpenseCents: 0,
               netBalanceCents: 0,
@@ -179,5 +182,38 @@ describe('ImportBatchReviewPanel', () => {
     const confirmBody = JSON.parse(String(confirmCall?.[1]?.body));
     expect(typeof confirmBody.idempotencyKey).toBe('string');
     expect(confirmBody.idempotencyKey.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('displays background processing state while async pg-boss extraction is running (#21)', () => {
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === '/categories') return Promise.resolve(createJsonResponse({ categories: [] }));
+      return Promise.resolve(createJsonResponse({}, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderWithProviders(
+      <ImportBatchReviewPanel
+        detail={{
+          batch: {
+            ...BATCH_DETAIL.batch,
+            status: 'processing',
+            totalItemsCount: 0,
+            possibleDuplicatesCount: 0,
+          },
+          items: [],
+        }}
+        accounts={[ACCOUNT_A]}
+        creditCards={[]}
+        onBack={vi.fn()}
+        onDetailUpdated={vi.fn()}
+        onBatchFinalized={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Processando documento em segundo plano')).toBeInTheDocument();
+    expect(screen.getByText(/Extraindo lançamentos do PDF em segundo plano/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancelar lote' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar importação' })).not.toBeInTheDocument();
   });
 });

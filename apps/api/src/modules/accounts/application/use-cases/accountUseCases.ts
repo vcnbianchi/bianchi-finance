@@ -8,7 +8,7 @@ import type { Clock } from '../../../../shared/application/ports/clock.js';
 import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
 import { FinancialAccount } from '../../domain/entities/financialAccount.js';
 import type { AccountRepository } from '../../domain/repositories/accountRepository.js';
-import type { AccountBalanceFlowProvider, AccountPort } from '../ports/accountPort.js';
+import type { AccountBalanceFlowProvider, AccountPort, AccountSummary } from '../ports/accountPort.js';
 
 function toAccountDto(account: FinancialAccount, flowDeltaCents = 0): FinancialAccountDto {
   return {
@@ -38,11 +38,17 @@ export class AccountQueryService implements AccountPort {
     accountId: string,
     ownerUserId: string,
     message = 'Conta financeira não encontrada.',
-  ): Promise<void> {
+  ): Promise<AccountSummary> {
     const account = await this.accountRepository.findByIdAndOwner(accountId, ownerUserId);
     if (!account) {
       throw new NotFoundError(message, 'FINANCIAL_ACCOUNT_NOT_FOUND');
     }
+    return {
+      id: account.id,
+      ownerUserId: account.ownerUserId,
+      bankCode: account.bankCode,
+      currencyCode: account.currencyCode,
+    };
   }
 
   public async findBankCodeById(accountId: string, ownerUserId: string): Promise<BankCode | null> {
@@ -96,6 +102,7 @@ export interface CreateAccountInput {
   accountNumber?: string | null;
   accountDigit?: string | null;
   initialBalanceCents: number;
+  currencyCode?: string;
 }
 
 export class CreateAccountUseCase {
@@ -114,6 +121,7 @@ export class CreateAccountUseCase {
       accountNumber: input.accountNumber,
       accountDigit: input.accountDigit,
       initialBalanceCents: input.initialBalanceCents,
+      currencyCode: input.currencyCode,
       now: this.clock.now(),
     });
 

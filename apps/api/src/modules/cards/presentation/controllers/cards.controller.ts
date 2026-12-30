@@ -45,6 +45,8 @@ export class CardsController {
     const creditCard = await this.createUseCase.execute({
       ownerUserId: request.authUser!.id,
       ...body,
+      currencyCode: body.currencyCode ?? request.authUser!.defaultCurrencyCode,
+      referenceTimeZone: request.authUser!.timezone,
     });
     return { creditCard };
   }

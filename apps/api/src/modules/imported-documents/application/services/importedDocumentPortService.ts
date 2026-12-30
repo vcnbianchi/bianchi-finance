@@ -4,6 +4,7 @@ import type { ImportedDocumentRepository } from '../../domain/repositories/impor
 import type { FileStoragePort } from '../ports/fileStoragePort.js';
 import type {
   ActiveImportedDocumentForExtraction,
+  ActiveImportedDocumentHeader,
   ImportedDocumentHeader,
   ImportedDocumentPort,
 } from '../ports/importedDocumentPort.js';
@@ -22,6 +23,21 @@ export class ImportedDocumentPortService implements ImportedDocumentPort {
     private readonly documentRepository: ImportedDocumentRepository,
     private readonly fileStorage: FileStoragePort,
   ) {}
+
+  public async findActiveHeaderForExtraction(
+    documentId: string,
+    ownerUserId: string,
+  ): Promise<ActiveImportedDocumentHeader> {
+    const doc = await this.documentRepository.findActiveByIdAndOwner(documentId, ownerUserId);
+    if (!doc) {
+      throw new NotFoundError('Documento não encontrado.', 'DOCUMENT_NOT_FOUND');
+    }
+
+    return {
+      ...toHeader(doc),
+      sha256Hash: doc.sha256Hash,
+    };
+  }
 
   public async findActiveForExtraction(
     documentId: string,

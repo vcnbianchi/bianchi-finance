@@ -1,9 +1,9 @@
 import {
   IMPORT_BATCH_ITEM_ACTIONS,
   IMPORT_BATCH_ITEM_ACTION_LABELS,
-  formatCentsBrl,
   formatIsoDateBr,
-  parseBrlInputToCents,
+  formatMoneyCents,
+  parseCurrencyInputToCents,
   type CategoryDto,
   type CreditCardDto,
   type FinancialAccountDto,
@@ -111,7 +111,7 @@ export function ImportBatchItemRow({
       ? [
           {
             id: item.candidateTransaction.id,
-            label: `${formatIsoDateBr(item.candidateTransaction.occurredOn)} • ${item.candidateTransaction.description} (${formatCentsBrl(item.candidateTransaction.amountCents)}) [Sugestão]`,
+            label: `${formatIsoDateBr(item.candidateTransaction.occurredOn)} • ${item.candidateTransaction.description} (${formatMoneyCents(item.candidateTransaction.amountCents, item.candidateTransaction.currencyCode)}) [Sugestão]`,
           },
         ]
       : []),
@@ -119,7 +119,7 @@ export function ImportBatchItemRow({
       .filter((tx) => tx.id !== item.candidateTransaction?.id)
       .map((tx) => ({
         id: tx.id,
-        label: `${formatIsoDateBr(tx.occurredOn)} • ${tx.description} (${formatCentsBrl(tx.amountCents)})`,
+        label: `${formatIsoDateBr(tx.occurredOn)} • ${tx.description} (${formatMoneyCents(tx.amountCents, tx.currencyCode)})`,
       })),
   ];
 
@@ -145,7 +145,7 @@ export function ImportBatchItemRow({
 
   const handleAmountBlur = () => {
     if (draftAmount === null) return;
-    const parsed = parseBrlInputToCents(draftAmount);
+    const parsed = parseCurrencyInputToCents(draftAmount);
     if (parsed === null || parsed <= 0) {
       onValidationError('Informe um valor válido maior que zero (ex.: 45,90).');
       setDraftAmount(null);
@@ -176,7 +176,7 @@ export function ImportBatchItemRow({
       {item.candidateTransaction ? (
         <div className={styles.candidateNote}>
           <strong>Transação semelhante já existente:</strong> {item.candidateTransaction.description} —{' '}
-          {formatCentsBrl(item.candidateTransaction.amountCents)} em{' '}
+          {formatMoneyCents(item.candidateTransaction.amountCents, item.candidateTransaction.currencyCode)} em{' '}
           {formatIsoDateBr(item.candidateTransaction.occurredOn)}
         </div>
       ) : null}
@@ -204,10 +204,10 @@ export function ImportBatchItemRow({
           />
         </Field>
 
-        <Field label="Valor (BRL)">
+        <Field label={`Valor (${item.currencyCode})`}>
           <Input
             disabled={!isEditable || isSaving}
-            value={draftAmount ?? formatCentsBrl(item.amountCents)}
+            value={draftAmount ?? formatMoneyCents(item.amountCents, item.currencyCode)}
             onChange={(_, data) => setDraftAmount(data.value)}
             onBlur={handleAmountBlur}
           />

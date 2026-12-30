@@ -62,6 +62,7 @@ export const dashboardStatementSummarySchema = z.object({
   closingDate: isoDateSchema,
   dueDate: isoDateSchema,
   status: statementStatusSchema,
+  currencyCode: currencyCodeSchema,
   totalExpensesCents: safeIntCentsSchema,
   refundCreditsCents: safeIntCentsSchema.optional(),
   paidAmountCents: safeIntCentsSchema,

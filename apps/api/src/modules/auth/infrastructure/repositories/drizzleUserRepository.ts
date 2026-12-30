@@ -74,6 +74,24 @@ export class DrizzleUserRepository implements UserRepository {
     await db.update(users).set({ passwordHash, updatedAt }).where(eq(users.id, userId));
   }
 
+  public async updatePreferences(
+    userId: string,
+    patch: { timezone?: string; defaultCurrencyCode?: string },
+    updatedAt: Date,
+  ): Promise<User | null> {
+    const db = this.unitOfWork.getExecutor();
+    const [updated] = await db
+      .update(users)
+      .set({
+        ...(patch.timezone !== undefined ? { timezone: patch.timezone } : {}),
+        ...(patch.defaultCurrencyCode !== undefined ? { defaultCurrencyCode: patch.defaultCurrencyCode } : {}),
+        updatedAt,
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated ? UserMapper.toDomain(updated) : null;
+  }
+
   public async deleteById(userId: string): Promise<void> {
     const db = this.unitOfWork.getExecutor();
     await db.delete(users).where(eq(users.id, userId));

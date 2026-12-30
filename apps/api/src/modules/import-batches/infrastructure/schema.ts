@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint,
   boolean,
   char,
+  check,
   date,
   index,
   integer,
@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { safeBigintCents } from '../../../shared/infrastructure/database/moneyColumn.js';
 
 export const importBatches = pgTable(
   'import_batches',
@@ -57,7 +58,7 @@ export const importBatchItems = pgTable(
     lineOrder: integer('line_order').notNull(),
     type: text('type').notNull(),
     description: text('description').notNull(),
-    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    amountCents: safeBigintCents('amount_cents').notNull(),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
     financialAccountId: uuid('financial_account_id'),
@@ -76,6 +77,7 @@ export const importBatchItems = pgTable(
     uniqueIndex('import_batch_items_batch_order_uidx').on(table.importBatchId, table.lineOrder),
     index('import_batch_items_batch_idx').on(table.importBatchId),
     index('import_batch_items_owner_idx').on(table.ownerUserId),
+    check('import_batch_items_currency_iso4217', sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
   ],
 );
 

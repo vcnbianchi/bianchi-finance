@@ -2,8 +2,8 @@ import {
   INVITATION_STATUS_LABELS,
   PARTICIPANT_ROLE_LABELS,
   SPLIT_RULE_LABELS,
-  formatCentsBrl,
   formatIsoDateBr,
+  formatMoneyCents,
   type SharedParticipantSummaryDto,
   type SharedTransactionOwnerViewDto,
   type SharedTransactionViewDto,
@@ -134,9 +134,13 @@ export function SharedTransactionsListSection({
                     <MessageBarBody>
                       O valor ou a divisão foi alterado após o aceite. Cota anterior confirmada:{' '}
                       <strong>
-                        {formatCentsBrl(tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents)}
+                        {formatMoneyCents(
+                          tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents,
+                          tx.currencyCode,
+                        )}
                       </strong>{' '}
-                      → Nova cota proposta: <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>.
+                      → Nova cota proposta:{' '}
+                      <strong>{formatMoneyCents(tx.myShare.shareAmountCents, tx.currencyCode)}</strong>.
                     </MessageBarBody>
                   </MessageBar>
                 ) : null}
@@ -147,21 +151,26 @@ export function SharedTransactionsListSection({
                     <>
                       Sua cota confirmada:{' '}
                       <strong>
-                        {formatCentsBrl(tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents)}
+                        {formatMoneyCents(
+                          tx.myShare.confirmedShareAmountCents ?? tx.myShare.shareAmountCents,
+                          tx.currencyCode,
+                        )}
                       </strong>{' '}
-                      (nova proposta: {formatCentsBrl(tx.myShare.shareAmountCents)})
+                      (nova proposta: {formatMoneyCents(tx.myShare.shareAmountCents, tx.currencyCode)})
                     </>
                   ) : (
                     <>
-                      Sua cota: <strong>{formatCentsBrl(tx.myShare.shareAmountCents)}</strong>
+                      Sua cota: <strong>{formatMoneyCents(tx.myShare.shareAmountCents, tx.currencyCode)}</strong>
                       {(tx.myShare.refundedShareAmountCents ?? 0) > 0 ? (
                         <>
                           {' '}
-                          (estorno: -{formatCentsBrl(tx.myShare.refundedShareAmountCents!)} · líquido:{' '}
+                          (estorno: -{formatMoneyCents(tx.myShare.refundedShareAmountCents!, tx.currencyCode)} ·
+                          líquido:{' '}
                           <strong>
-                            {formatCentsBrl(
+                            {formatMoneyCents(
                               tx.myShare.netShareAmountCents ??
                                 Math.max(0, tx.myShare.shareAmountCents - (tx.myShare.refundedShareAmountCents ?? 0)),
+                              tx.currencyCode,
                             )}
                           </strong>
                           )
@@ -170,7 +179,7 @@ export function SharedTransactionsListSection({
                     </>
                   )}
                   {tx.visibilityScope === 'full'
-                    ? ` • Total: ${formatCentsBrl(tx.totalAmountCents)} (${SPLIT_RULE_LABELS[tx.splitRule]})`
+                    ? ` • Total: ${formatMoneyCents(tx.totalAmountCents, tx.currencyCode)} (${SPLIT_RULE_LABELS[tx.splitRule]})`
                     : ''}
                 </span>
 
@@ -184,9 +193,10 @@ export function SharedTransactionsListSection({
                     {tx.participants.map((p) => (
                       <span key={p.shareId} className={styles.participantChip}>
                         <span>
-                          {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} • {formatCentsBrl(p.shareAmountCents)}
+                          {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} •{' '}
+                          {formatMoneyCents(p.shareAmountCents, tx.currencyCode)}
                           {(p.refundedShareAmountCents ?? 0) > 0
-                            ? ` → líq. ${formatCentsBrl(Math.max(0, p.shareAmountCents - (p.refundedShareAmountCents ?? 0)))}`
+                            ? ` → líq. ${formatMoneyCents(Math.max(0, p.shareAmountCents - (p.refundedShareAmountCents ?? 0)), tx.currencyCode)}`
                             : ''}{' '}
                           • {INVITATION_STATUS_LABELS[p.invitationStatus]})
                         </span>
