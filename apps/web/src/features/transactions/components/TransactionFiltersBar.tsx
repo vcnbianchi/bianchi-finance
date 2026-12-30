@@ -8,21 +8,22 @@ import {
   type StatementDto,
   type TransactionType,
 } from '@bianchi-finance/shared';
-import { Button, Dropdown, Field, Input, Option, makeStyles } from '@fluentui/react-components';
+import { Button, Dropdown, Field, Input, Option, makeStyles, tokens } from '@fluentui/react-components';
 import { FilterDismissRegular, SearchRegular } from '@fluentui/react-icons';
-import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
 import {
   TRANSACTION_TYPE_META,
   formatStatementLabel,
   hasAnyActiveFilter,
   type TransactionFilterState,
-} from './transactionMetadata.js';
+} from '../../../shared/model/financeMetadata.js';
+import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { SectionCard } from '../../../shared/ui/index.js';
 
 const useStyles = makeStyles({
   filtersGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-    gap: '12px',
+    gap: tokens.spacingHorizontalM,
     alignItems: 'end',
   },
   filtersActions: {
@@ -30,11 +31,11 @@ const useStyles = makeStyles({
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: '12px',
+    gap: tokens.spacingHorizontalM,
   },
 });
 
-interface TransactionFiltersBarProps {
+export interface TransactionFiltersBarProps {
   filters: TransactionFilterState;
   totalItems: number;
   accounts: FinancialAccountDto[];
@@ -63,47 +64,47 @@ export function TransactionFiltersBar({
   onPatchFilters,
   onClearFilters,
 }: TransactionFiltersBarProps) {
-  const sharedStyles = useLedgerPageStyles();
+  const pageStyles = usePageStyles();
   const styles = useStyles();
   const activeFilters = hasAnyActiveFilter(filters);
 
   return (
-    <section className={sharedStyles.listCard} aria-label="Filtros de transações">
+    <SectionCard ariaLabel="Filtros de transações">
       <div className={styles.filtersGrid}>
         <Field label="Buscar na descrição">
           <Input
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             contentBefore={<SearchRegular />}
             value={filters.search}
-            onChange={(_ev, data) => onPatchFilters({ search: data.value })}
+            onChange={(_, data) => onPatchFilters({ search: data.value })}
             placeholder="Ex.: Mercado, Salário..."
           />
         </Field>
 
         <Field label="Data inicial">
           <Input
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             type="date"
             value={filters.startDate}
-            onChange={(_ev, data) => onPatchFilters({ startDate: data.value })}
+            onChange={(_, data) => onPatchFilters({ startDate: data.value })}
           />
         </Field>
 
         <Field label="Data final">
           <Input
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             type="date"
             value={filters.endDate}
-            onChange={(_ev, data) => onPatchFilters({ endDate: data.value })}
+            onChange={(_, data) => onPatchFilters({ endDate: data.value })}
           />
         </Field>
 
         <Field label="Tipo">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             value={filters.type ? TRANSACTION_TYPE_META[filters.type].label : 'Todos'}
             selectedOptions={[filters.type]}
-            onOptionSelect={(_ev, data) => onPatchFilters({ type: (data.optionValue ?? '') as TransactionType | '' })}
+            onOptionSelect={(_, data) => onPatchFilters({ type: (data.optionValue ?? '') as TransactionType | '' })}
           >
             <Option value="" text="Todos">
               Todos
@@ -118,10 +119,10 @@ export function TransactionFiltersBar({
 
         <Field label="Conta financeira">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             value={filters.financialAccountId ? (accountNameById.get(filters.financialAccountId) ?? 'Todas') : 'Todas'}
             selectedOptions={[filters.financialAccountId]}
-            onOptionSelect={(_ev, data) => onPatchFilters({ financialAccountId: data.optionValue ?? '' })}
+            onOptionSelect={(_, data) => onPatchFilters({ financialAccountId: data.optionValue ?? '' })}
           >
             <Option value="" text="Todas">
               Todas
@@ -136,10 +137,10 @@ export function TransactionFiltersBar({
 
         <Field label="Cartão de crédito">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             value={filters.creditCardId ? (cardNameById.get(filters.creditCardId) ?? 'Todos') : 'Todos'}
             selectedOptions={[filters.creditCardId]}
-            onOptionSelect={(_ev, data) => onPatchFilters({ creditCardId: data.optionValue ?? '', statementId: '' })}
+            onOptionSelect={(_, data) => onPatchFilters({ creditCardId: data.optionValue ?? '', statementId: '' })}
           >
             <Option value="" text="Todos">
               Todos
@@ -154,7 +155,7 @@ export function TransactionFiltersBar({
 
         <Field label="Fatura">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             value={
               filters.statementId && statementById.has(filters.statementId)
                 ? formatStatementLabel(
@@ -166,7 +167,7 @@ export function TransactionFiltersBar({
                 : 'Todas'
             }
             selectedOptions={[filters.statementId]}
-            onOptionSelect={(_ev, data) => onPatchFilters({ statementId: data.optionValue ?? '' })}
+            onOptionSelect={(_, data) => onPatchFilters({ statementId: data.optionValue ?? '' })}
           >
             <Option value="" text="Todas">
               Todas
@@ -187,7 +188,7 @@ export function TransactionFiltersBar({
 
         <Field label="Categoria">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             value={
               filters.categoryId === UNCATEGORIZED_CATEGORY_FILTER
                 ? 'Sem categoria'
@@ -196,7 +197,7 @@ export function TransactionFiltersBar({
                   : 'Todas'
             }
             selectedOptions={[filters.categoryId]}
-            onOptionSelect={(_ev, data) =>
+            onOptionSelect={(_, data) =>
               onPatchFilters({ categoryId: (data.optionValue ?? '') as CategoryFilter | '' })
             }
           >
@@ -216,7 +217,7 @@ export function TransactionFiltersBar({
       </div>
 
       <div className={styles.filtersActions}>
-        <span className={sharedStyles.rowMeta}>
+        <span className={pageStyles.rowMeta}>
           {totalItems} {totalItems === 1 ? 'transação encontrada' : 'transações encontradas'}
         </span>
         {activeFilters ? (
@@ -225,6 +226,6 @@ export function TransactionFiltersBar({
           </Button>
         ) : null}
       </div>
-    </section>
+    </SectionCard>
   );
 }

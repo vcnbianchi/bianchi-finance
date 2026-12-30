@@ -26,8 +26,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { resolveApiErrorMessage } from '../../services/httpClient.js';
 import { listCardStatements, listCategories, listTransactions } from '../../services/ledgerClient.js';
 import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
-import { InstallmentBadgeButton } from './InstallmentBadgeButton.js';
-import { InstallmentPurchaseDetailsDialog } from './InstallmentPurchaseDetailsDialog.js';
+import { InstallmentPurchaseDetailsDialog } from '../../features/transactions/index.js';
+import { InstallmentBadgeButton } from '../../shared/ui/index.js';
 import { STATEMENT_STATUS_LABELS, TRANSACTION_TYPE_META } from './transactionMetadata.js';
 
 const STATEMENT_TX_PAGE_SIZE = 100;
@@ -137,7 +137,7 @@ interface CardStatementsDialogProps {
 
 export function CardStatementsDialog({
   card,
-  csrfToken,
+  csrfToken: _csrfToken,
   cardNameById,
   onClose,
   onCardStatementsChanged,
@@ -369,16 +369,15 @@ export function CardStatementsDialog({
       <InstallmentPurchaseDetailsDialog
         installmentPurchaseId={selectedInstallmentView?.installmentPurchaseId ?? null}
         highlightedTransactionId={selectedInstallmentView?.transactionId ?? null}
-        csrfToken={csrfToken}
         cardNameById={cardNameById}
         categoryNameById={categoryNameById}
         onClose={() => setSelectedInstallmentView(null)}
-        onDeleted={async () => {
+        onDeleted={() => {
           if (card) {
             setExpandedStatementId(null);
-            await loadStatements(card.id);
+            void loadStatements(card.id);
           }
-          await onCardStatementsChanged();
+          void onCardStatementsChanged();
         }}
       />
     </>

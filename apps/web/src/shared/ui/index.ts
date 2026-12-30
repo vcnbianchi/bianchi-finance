@@ -3,6 +3,7 @@ export * from './ConfirmDialog.js';
 export * from './CurrencyInput.js';
 export * from './EmptyState.js';
 export * from './ErrorBoundary.js';
+export * from './InstallmentBadgeButton.js';
 export * from './LoadingState.js';
 export * from './PageHeader.js';
 export * from './SectionCard.js';

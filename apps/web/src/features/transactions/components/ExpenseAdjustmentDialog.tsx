@@ -1,0 +1,449 @@
+import {
+  EXPENSE_ADJUSTMENT_KINDS,
+  EXPENSE_ADJUSTMENT_KIND_LABELS,
+  formatCentsBrl,
+  formatCentsForInput,
+  formatIsoDateBr,
+  getTodayIsoBrt,
+  parseBrlInputToCents,
+  type CreditCardDto,
+  type ExpenseAdjustmentKind,
+  type FinancialAccountDto,
+  type TransactionDto,
+} from '@bianchi-finance/shared';
+import {
+  Body1,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  Dropdown,
+  Field,
+  Input,
+  MessageBar,
+  MessageBarBody,
+  Option,
+  Spinner,
+  makeStyles,
+  tokens,
+} from '@fluentui/react-components';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { useIdempotencyKey } from '../../../shared/hooks/index.js';
+import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { useCreateExpenseAdjustmentMutation, useExpenseAdjustmentsQuery } from '../hooks/useTransactions.js';
+
+const useStyles = makeStyles({
+  summaryBox: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground1,
+  },
+  historyList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalXS,
+    marginTop: tokens.spacingVerticalXXS,
+  },
+  historyItem: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    fontSize: tokens.fontSizeBase200,
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
+    borderRadius: tokens.borderRadiusSmall,
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground1,
+  },
+});
+
+const adjustmentFormSchema = z.object({
+  kind: z.enum(EXPENSE_ADJUSTMENT_KINDS),
+  description: z.string().trim().min(1, 'Informe uma descrição para o ajuste.').max(200),
+  amountInput: z.string().refine((raw) => {
+    const parsed = parseBrlInputToCents(raw);
+    return parsed !== null && parsed > 0;
+  }, 'Informe um valor válido maior que zero em BRL.'),
+  occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe uma data válida.'),
+  destinationKey: z.string(),
+});
+
+type AdjustmentFormValues = z.infer<typeof adjustmentFormSchema>;
+
+export interface ExpenseAdjustmentDialogProps {
+  transaction: TransactionDto | null;
+  accounts: FinancialAccountDto[];
+  creditCards: CreditCardDto[];
+  onClose: () => void;
+  onSaved?: () => void;
+}
+
+export function ExpenseAdjustmentDialog({
+  transaction,
+  accounts,
+  creditCards,
+  onClose,
+  onSaved,
+}: ExpenseAdjustmentDialogProps) {
+  const pageStyles = usePageStyles();
+  const styles = useStyles();
+  const idempotency = useIdempotencyKey();
+  const adjustmentsQuery = useExpenseAdjustmentsQuery(transaction?.id ?? null);
+  const createAdjustment = useCreateExpenseAdjustmentMutation();
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const activeAccounts = useMemo(() => accounts.filter((a) => !a.archivedAt), [accounts]);
+  const activeCards = useMemo(() => creditCards.filter((c) => !c.archivedAt), [creditCards]);
+
+  const {
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<AdjustmentFormValues>({
+    resolver: zodResolver(adjustmentFormSchema),
+    defaultValues: {
+      kind: 'refund',
+      description: '',
+      amountInput: '',
+      occurredOn: getTodayIsoBrt(),
+      destinationKey: 'original',
+    },
+  });
+
+  const kind = watch('kind');
+  const destinationKey = watch('destinationKey');
+
+  useEffect(() => {
+    idempotency.reset();
+    if (!transaction) return;
+
+    const remaining =
+      transaction.netAmountCents ??
+      Math.max(
+        0,
+        transaction.amountCents - (transaction.refundedAmountCents ?? 0) - (transaction.reimbursedAmountCents ?? 0),
+      );
+
+    reset({
+      kind: 'refund',
+      description: `Estorno — ${transaction.description}`,
+      amountInput: formatCentsForInput(remaining),
+      occurredOn: getTodayIsoBrt(),
+      destinationKey: transaction.statementId || transaction.financialAccountId ? 'original' : '',
+    });
+    setServerError(null);
+  }, [transaction, reset, idempotency]);
+
+  const adjustments = adjustmentsQuery.data;
+
+  const totals = useMemo(() => {
+    if (!transaction) return { refunded: 0, reimbursed: 0, remaining: 0 };
+    const list = adjustments ?? [];
+    const refunded = list.filter((a) => a.kind === 'refund').reduce((sum, a) => sum + a.amountCents, 0);
+    const reimbursed = list.filter((a) => a.kind === 'reimbursement').reduce((sum, a) => sum + a.amountCents, 0);
+    return {
+      refunded,
+      reimbursed,
+      remaining: Math.max(0, transaction.amountCents - refunded - reimbursed),
+    };
+  }, [transaction, adjustments]);
+
+  const handleKindChange = (nextKind: ExpenseAdjustmentKind) => {
+    setValue('kind', nextKind);
+    setServerError(null);
+    if (transaction) {
+      setValue('description', `${EXPENSE_ADJUSTMENT_KIND_LABELS[nextKind]} — ${transaction.description}`);
+    }
+    if (nextKind === 'reimbursement') {
+      const defaultAcc = transaction?.financialAccountId ?? activeAccounts[0]?.id ?? '';
+      setValue('destinationKey', defaultAcc ? `account:${defaultAcc}` : '');
+    } else {
+      setValue('destinationKey', 'original');
+    }
+  };
+
+  const destinationLabel = useMemo(() => {
+    if (destinationKey === 'original' && kind === 'refund') {
+      return transaction?.statementId ? 'Mesma fatura do cartão original' : 'Mesma conta financeira original';
+    }
+    if (destinationKey.startsWith('account:')) {
+      const id = destinationKey.slice('account:'.length);
+      return `Conta: ${accounts.find((a) => a.id === id)?.name ?? 'Selecionada'}`;
+    }
+    if (destinationKey.startsWith('card:')) {
+      const id = destinationKey.slice('card:'.length);
+      return `Cartão: ${creditCards.find((c) => c.id === id)?.name ?? 'Selecionado'}`;
+    }
+    return 'Selecione o destino';
+  }, [destinationKey, kind, transaction, accounts, creditCards]);
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!transaction) return;
+    const parsedCents = parseBrlInputToCents(values.amountInput);
+    if (parsedCents === null || parsedCents <= 0) return;
+
+    let financialAccountId: string | null = null;
+    let creditCardId: string | null = null;
+    let statementId: string | null = null;
+
+    if (values.destinationKey === 'original' && values.kind === 'refund') {
+      financialAccountId = transaction.financialAccountId;
+      statementId = transaction.statementId;
+    } else if (values.destinationKey.startsWith('account:')) {
+      financialAccountId = values.destinationKey.slice('account:'.length);
+    } else if (values.destinationKey.startsWith('card:')) {
+      creditCardId = values.destinationKey.slice('card:'.length);
+    }
+
+    if (values.kind === 'reimbursement' && !financialAccountId) {
+      setServerError('Selecione a conta financeira onde o reembolso foi recebido.');
+      return;
+    }
+
+    setServerError(null);
+    try {
+      const payload = {
+        kind: values.kind,
+        description: values.description.trim(),
+        amountCents: parsedCents,
+        occurredOn: values.occurredOn,
+        financialAccountId,
+        creditCardId,
+        statementId,
+      };
+      const idempotencyKey = idempotency.resolveKey({ transactionId: transaction.id, ...payload });
+      await createAdjustment.mutateAsync({ transactionId: transaction.id, payload, idempotencyKey });
+      idempotency.reset();
+      onSaved?.();
+      onClose();
+    } catch (err) {
+      setServerError(resolveApiErrorMessage(err, 'Não foi possível registrar o estorno/reembolso.'));
+    }
+  });
+
+  return (
+    <Dialog
+      open={Boolean(transaction)}
+      onOpenChange={(_, data) => {
+        if (!data.open && !createAdjustment.isPending) onClose();
+      }}
+    >
+      <DialogSurface className={pageStyles.dialogSurfaceWide}>
+        <form onSubmit={(e) => void onSubmit(e)}>
+          <DialogBody>
+            <DialogTitle>Estorno / Reembolso da Despesa</DialogTitle>
+            <DialogContent>
+              {transaction ? (
+                <div className={pageStyles.formGrid}>
+                  {serverError ? (
+                    <MessageBar intent="error">
+                      <MessageBarBody>{serverError}</MessageBarBody>
+                    </MessageBar>
+                  ) : null}
+
+                  {adjustmentsQuery.isError ? (
+                    <MessageBar intent="warning">
+                      <MessageBarBody>
+                        {resolveApiErrorMessage(
+                          adjustmentsQuery.error,
+                          'Não foi possível carregar os ajustes já registrados.',
+                        )}
+                      </MessageBarBody>
+                    </MessageBar>
+                  ) : null}
+
+                  <div className={styles.summaryBox}>
+                    <span>
+                      Bruto: <strong>{formatCentsBrl(transaction.amountCents)}</strong>
+                    </span>
+                    <span>
+                      Estornado: <strong>{formatCentsBrl(totals.refunded)}</strong>
+                    </span>
+                    <span>
+                      Reembolsado: <strong>{formatCentsBrl(totals.reimbursed)}</strong>
+                    </span>
+                    <span>
+                      Líquido: <strong>{formatCentsBrl(totals.remaining)}</strong>
+                    </span>
+                  </div>
+
+                  <MessageBar intent="info">
+                    <MessageBarBody>
+                      {kind === 'refund'
+                        ? 'O estorno reduz o gasto líquido sem gerar receita, preserva o lançamento original na fatura/extrato e, em despesas compartilhadas, recalcula proporcionalmente as cotas.'
+                        : 'O reembolso de terceiro externo entra no saldo da conta financeira escolhida e abate seu gasto líquido na categoria, sem inflar suas receitas.'}
+                    </MessageBarBody>
+                  </MessageBar>
+
+                  {totals.remaining > 0 ? (
+                    <>
+                      <div className={pageStyles.twoColGrid}>
+                        <Field label="Tipo de ajuste">
+                          <Dropdown
+                            className={pageStyles.fullWidthControl}
+                            value={EXPENSE_ADJUSTMENT_KIND_LABELS[kind]}
+                            selectedOptions={[kind]}
+                            onOptionSelect={(_, data) => {
+                              if (data.optionValue) {
+                                handleKindChange(data.optionValue as ExpenseAdjustmentKind);
+                              }
+                            }}
+                          >
+                            {EXPENSE_ADJUSTMENT_KINDS.map((k) => (
+                              <Option key={k} value={k}>
+                                {EXPENSE_ADJUSTMENT_KIND_LABELS[k]}
+                              </Option>
+                            ))}
+                          </Dropdown>
+                        </Field>
+
+                        <Controller
+                          name="amountInput"
+                          control={control}
+                          render={({ field }) => (
+                            <Field
+                              label="Valor (BRL)"
+                              validationMessage={errors.amountInput?.message}
+                              validationState={errors.amountInput ? 'error' : undefined}
+                            >
+                              <Input value={field.value} onChange={(_, data) => field.onChange(data.value)} />
+                            </Field>
+                          )}
+                        />
+                      </div>
+
+                      <Controller
+                        name="description"
+                        control={control}
+                        render={({ field }) => (
+                          <Field
+                            label="Descrição"
+                            validationMessage={errors.description?.message}
+                            validationState={errors.description ? 'error' : undefined}
+                          >
+                            <Input
+                              value={field.value}
+                              maxLength={200}
+                              onChange={(_, data) => field.onChange(data.value)}
+                            />
+                          </Field>
+                        )}
+                      />
+
+                      <div className={pageStyles.twoColGrid}>
+                        <Controller
+                          name="occurredOn"
+                          control={control}
+                          render={({ field }) => (
+                            <Field
+                              label="Data"
+                              validationMessage={errors.occurredOn?.message}
+                              validationState={errors.occurredOn ? 'error' : undefined}
+                            >
+                              <Input
+                                type="date"
+                                value={field.value}
+                                onChange={(_, data) => field.onChange(data.value)}
+                              />
+                            </Field>
+                          )}
+                        />
+
+                        <Controller
+                          name="destinationKey"
+                          control={control}
+                          render={({ field }) => (
+                            <Field
+                              label={
+                                kind === 'refund' ? 'Onde o estorno foi creditado' : 'Conta financeira do reembolso'
+                              }
+                            >
+                              <Dropdown
+                                className={pageStyles.fullWidthControl}
+                                value={destinationLabel}
+                                selectedOptions={[field.value]}
+                                onOptionSelect={(_, data) => {
+                                  if (data.optionValue) field.onChange(data.optionValue);
+                                }}
+                              >
+                                {kind === 'refund' && (transaction.statementId || transaction.financialAccountId) ? (
+                                  <Option value="original">
+                                    {transaction.statementId
+                                      ? 'Mesma fatura do cartão original'
+                                      : 'Mesma conta financeira original'}
+                                  </Option>
+                                ) : null}
+                                {activeAccounts.map((acc) => (
+                                  <Option key={acc.id} value={`account:${acc.id}`}>
+                                    {`Conta: ${acc.name}`}
+                                  </Option>
+                                ))}
+                                {kind === 'refund'
+                                  ? activeCards.map((card) => (
+                                      <Option key={card.id} value={`card:${card.id}`}>
+                                        {`Cartão: ${card.name}`}
+                                      </Option>
+                                    ))
+                                  : null}
+                              </Dropdown>
+                            </Field>
+                          )}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <Body1>Esta despesa já foi integralmente estornada/reembolsada.</Body1>
+                  )}
+
+                  {adjustmentsQuery.isPending ? (
+                    <Spinner size="tiny" label="Carregando histórico de ajustes..." />
+                  ) : adjustments && adjustments.length > 0 ? (
+                    <div className={styles.historyList}>
+                      <span className={pageStyles.rowMeta}>Ajustes já registrados:</span>
+                      {adjustments.map((adj) => (
+                        <div key={adj.id} className={styles.historyItem}>
+                          <span>
+                            <strong>{EXPENSE_ADJUSTMENT_KIND_LABELS[adj.kind]}</strong> · {adj.description} (
+                            {formatIsoDateBr(adj.occurredOn)})
+                          </span>
+                          <strong>-{formatCentsBrl(adj.amountCents)}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </DialogContent>
+            <DialogActions>
+              <Button type="button" appearance="secondary" disabled={createAdjustment.isPending} onClick={onClose}>
+                Fechar
+              </Button>
+              {totals.remaining > 0 ? (
+                <Button type="submit" appearance="primary" disabled={createAdjustment.isPending}>
+                  {createAdjustment.isPending ? 'Registrando...' : `Registrar ${EXPENSE_ADJUSTMENT_KIND_LABELS[kind]}`}
+                </Button>
+              ) : null}
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}

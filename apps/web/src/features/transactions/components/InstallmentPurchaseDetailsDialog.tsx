@@ -1,4 +1,4 @@
-import { formatCentsBrl, formatIsoDateBr, type InstallmentPurchaseDetailResponse } from '@bianchi-finance/shared';
+import { formatCentsBrl, formatIsoDateBr } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
@@ -10,26 +10,27 @@ import {
   DialogTitle,
   MessageBar,
   MessageBarBody,
-  Spinner,
   makeStyles,
   mergeClasses,
+  tokens,
 } from '@fluentui/react-components';
 import { DeleteRegular, DismissRegular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
-import { deleteInstallmentPurchase, getInstallmentPurchase } from '../../services/ledgerClient.js';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
-import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
-import { STATEMENT_STATUS_LABELS } from './transactionMetadata.js';
+import { resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { STATEMENT_STATUS_LABELS } from '../../../shared/model/financeMetadata.js';
+import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { LoadingState, StatusBadge } from '../../../shared/ui/index.js';
+import { useDeleteInstallmentPurchaseMutation, useInstallmentPurchaseDetailQuery } from '../hooks/useTransactions.js';
 
 const useStyles = makeStyles({
   summaryBox: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '10px',
-    backgroundColor: '#FAFAFA',
-    border: '1px solid #EDEBE9',
-    borderRadius: '6px',
-    padding: '14px',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+    gap: tokens.spacingHorizontalS,
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    padding: tokens.spacingHorizontalM,
   },
   summaryItem: {
     display: 'flex',
@@ -37,20 +38,20 @@ const useStyles = makeStyles({
     gap: '2px',
   },
   summaryLabel: {
-    fontSize: '11px',
-    color: '#616161',
-    lineHeight: '14px',
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground3,
+    lineHeight: tokens.lineHeightBase100,
   },
   summaryValue: {
-    fontSize: '14px',
-    fontWeight: 600,
-    color: '#242424',
-    lineHeight: '18px',
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground1,
+    lineHeight: tokens.lineHeightBase300,
   },
   installmentsList: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: tokens.spacingVerticalS,
     maxHeight: '300px',
     overflowY: 'auto',
   },
@@ -58,130 +59,74 @@ const useStyles = makeStyles({
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: '12px',
-    paddingTop: '10px',
-    paddingBottom: '10px',
-    paddingLeft: '12px',
-    paddingRight: '12px',
-    borderRadius: '6px',
-    backgroundColor: '#FAFAFA',
-    border: '1px solid #EDEBE9',
+    gap: tokens.spacingHorizontalM,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
   },
   installmentRowHighlighted: {
-    backgroundColor: '#EBF3FC',
-    border: '1px solid #B4D6FA',
+    backgroundColor: tokens.colorBrandBackground2,
+    border: `1px solid ${tokens.colorBrandStroke2}`,
   },
   installmentRight: {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: tokens.spacingHorizontalS,
     flexShrink: 0,
-  },
-  statusBadge: {
-    borderRadius: '4px',
-    paddingTop: '2px',
-    paddingBottom: '2px',
-    paddingLeft: '8px',
-    paddingRight: '8px',
-    fontSize: '11px',
-    fontWeight: 600,
-    lineHeight: '16px',
-    backgroundColor: '#EDEBE9',
-    color: '#424242',
-  },
-  statusBadgeOpen: {
-    backgroundColor: '#EBF3FC',
-    color: '#0F6CBD',
-  },
-  statusBadgePaid: {
-    backgroundColor: '#DFF6DD',
-    color: '#107C10',
   },
 });
 
-interface InstallmentPurchaseDetailsDialogProps {
+export interface InstallmentPurchaseDetailsDialogProps {
   installmentPurchaseId: string | null;
   highlightedTransactionId?: string | null;
-  csrfToken: string | null;
   cardNameById?: Map<string, string>;
   categoryNameById?: Map<string, string>;
   onClose: () => void;
-  onDeleted?: (creditCardId: string) => Promise<void>;
+  onDeleted?: () => void;
 }
 
 export function InstallmentPurchaseDetailsDialog({
   installmentPurchaseId,
   highlightedTransactionId,
-  csrfToken,
   cardNameById,
   categoryNameById,
   onClose,
   onDeleted,
 }: InstallmentPurchaseDetailsDialogProps) {
-  const sharedStyles = useLedgerPageStyles();
+  const pageStyles = usePageStyles();
   const styles = useStyles();
 
-  const [detail, setDetail] = useState<InstallmentPurchaseDetailResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const detailQuery = useInstallmentPurchaseDetailQuery(installmentPurchaseId);
+  const deleteMutation = useDeleteInstallmentPurchaseMutation();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!installmentPurchaseId) {
-      setDetail(null);
-      setConfirmingDelete(false);
-      setErrorMessage(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    let active = true;
-    setIsLoading(true);
-    setErrorMessage(null);
     setConfirmingDelete(false);
-
-    getInstallmentPurchase(installmentPurchaseId, controller.signal)
-      .then((data) => {
-        if (!active) return;
-        setDetail(data);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-        setErrorMessage(resolveApiErrorMessage(error, 'Erro ao carregar detalhes do parcelamento.'));
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    setDeleteError(null);
   }, [installmentPurchaseId]);
+
+  const detail = detailQuery.data ?? null;
 
   async function handleDeletePurchase() {
     if (!detail) return;
-    setIsDeleting(true);
-    setErrorMessage(null);
+    setDeleteError(null);
     try {
-      const cardId = detail.installmentPurchase.creditCardId;
-      await deleteInstallmentPurchase(detail.installmentPurchase.id, csrfToken);
+      await deleteMutation.mutateAsync({
+        id: detail.installmentPurchase.id,
+        creditCardId: detail.installmentPurchase.creditCardId,
+      });
       onClose();
-      if (onDeleted) {
-        await onDeleted(cardId);
-      }
+      onDeleted?.();
     } catch (error) {
-      setErrorMessage(resolveApiErrorMessage(error, 'Erro ao excluir compra parcelada.'));
-    } finally {
-      setIsDeleting(false);
+      setDeleteError(resolveApiErrorMessage(error, 'Erro ao excluir compra parcelada.'));
     }
   }
 
   return (
-    <Dialog open={installmentPurchaseId !== null} onOpenChange={(_ev, data) => !data.open && onClose()}>
-      <DialogSurface className={sharedStyles.dialogSurface}>
+    <Dialog open={installmentPurchaseId !== null} onOpenChange={(_, data) => !data.open && onClose()}>
+      <DialogSurface className={pageStyles.dialogSurface}>
         <DialogBody>
           <DialogTitle
             action={<Button appearance="subtle" aria-label="Fechar" icon={<DismissRegular />} onClick={onClose} />}
@@ -189,17 +134,23 @@ export function InstallmentPurchaseDetailsDialog({
             Detalhes da Compra Parcelada
           </DialogTitle>
           <DialogContent>
-            <div className={sharedStyles.formGrid}>
-              {errorMessage ? (
+            <div className={pageStyles.formGrid}>
+              {deleteError ? (
                 <MessageBar intent="error">
-                  <MessageBarBody>{errorMessage}</MessageBarBody>
+                  <MessageBarBody>{deleteError}</MessageBarBody>
                 </MessageBar>
               ) : null}
 
-              {isLoading ? (
-                <div style={{ padding: '16px', display: 'flex', justifyContent: 'center' }}>
-                  <Spinner label="Carregando compra parcelada..." />
-                </div>
+              {detailQuery.isError ? (
+                <MessageBar intent="error">
+                  <MessageBarBody>
+                    {resolveApiErrorMessage(detailQuery.error, 'Erro ao carregar detalhes do parcelamento.')}
+                  </MessageBarBody>
+                </MessageBar>
+              ) : null}
+
+              {detailQuery.isPending ? (
+                <LoadingState label="Carregando compra parcelada..." />
               ) : detail ? (
                 <>
                   <div className={styles.summaryBox}>
@@ -243,26 +194,28 @@ export function InstallmentPurchaseDetailsDialog({
                           )}
                         >
                           <div>
-                            <div className={sharedStyles.rowTitle}>
+                            <div className={pageStyles.rowTitle}>
                               Parcela {item.installmentNumber}/{item.totalInstallments}
                             </div>
-                            <div className={sharedStyles.rowMeta}>
+                            <div className={pageStyles.rowMeta}>
                               Fatura {String(item.referenceMonth).padStart(2, '0')}/{item.referenceYear} · Vence{' '}
                               {formatIsoDateBr(item.dueDate)}
                             </div>
                           </div>
 
                           <div className={styles.installmentRight}>
-                            <span className={sharedStyles.rowTitle}>{formatCentsBrl(item.amountCents)}</span>
-                            <span
-                              className={mergeClasses(
-                                styles.statusBadge,
-                                item.statementStatus === 'open' && styles.statusBadgeOpen,
-                                item.statementStatus === 'paid' && styles.statusBadgePaid,
-                              )}
+                            <span className={pageStyles.rowTitle}>{formatCentsBrl(item.amountCents)}</span>
+                            <StatusBadge
+                              tone={
+                                item.statementStatus === 'open'
+                                  ? 'brand'
+                                  : item.statementStatus === 'paid'
+                                    ? 'success'
+                                    : 'neutral'
+                              }
                             >
                               {STATEMENT_STATUS_LABELS[item.statementStatus]}
-                            </span>
+                            </StatusBadge>
                           </div>
                         </div>
                       );
@@ -292,12 +245,12 @@ export function InstallmentPurchaseDetailsDialog({
             {detail && confirmingDelete ? (
               <Button
                 appearance="primary"
-                className={sharedStyles.dangerButton}
+                className={pageStyles.dangerButton}
                 icon={<DeleteRegular />}
-                disabled={isDeleting}
+                disabled={deleteMutation.isPending}
                 onClick={() => void handleDeletePurchase()}
               >
-                {isDeleting ? 'Excluindo...' : 'Confirmar exclusão'}
+                {deleteMutation.isPending ? 'Excluindo...' : 'Confirmar exclusão'}
               </Button>
             ) : null}
             <Button appearance="primary" onClick={onClose}>

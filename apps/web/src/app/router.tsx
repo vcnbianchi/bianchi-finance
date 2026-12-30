@@ -24,7 +24,7 @@ const LazyVerifyEmailPage = lazy(() =>
 );
 const LazyDashboardPage = lazy(() => import('../pages/DashboardPage.js').then((m) => ({ default: m.DashboardPage })));
 const LazyTransactionsPage = lazy(() =>
-  import('../pages/TransactionsPage.js').then((m) => ({ default: m.TransactionsPage })),
+  import('../features/transactions/index.js').then((m) => ({ default: m.TransactionsPage })),
 );
 const LazySharedTransactionsPage = lazy(() =>
   import('../features/sharing/index.js').then((m) => ({ default: m.SharedTransactionsPage })),
@@ -202,7 +202,7 @@ export const appRoutes: RouteObject[] = [
                 errorElement: <RouteErrorFallback scope="route" />,
                 children: [
                   { index: true, element: <DashboardRoute /> },
-                  { path: '/transactions', element: <LazyTransactionsPage csrfToken={null} /> },
+                  { path: '/transactions', element: <LazyTransactionsPage /> },
                   { path: '/shared', element: <LazySharedTransactionsPage /> },
                   { path: '/accounts', element: <LazyAccountsPage csrfToken={null} /> },
                   { path: '/credit-cards', element: <LazyCreditCardsPage csrfToken={null} /> },
