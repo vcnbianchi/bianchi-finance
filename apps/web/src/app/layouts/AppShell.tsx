@@ -217,6 +217,9 @@ const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    '::before': {
+      content: 'attr(data-initials)',
+    },
   },
   profileName: {
     color: tokens.colorNeutralForeground1,
@@ -370,9 +373,7 @@ export function AppShell() {
               aria-label={`Menu do perfil de ${user.name}`}
             >
               <span className={styles.profileLeft}>
-                <span className={styles.avatarCircle} aria-hidden="true">
-                  {getUserInitials(user.name)}
-                </span>
+                <span className={styles.avatarCircle} aria-hidden="true" data-initials={getUserInitials(user.name)} />
                 <span className={mergeClasses(styles.profileName, isSettingsActive && styles.profileNameActive)}>
                   {user.name}
                 </span>
