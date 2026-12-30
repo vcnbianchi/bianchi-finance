@@ -1,5 +1,5 @@
 import type { AuthUser } from '@bianchi-finance/shared';
-import { Body1, Button, makeStyles, tokens } from '@fluentui/react-components';
+import { Body1, Button, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { DeleteRegular } from '@fluentui/react-icons';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { SectionCard, StatusBadge } from '../../../shared/ui/index.js';
@@ -104,7 +104,7 @@ export function ProfileSection({ user, onRequestDeleteAccount }: ProfileSectionP
         <Button
           appearance="primary"
           icon={<DeleteRegular />}
-          className={`${sharedStyles.dangerButton} ${styles.dangerTrigger}`}
+          className={mergeClasses(sharedStyles.dangerButton, styles.dangerTrigger)}
           onClick={onRequestDeleteAccount}
         >
           Excluir minha conta

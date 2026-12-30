@@ -1,6 +1,6 @@
 import type { AuthConfigResponse, AuthSessionResponse, AuthUser } from '@bianchi-finance/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   clearMemoryCsrfToken,
   onSessionExpired,
@@ -14,6 +14,8 @@ const DEFAULT_AUTH_CONFIG: AuthConfigResponse = {
   registrationEnabled: true,
   emailDeliveryConfigured: true,
 };
+
+const SESSION_EXPIRED_FALLBACK_NOTICE = 'Sua sessão expirou. Entre novamente para continuar.';
 
 export interface AuthSessionContextValue {
   user: AuthUser | null;
@@ -31,6 +33,7 @@ const AuthSessionContext = createContext<AuthSessionContextValue | null>(null);
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const hadAuthenticatedUserRef = useRef(false);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me(),
@@ -46,35 +49,54 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     staleTime: 5 * 60_000,
   });
 
-  const clearNonAuthQueries = useCallback(() => {
+  /**
+   * Purges all cached financial queries and mutation payloads from memory (ADR-0014 / docs/SECURITY.md),
+   * while preserving active auth query observers so transitions to/from /login remain reactive.
+   */
+  const clearSensitiveCache = useCallback(() => {
     void queryClient.cancelQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
+    queryClient.getMutationCache().clear();
   }, [queryClient]);
 
   const clearSessionState = useCallback(
     (notice: string | null) => {
+      hadAuthenticatedUserRef.current = false;
       clearMemoryCsrfToken();
-      clearNonAuthQueries();
+      clearSensitiveCache();
       queryClient.setQueryData(queryKeys.auth.me(), null);
       setSessionNotice(notice);
     },
-    [clearNonAuthQueries, queryClient],
+    [clearSensitiveCache, queryClient],
   );
 
   useEffect(() => {
     return onSessionExpired((error) => {
-      clearSessionState(resolveApiErrorMessage(error, 'Sua sessão expirou. Entre novamente para continuar.'));
+      clearSessionState(resolveApiErrorMessage(error, SESSION_EXPIRED_FALLBACK_NOTICE));
     });
   }, [clearSessionState]);
 
+  // Detect background session expiration when `/auth/me` refetches (e.g. window focus or logout in another tab).
+  useEffect(() => {
+    const currentUser = meQuery.data ?? null;
+    if (currentUser) {
+      hadAuthenticatedUserRef.current = true;
+      return;
+    }
+    if (!meQuery.isPending && hadAuthenticatedUserRef.current) {
+      clearSessionState(SESSION_EXPIRED_FALLBACK_NOTICE);
+    }
+  }, [meQuery.data, meQuery.isPending, clearSessionState]);
+
   const setAuthenticatedSession = useCallback(
     (session: AuthSessionResponse) => {
+      hadAuthenticatedUserRef.current = true;
       setMemoryCsrfToken(session.csrfToken);
       setSessionNotice(null);
-      clearNonAuthQueries();
+      clearSensitiveCache();
       queryClient.setQueryData(queryKeys.auth.me(), session.user);
     },
-    [clearNonAuthQueries, queryClient],
+    [clearSensitiveCache, queryClient],
   );
 
   const logout = useCallback(async () => {

@@ -1,7 +1,7 @@
 import { TRANSACTION_TYPES, type CategoryFilter, type TransactionType } from '@bianchi-finance/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { INITIAL_TRANSACTION_FILTERS, type TransactionFilterState } from '../../../shared/model/financeMetadata.js';
+import type { TransactionFilterState } from '../../../shared/model/financeMetadata.js';
 
 const SEARCH_DEBOUNCE_MS = 250;
 const VALID_TYPES = new Set<string>(TRANSACTION_TYPES);
@@ -96,8 +96,6 @@ export function useTransactionSearchParams() {
     [urlFilters, setSearchParams],
   );
 
-  const resetEmptyFilters = INITIAL_TRANSACTION_FILTERS;
-
   return {
     filters,
     queryFilters: urlFilters,
@@ -105,6 +103,5 @@ export function useTransactionSearchParams() {
     patchFilters,
     clearFilters,
     setPage,
-    resetEmptyFilters,
   };
 }

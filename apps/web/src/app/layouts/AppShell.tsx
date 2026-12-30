@@ -40,6 +40,7 @@ import { useAuthSession } from '../../features/auth/index.js';
 import { useSharedNotificationCount } from '../../features/sharing/index.js';
 import { useMediaQuery } from '../../shared/hooks/index.js';
 import { useThemePreference, type ThemePreference } from '../../shared/providers/index.js';
+import { usePageStyles } from '../../shared/styles/pageStyles.js';
 import { BianchiFinanceLogo, LoadingState } from '../../shared/ui/index.js';
 
 const MOBILE_MEDIA_QUERY = '(max-width: 899px)';
@@ -245,12 +246,6 @@ const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     boxShadow: tokens.shadow16,
   },
-  dangerMenuItem: {
-    color: tokens.colorStatusDangerForeground1,
-    ':hover': {
-      color: tokens.colorStatusDangerForeground1,
-    },
-  },
   main: {
     flex: 1,
     minWidth: 0,
@@ -295,6 +290,7 @@ const NAV_ITEMS = [
 
 export function AppShell() {
   const styles = useStyles();
+  const pageStyles = usePageStyles();
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthSession();
@@ -412,7 +408,11 @@ export function AppShell() {
                 </MenuItemRadio>
               </MenuGroup>
               <MenuDivider />
-              <MenuItem className={styles.dangerMenuItem} icon={<SignOutRegular />} onClick={() => void handleLogout()}>
+              <MenuItem
+                className={pageStyles.dangerMenuItem}
+                icon={<SignOutRegular />}
+                onClick={() => void handleLogout()}
+              >
                 Sair
               </MenuItem>
             </MenuList>

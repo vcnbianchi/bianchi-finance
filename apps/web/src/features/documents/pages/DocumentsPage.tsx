@@ -1,6 +1,4 @@
 import {
-  DEFAULT_LOCALE,
-  DEFAULT_TIMEZONE,
   IMPORT_BATCH_STATUS_LABELS,
   IMPORTED_DOCUMENT_TYPES,
   IMPORTED_DOCUMENT_TYPE_LABELS,
@@ -33,6 +31,7 @@ import {
 } from '@fluentui/react-icons';
 import { type ChangeEvent, type FormEvent, useMemo, useRef, useState } from 'react';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { formatDateTimeBrt } from '../../../shared/model/financeMetadata.js';
 import { useAppToast } from '../../../shared/providers/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import {
@@ -66,18 +65,6 @@ const EMPTY_DOCUMENTS: ImportedDocumentDto[] = [];
 const EMPTY_BATCHES: ImportBatchSummaryDto[] = [];
 const EMPTY_ACCOUNTS: FinancialAccountDto[] = [];
 const EMPTY_CARDS: CreditCardDto[] = [];
-
-const BRT_DATETIME_FORMATTER = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-  timeZone: DEFAULT_TIMEZONE,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
-
-function formatUploadedAt(isoTimestamp: string): string {
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) return isoTimestamp;
-  return BRT_DATETIME_FORMATTER.format(parsed);
-}
 
 const useStyles = makeStyles({
   uploadForm: {
@@ -502,7 +489,7 @@ export function DocumentsPage() {
                       ) : null}
                     </div>
                     <span className={pageStyles.rowMeta}>
-                      {formatFileSizeBr(doc.sizeBytes)} • Enviado em {formatUploadedAt(doc.createdAt)}
+                      {formatFileSizeBr(doc.sizeBytes)} • Enviado em {formatDateTimeBrt(doc.createdAt)}
                     </span>
                   </div>
                 </div>
@@ -570,7 +557,7 @@ export function DocumentsPage() {
                     ) : null}
                   </div>
                   <span className={pageStyles.rowMeta}>
-                    {batch.totalItemsCount} lançamento(s) • Criado em {formatUploadedAt(batch.createdAt)}
+                    {batch.totalItemsCount} lançamento(s) • Criado em {formatDateTimeBrt(batch.createdAt)}
                   </span>
                 </div>
               </div>

@@ -81,9 +81,13 @@ export function useOpenImportBatchMutation() {
 }
 
 export function useUpdateImportBatchItemMutation() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ batchId, itemId, patch }: { batchId: string; itemId: string; patch: UpdateImportBatchItemInput }) =>
       updateImportBatchItem(batchId, itemId, patch),
+    onSuccess: async () => {
+      await invalidateAfterDocumentMutation(queryClient);
+    },
   });
 }
 

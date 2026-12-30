@@ -1,4 +1,4 @@
-import { PASSWORD_MIN_LENGTH } from '@bianchi-finance/shared';
+import { PASSWORD_MIN_LENGTH, resetPasswordBodySchema } from '@bianchi-finance/shared';
 import { Button, Input, Link, MessageBar, MessageBarBody } from '@fluentui/react-components';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
@@ -10,13 +10,8 @@ import { resetPasswordWithToken } from '../api/authApi.js';
 import { useAuthCardStyles } from '../components/authCardStyles.js';
 import { useAuthSession } from '../hooks/AuthSessionProvider.js';
 
-const resetPasswordFormSchema = z
-  .object({
-    token: z.string().trim().min(1, 'Informe o código de redefinição.').max(256),
-    newPassword: z
-      .string()
-      .min(PASSWORD_MIN_LENGTH, `A senha deve ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`)
-      .max(128),
+const resetPasswordFormSchema = resetPasswordBodySchema
+  .extend({
     confirmPassword: z.string().min(1, 'Confirme sua nova senha.'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {

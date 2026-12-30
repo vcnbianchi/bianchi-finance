@@ -282,6 +282,20 @@ const WEB_CROSS_FEATURE_INTERNAL_PATTERNS = {
   message: 'Cross-feature imports must go through the target feature public index.ts only (ADR-0014).',
 };
 
+const WEB_CROSS_FEATURE_ROUTES_PATTERNS = {
+  group: ALL_WEB_FEATURES.flatMap((feat) => [
+    `../${feat}/routes`,
+    `../${feat}/routes.*`,
+    `../../${feat}/routes`,
+    `../../${feat}/routes.*`,
+    `../../../${feat}/routes`,
+    `../../../${feat}/routes.*`,
+    `**/features/${feat}/routes`,
+    `**/features/${feat}/routes.*`,
+  ]),
+  message: 'Feature routes.ts entrypoints are reserved exclusively for app/router.tsx lazy loading (ADR-0014).',
+};
+
 /**
  * @param {string} featureName
  */
@@ -311,6 +325,7 @@ const perWebFeatureDagConfigs = ALL_WEB_FEATURES.map((featureName) => {
     WEB_FORBIDDEN_IMPORTS,
     WEB_FEATURE_FORBIDDEN_APP,
     WEB_CROSS_FEATURE_INTERNAL_PATTERNS,
+    WEB_CROSS_FEATURE_ROUTES_PATTERNS,
     ...(dagRule ? [dagRule] : []),
   ];
 
@@ -374,9 +389,9 @@ export default defineConfig(
     files: ['apps/web/src/shared/**/*.{ts,tsx}'],
     rules: restrictImports([WEB_FORBIDDEN_IMPORTS, WEB_SHARED_FORBIDDEN_LAYERS]),
   },
-  // Frontend app composition root boundary (public feature index.ts only — ADR-0014)
+  // Frontend app composition root & entry boundary (public feature index.ts / routes.ts only — ADR-0014)
   {
-    files: ['apps/web/src/app/**/*.{ts,tsx}'],
+    files: ['apps/web/src/app/**/*.{ts,tsx}', 'apps/web/src/main.tsx'],
     rules: restrictImports([WEB_FORBIDDEN_IMPORTS, WEB_CROSS_FEATURE_INTERNAL_PATTERNS]),
   },
   // Frontend 11 feature modules — public index.ts + acyclic DAG + no app imports (ADR-0014)

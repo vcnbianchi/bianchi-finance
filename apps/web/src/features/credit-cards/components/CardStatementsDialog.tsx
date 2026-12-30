@@ -19,7 +19,11 @@ import { DismissRegular, OpenRegular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
-import { STATEMENT_STATUS_LABELS, TRANSACTION_TYPE_META } from '../../../shared/model/financeMetadata.js';
+import {
+  STATEMENT_STATUS_LABELS,
+  STATEMENT_STATUS_TONES,
+  TRANSACTION_TYPE_META,
+} from '../../../shared/model/financeMetadata.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { InstallmentBadgeButton, LoadingState, StatusBadge } from '../../../shared/ui/index.js';
 import { useCardStatementsQuery, useStatementTransactionsQuery } from '../hooks/useCreditCards.js';
@@ -183,9 +187,7 @@ export function CardStatementsDialog({ card, onClose }: CardStatementsDialogProp
                           >
                             {isExpanded ? 'Ocultar' : 'Lançamentos'}
                           </Button>
-                          <StatusBadge
-                            tone={stmt.status === 'open' ? 'brand' : stmt.status === 'paid' ? 'success' : 'neutral'}
-                          >
+                          <StatusBadge tone={STATEMENT_STATUS_TONES[stmt.status]}>
                             {STATEMENT_STATUS_LABELS[stmt.status]}
                           </StatusBadge>
                         </div>

@@ -1,7 +1,7 @@
 import { CARD_BRAND_LABELS, formatCentsBrl, formatIsoDateBr, type DashboardResponse } from '@bianchi-finance/shared';
 import { Button, makeStyles, tokens } from '@fluentui/react-components';
 import { PaymentFilled } from '@fluentui/react-icons';
-import { STATEMENT_STATUS_LABELS } from '../../../shared/model/financeMetadata.js';
+import { STATEMENT_STATUS_LABELS, STATEMENT_STATUS_TONES } from '../../../shared/model/financeMetadata.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { CardBrandLogo, EmptyState, SectionCard, StatusBadge } from '../../../shared/ui/index.js';
 
@@ -85,7 +85,7 @@ export function DashboardStatementsSection({
               </div>
               <div className={styles.statementRight}>
                 <span className={styles.rowAmount}>{formatCentsBrl(stmt.remainingBalanceCents)}</span>
-                <StatusBadge tone={stmt.status === 'open' ? 'brand' : stmt.status === 'paid' ? 'success' : 'neutral'}>
+                <StatusBadge tone={STATEMENT_STATUS_TONES[stmt.status]}>
                   {STATEMENT_STATUS_LABELS[stmt.status]}
                 </StatusBadge>
               </div>

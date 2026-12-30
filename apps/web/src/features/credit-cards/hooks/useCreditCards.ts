@@ -1,6 +1,6 @@
 import type { CreateCardBodyInput, StatementDto, UpdateCardBodyInput } from '@bianchi-finance/shared';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { invalidateAfterCardMutation, queryKeys } from '../../../shared/api/index.js';
 import {
   STATEMENT_TRANSACTIONS_PAGE_SIZE,
@@ -41,6 +41,8 @@ export function useStatementTransactionsQuery(creditCardId: string | null, state
   });
 }
 
+const EMPTY_STATEMENTS: StatementDto[] = [];
+
 export function useStatementsByCards(cardIds: readonly string[]) {
   const queries = useQueries({
     queries: cardIds.map((cardId) => ({
@@ -49,12 +51,27 @@ export function useStatementsByCards(cardIds: readonly string[]) {
     })),
   });
 
+  const previousRef = useRef<Record<string, StatementDto[]>>({});
+
   const statementsByCard = useMemo(() => {
-    const record: Record<string, StatementDto[]> = {};
+    const prev = previousRef.current;
+    const prevKeys = Object.keys(prev);
+    let unchanged = prevKeys.length === cardIds.length;
+
+    const next: Record<string, StatementDto[]> = {};
     cardIds.forEach((cardId, idx) => {
-      record[cardId] = queries[idx]?.data ?? [];
+      const list = queries[idx]?.data ?? EMPTY_STATEMENTS;
+      next[cardId] = list;
+      if (unchanged && prev[cardId] !== list) {
+        unchanged = false;
+      }
     });
-    return record;
+
+    if (unchanged) {
+      return prev;
+    }
+    previousRef.current = next;
+    return next;
   }, [cardIds, queries]);
 
   const isPending = queries.some((q) => q.isPending);

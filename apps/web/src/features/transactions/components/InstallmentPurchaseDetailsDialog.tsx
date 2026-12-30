@@ -17,7 +17,7 @@ import {
 import { DeleteRegular, DismissRegular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
-import { STATEMENT_STATUS_LABELS } from '../../../shared/model/financeMetadata.js';
+import { STATEMENT_STATUS_LABELS, STATEMENT_STATUS_TONES } from '../../../shared/model/financeMetadata.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { LoadingState, StatusBadge } from '../../../shared/ui/index.js';
 import { useDeleteInstallmentPurchaseMutation, useInstallmentPurchaseDetailQuery } from '../hooks/useTransactions.js';
@@ -205,15 +205,7 @@ export function InstallmentPurchaseDetailsDialog({
 
                           <div className={styles.installmentRight}>
                             <span className={pageStyles.rowTitle}>{formatCentsBrl(item.amountCents)}</span>
-                            <StatusBadge
-                              tone={
-                                item.statementStatus === 'open'
-                                  ? 'brand'
-                                  : item.statementStatus === 'paid'
-                                    ? 'success'
-                                    : 'neutral'
-                              }
-                            >
+                            <StatusBadge tone={STATEMENT_STATUS_TONES[item.statementStatus]}>
                               {STATEMENT_STATUS_LABELS[item.statementStatus]}
                             </StatusBadge>
                           </div>

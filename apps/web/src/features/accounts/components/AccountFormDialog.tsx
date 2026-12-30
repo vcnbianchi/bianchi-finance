@@ -318,6 +318,7 @@ export function AccountFormDialog({ open, editingAccount, onClose }: AccountForm
                   <Field label="Saldo inicial (BRL)">
                     <CurrencyInput
                       className={sharedStyles.fullWidthControl}
+                      allowNegative
                       cents={field.value}
                       onCentsChange={field.onChange}
                     />

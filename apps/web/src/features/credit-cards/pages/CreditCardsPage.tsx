@@ -14,7 +14,11 @@ import {
 import { AddRegular, ArchiveRegular, EditRegular, MoreVerticalRegular, ReceiptRegular } from '@fluentui/react-icons';
 import { useMemo, useState } from 'react';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
-import { STATEMENT_STATUS_LABELS, selectCurrentOpenStatement } from '../../../shared/model/financeMetadata.js';
+import {
+  STATEMENT_STATUS_LABELS,
+  STATEMENT_STATUS_TONES,
+  selectCurrentOpenStatement,
+} from '../../../shared/model/financeMetadata.js';
 import { useAppToast } from '../../../shared/providers/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import {
@@ -198,15 +202,7 @@ export function CreditCardsPage() {
                       {formatIsoDateBr(currentStatement.dueDate)}) · Em aberto:{' '}
                       {formatCentsBrl(currentStatement.remainingBalanceCents)}
                     </span>
-                    <StatusBadge
-                      tone={
-                        currentStatement.status === 'open'
-                          ? 'brand'
-                          : currentStatement.status === 'paid'
-                            ? 'success'
-                            : 'neutral'
-                      }
-                    >
+                    <StatusBadge tone={STATEMENT_STATUS_TONES[currentStatement.status]}>
                       {STATEMENT_STATUS_LABELS[currentStatement.status]}
                     </StatusBadge>
                   </div>

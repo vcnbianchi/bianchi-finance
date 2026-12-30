@@ -22,6 +22,7 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { formatDateTimeBrt } from '../../../shared/model/financeMetadata.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { LoadingState } from '../../../shared/ui/index.js';
 import { useSharedAuditEntriesQuery } from '../hooks/useSharing.js';
@@ -67,12 +68,6 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     gap: '3px',
   },
-});
-
-const BRT_DATETIME_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo',
-  dateStyle: 'short',
-  timeStyle: 'short',
 });
 
 function formatStatusLabel(status: string | null | undefined): string {
@@ -131,7 +126,7 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                           <div className={styles.entryHeader}>
                             <span className={styles.entryTitle}>{AUDIT_ACTION_LABELS[entry.action]}</span>
                             <span className={styles.entryMeta}>
-                              {entry.actorDisplayName} • {BRT_DATETIME_FORMATTER.format(new Date(entry.createdAt))}
+                              {entry.actorDisplayName} • {formatDateTimeBrt(entry.createdAt)}
                             </span>
                           </div>
 

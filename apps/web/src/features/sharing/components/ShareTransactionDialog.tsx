@@ -6,12 +6,8 @@ import {
   VISIBILITY_SCOPES,
   VISIBILITY_SCOPE_LABELS,
   calculateEqualSplitCents,
-  calculatePercentageSplitCents,
   formatCentsBrl,
   formatCentsForInput,
-  parseBrlInputToCents,
-  parsePercentToBps,
-  validateExactSplitSum,
   type InvitableParticipantRole,
   type SplitRule,
   type TransactionDto,
@@ -36,12 +32,13 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { AddRegular, DeleteRegular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
 import { useIdempotencyKey } from '../../../shared/hooks/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { useShareTransactionMutation } from '../hooks/useSharing.js';
+import { computeSplitShares } from '../model/splitCalculation.js';
 
 const useStyles = makeStyles({
   participantCard: {
@@ -98,6 +95,7 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
   const shareMutation = useShareTransactionMutation();
   const idempotency = useIdempotencyKey();
   const [serverError, setServerError] = useState<string | null>(null);
+  const initializedTxIdRef = useRef<string | null>(null);
 
   const { control, handleSubmit, reset, watch, setValue } = useForm<ShareFormValues>({
     defaultValues: {
@@ -127,8 +125,14 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
   const isAmountTooSmall = transaction !== null && transaction.amountCents < 2;
 
   useEffect(() => {
+    if (!transaction) {
+      initializedTxIdRef.current = null;
+      return;
+    }
+    if (initializedTxIdRef.current === transaction.id) return;
+    initializedTxIdRef.current = transaction.id;
+
     idempotency.reset();
-    if (!transaction) return;
 
     if (transaction.amountCents < 2) {
       reset({
@@ -176,45 +180,14 @@ export function ShareTransactionDialog({ transaction, onClose, onShared }: Share
     if (!transaction || isAmountTooSmall || watchedParticipants.length === 0) {
       return { valid: false, cents: [] as number[], bps: [] as (number | null)[], diffCents: 0 };
     }
-    const total = transaction.amountCents;
-
-    if (splitRule === 'equal') {
-      try {
-        const cents = calculateEqualSplitCents(total, totalCount, safeRemainderIndex);
-        return { valid: true, cents, bps: cents.map(() => null), diffCents: 0 };
-      } catch {
-        return { valid: false, cents: [], bps: [], diffCents: total };
-      }
-    }
-
-    if (splitRule === 'fixed_amount') {
-      const parsedOwner = parseBrlInputToCents(ownerFixedInput);
-      const parsedParts = watchedParticipants.map((p) => parseBrlInputToCents(p.fixedAmountInput));
-      if (parsedOwner === null || parsedParts.some((c) => c === null)) {
-        return { valid: false, cents: [], bps: [], diffCents: total };
-      }
-      const cents = [parsedOwner, ...(parsedParts as number[])];
-      const sum = cents.reduce((a, b) => a + b, 0);
-      return {
-        valid: validateExactSplitSum(total, cents),
-        cents,
-        bps: cents.map(() => null),
-        diffCents: total - sum,
-      };
-    }
-
-    const ownerBps = parsePercentToBps(ownerPercentInput);
-    const partBps = watchedParticipants.map((p) => parsePercentToBps(p.percentInput));
-    if (ownerBps === null || partBps.some((b) => b === null)) {
-      return { valid: false, cents: [], bps: [], diffCents: total };
-    }
-    const allBps = [ownerBps, ...(partBps as number[])];
-    try {
-      const cents = calculatePercentageSplitCents(total, allBps, safeRemainderIndex);
-      return { valid: true, cents, bps: allBps, diffCents: 0 };
-    } catch {
-      return { valid: false, cents: [], bps: allBps, diffCents: total };
-    }
+    return computeSplitShares({
+      totalAmountCents: transaction.amountCents,
+      splitRule,
+      participantCount: totalCount,
+      remainderIndex: safeRemainderIndex,
+      fixedAmountInputs: [ownerFixedInput, ...watchedParticipants.map((p) => p.fixedAmountInput)],
+      percentInputs: [ownerPercentInput, ...watchedParticipants.map((p) => p.percentInput)],
+    });
   }, [
     transaction,
     isAmountTooSmall,

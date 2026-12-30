@@ -2,13 +2,9 @@ import {
   PARTICIPANT_ROLE_LABELS,
   SPLIT_RULES,
   SPLIT_RULE_LABELS,
-  calculateEqualSplitCents,
-  calculatePercentageSplitCents,
   formatCentsBrl,
   formatCentsForInput,
   parseBrlInputToCents,
-  parsePercentToBps,
-  validateExactSplitSum,
   type SharedTransactionFullParticipantViewDto,
   type SharedTransactionOwnerViewDto,
   type SplitRule,
@@ -31,11 +27,12 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { useUpdateSharedFieldsMutation } from '../hooks/useSharing.js';
+import { computeSplitShares } from '../model/splitCalculation.js';
 
 export type EditableSharedTransaction = SharedTransactionOwnerViewDto | SharedTransactionFullParticipantViewDto;
 
@@ -71,6 +68,7 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
   const updateSharedMutation = useUpdateSharedFieldsMutation();
   const [splitDirty, setSplitDirty] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const initializedTargetIdRef = useRef<string | null>(null);
 
   const isOwner = target?.viewerRole === 'owner';
 
@@ -92,7 +90,12 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
   const percentInputs = watch('percentInputs');
 
   useEffect(() => {
-    if (!target) return;
+    if (!target) {
+      initializedTargetIdRef.current = null;
+      return;
+    }
+    if (initializedTargetIdRef.current === target.id) return;
+    initializedTargetIdRef.current = target.id;
     const fixed: Record<string, string> = {};
     const percents: Record<string, string> = {};
     const count = Math.max(1, target.participants.length);
@@ -130,51 +133,14 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
     if (!target || effectiveTotalCents <= 0) {
       return { valid: false, cents: [] as number[], bps: [] as (number | null)[], diffCents: 0 };
     }
-    const total = effectiveTotalCents;
-    const count = target.participants.length;
-    if (count === 1) {
-      return { valid: true, cents: [total], bps: [null], diffCents: 0 };
-    }
-    const safeRemainder = remainderIndex < count ? remainderIndex : 0;
-
-    if (splitRule === 'equal') {
-      if (total < count) {
-        return { valid: false, cents: [], bps: [], diffCents: total };
-      }
-      try {
-        const cents = calculateEqualSplitCents(total, count, safeRemainder);
-        return { valid: true, cents, bps: cents.map(() => null), diffCents: 0 };
-      } catch {
-        return { valid: false, cents: [], bps: [], diffCents: total };
-      }
-    }
-
-    if (splitRule === 'fixed_amount') {
-      const parsed = target.participants.map((p) => parseBrlInputToCents(fixedInputs[p.shareId] ?? ''));
-      if (parsed.some((c) => c === null)) {
-        return { valid: false, cents: [], bps: [], diffCents: total };
-      }
-      const cents = parsed as number[];
-      const sum = cents.reduce((a, b) => a + b, 0);
-      return {
-        valid: validateExactSplitSum(total, cents),
-        cents,
-        bps: cents.map(() => null),
-        diffCents: total - sum,
-      };
-    }
-
-    const parsedBps = target.participants.map((p) => parsePercentToBps(percentInputs[p.shareId] ?? ''));
-    if (parsedBps.some((b) => b === null)) {
-      return { valid: false, cents: [], bps: [], diffCents: total };
-    }
-    const allBps = parsedBps as number[];
-    try {
-      const cents = calculatePercentageSplitCents(total, allBps, safeRemainder);
-      return { valid: true, cents, bps: allBps, diffCents: 0 };
-    } catch {
-      return { valid: false, cents: [], bps: allBps, diffCents: total };
-    }
+    return computeSplitShares({
+      totalAmountCents: effectiveTotalCents,
+      splitRule,
+      participantCount: target.participants.length,
+      remainderIndex,
+      fixedAmountInputs: target.participants.map((p) => fixedInputs[p.shareId] ?? ''),
+      percentInputs: target.participants.map((p) => percentInputs[p.shareId] ?? ''),
+    });
   }, [target, effectiveTotalCents, splitRule, remainderIndex, fixedInputs, percentInputs]);
 
   const hasAcceptedOthers = useMemo(() => {

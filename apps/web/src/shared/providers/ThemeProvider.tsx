@@ -6,6 +6,7 @@ import {
   type Theme,
 } from '@fluentui/react-components';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -59,13 +60,6 @@ function readStoredPreference(): ThemePreference {
   return 'system';
 }
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return 'light';
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 export interface ThemeContextValue {
   preference: ThemePreference;
   resolvedTheme: ResolvedTheme;
@@ -76,21 +70,8 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    setSystemTheme(media.matches ? 'dark' : 'light');
-
-    const handleChange = (event: MediaQueryListEvent) => {
-      setSystemTheme(event.matches ? 'dark' : 'light');
-    };
-    media.addEventListener('change', handleChange);
-    return () => media.removeEventListener('change', handleChange);
-  }, []);
+  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const systemTheme: ResolvedTheme = prefersDark ? 'dark' : 'light';
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);

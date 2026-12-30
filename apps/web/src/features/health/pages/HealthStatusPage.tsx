@@ -1,8 +1,7 @@
 import { Button, makeStyles, tokens } from '@fluentui/react-components';
-import { ArrowClockwiseRegular, WeatherMoonRegular, WeatherSunnyRegular } from '@fluentui/react-icons';
-import { useThemePreference } from '../../../shared/providers/index.js';
+import { ArrowClockwiseRegular } from '@fluentui/react-icons';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
-import { BianchiFinanceLogo, SectionCard, StatusBadge } from '../../../shared/ui/index.js';
+import { PublicHeaderBar, SectionCard, StatusBadge } from '../../../shared/ui/index.js';
 import { useHealthStatusQuery } from '../hooks/useHealthStatusQuery.js';
 import { mapHealthToViewModel } from '../model/healthStatusModel.js';
 
@@ -13,18 +12,6 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground2,
     display: 'flex',
     flexDirection: 'column',
-  },
-  topBar: {
-    height: '56px',
-    width: '100%',
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: tokens.spacingHorizontalXL,
-    paddingRight: tokens.spacingHorizontalXL,
-    flexShrink: 0,
   },
   main: {
     width: '100%',
@@ -75,7 +62,6 @@ const useStyles = makeStyles({
 export function HealthStatusPage() {
   const sharedStyles = usePageStyles();
   const styles = useStyles();
-  const { resolvedTheme, setPreference } = useThemePreference();
   const healthQuery = useHealthStatusQuery();
 
   const vm = mapHealthToViewModel(
@@ -86,15 +72,7 @@ export function HealthStatusPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.topBar}>
-        <BianchiFinanceLogo variant={resolvedTheme} layout="compact" markSize={28} />
-        <Button
-          appearance="subtle"
-          icon={resolvedTheme === 'dark' ? <WeatherSunnyRegular /> : <WeatherMoonRegular />}
-          aria-label={resolvedTheme === 'dark' ? 'Alternar para tema claro' : 'Alternar para tema escuro'}
-          onClick={() => setPreference(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        />
-      </header>
+      <PublicHeaderBar />
 
       <main className={styles.main}>
         <div className={styles.column}>

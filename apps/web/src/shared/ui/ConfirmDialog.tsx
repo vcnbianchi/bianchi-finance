@@ -15,6 +15,8 @@ import {
 import { DismissRegular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 
+import { usePageStyles } from '../styles/pageStyles.js';
+
 const useStyles = makeStyles({
   surface: {
     maxWidth: '480px',
@@ -28,19 +30,6 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
     paddingTop: tokens.spacingVerticalXS,
-  },
-  dangerButton: {
-    backgroundColor: tokens.colorStatusDangerBackground3,
-    color: tokens.colorNeutralForegroundOnBrand,
-    border: 'none',
-    ':hover': {
-      backgroundColor: tokens.colorStatusDangerBackground3Hover,
-      color: tokens.colorNeutralForegroundOnBrand,
-    },
-    ':active': {
-      backgroundColor: tokens.colorStatusDangerBackground3Pressed,
-      color: tokens.colorNeutralForegroundOnBrand,
-    },
   },
 });
 
@@ -74,6 +63,7 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const styles = useStyles();
+  const pageStyles = usePageStyles();
 
   return (
     <Dialog
@@ -102,7 +92,7 @@ export function ConfirmDialog({
             </Button>
             <Button
               appearance={danger ? undefined : 'primary'}
-              className={danger ? styles.dangerButton : undefined}
+              className={danger ? pageStyles.dangerButton : undefined}
               icon={confirmIcon}
               disabled={isSubmitting}
               onClick={() => void onConfirm()}

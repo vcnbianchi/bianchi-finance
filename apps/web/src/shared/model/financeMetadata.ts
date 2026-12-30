@@ -1,4 +1,6 @@
 import {
+  DEFAULT_LOCALE,
+  DEFAULT_TIMEZONE,
   MAX_INSTALLMENTS,
   MIN_INSTALLMENTS,
   formatIsoDateBr,
@@ -8,6 +10,7 @@ import {
   type TransactionType,
   type YearMonth,
 } from '@bianchi-finance/shared';
+import type { StatusBadgeTone } from '../ui/StatusBadge.js';
 
 export const MONTH_NAMES_PT_BR = [
   'Janeiro',
@@ -34,10 +37,28 @@ export function formatMonthLabel(period: YearMonth): string {
   return `${name} de ${period.year}`;
 }
 
+const BRT_DATETIME_FORMATTER = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+  timeZone: DEFAULT_TIMEZONE,
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+export function formatDateTimeBrt(isoTimestamp: string): string {
+  const parsed = new Date(isoTimestamp);
+  if (Number.isNaN(parsed.getTime())) return isoTimestamp;
+  return BRT_DATETIME_FORMATTER.format(parsed);
+}
+
 export const STATEMENT_STATUS_LABELS: Record<StatementStatus, string> = {
   open: 'Aberta',
   closed: 'Fechada',
   paid: 'Paga',
+};
+
+export const STATEMENT_STATUS_TONES: Record<StatementStatus, StatusBadgeTone> = {
+  open: 'brand',
+  closed: 'neutral',
+  paid: 'success',
 };
 
 export interface TransactionTypeMeta {
@@ -107,14 +128,6 @@ export function hasAnyActiveFilter(filters: TransactionFilterState): boolean {
     filters.statementId ||
     filters.categoryId,
   );
-}
-
-export function getTodayIsoLocal(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 export function formatStatementLabel(stmt: StatementDto, cardName?: string): string {

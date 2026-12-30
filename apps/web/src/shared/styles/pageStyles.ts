@@ -32,16 +32,6 @@ export const usePageStyles = makeStyles({
     minHeight: '36px',
     fontWeight: tokens.fontWeightSemibold,
   },
-  listCard: {
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusLarge,
-    boxShadow: tokens.shadow4,
-    padding: tokens.spacingHorizontalXL,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalM,
-  },
   rowItem: {
     display: 'flex',
     alignItems: 'center',
@@ -132,42 +122,6 @@ export const usePageStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
     gap: tokens.spacingHorizontalM,
-  },
-  summaryCard: {
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusLarge,
-    boxShadow: tokens.shadow2,
-    padding: tokens.spacingHorizontalL,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: tokens.spacingVerticalXXS,
-  },
-  summaryLabel: {
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase200,
-    fontWeight: tokens.fontWeightSemibold,
-    lineHeight: tokens.lineHeightBase200,
-  },
-  summaryValue: {
-    fontSize: tokens.fontSizeBase500,
-    fontWeight: tokens.fontWeightSemibold,
-    lineHeight: tokens.lineHeightBase500,
-    color: tokens.colorNeutralForeground1,
-  },
-  summaryBrand: {
-    color: tokens.colorBrandForeground1,
-  },
-  summaryIncome: {
-    color: tokens.colorStatusSuccessForeground1,
-  },
-  summaryExpense: {
-    color: tokens.colorStatusDangerForeground1,
-  },
-  summaryNote: {
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase100,
-    lineHeight: tokens.lineHeightBase100,
   },
   divider: {
     width: '100%',

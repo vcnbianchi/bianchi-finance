@@ -5,7 +5,14 @@ import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSessionProvider, useAuthSession } from '../features/auth/index.js';
-import { ApiError, createAppQueryClient, notifySessionExpired, queryKeys } from '../shared/api/index.js';
+import {
+  ApiError,
+  createAppQueryClient,
+  getMemoryCsrfToken,
+  notifySessionExpired,
+  queryKeys,
+  setMemoryCsrfToken,
+} from '../shared/api/index.js';
 import { ThemeProvider, ToastProvider } from '../shared/providers/index.js';
 import { NotFoundPage } from './layouts/NotFoundPage.js';
 import { PublicOnly, RequireAuth } from './layouts/RouteGuards.js';
@@ -30,12 +37,13 @@ function FakeLoginScreen() {
   );
 }
 
-function renderTestRouter(initialEntries: string[], user: { id: string; name: string; email: string } | null) {
+function renderTestRouter(initialEntries: string[], initialUser: { id: string; name: string; email: string } | null) {
+  let currentUser = initialUser;
   const queryClient = createAppQueryClient();
   const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     if (url === '/auth/me') {
-      if (!user) {
+      if (!currentUser) {
         return Promise.resolve(
           new Response(JSON.stringify({ error: 'Auth required', code: 'AUTH_REQUIRED', requestId: 'r1' }), {
             status: 401,
@@ -44,7 +52,7 @@ function renderTestRouter(initialEntries: string[], user: { id: string; name: st
         );
       }
       return Promise.resolve(
-        new Response(JSON.stringify({ user }), {
+        new Response(JSON.stringify({ user: currentUser }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         }),
@@ -93,7 +101,13 @@ function renderTestRouter(initialEntries: string[], user: { id: string; name: st
     </ThemeProvider>,
   );
 
-  return { queryClient, router };
+  return {
+    queryClient,
+    router,
+    setServerUser(next: { id: string; name: string; email: string } | null) {
+      currentUser = next;
+    },
+  };
 }
 
 const VALID_TEST_USER = {
@@ -128,12 +142,15 @@ describe('RouteGuards, 404, and session expiration isolation (ADR-0014)', () => 
     expect(await screen.findByRole('heading', { name: 'Página não encontrada' })).toBeInTheDocument();
   });
 
-  it('clears cached server data and redirects to /login when session expires', async () => {
+  it('clears cached queries, mutationCache, and CSRF token when session expires via 401 event', async () => {
     const { queryClient } = renderTestRouter(['/transactions'], VALID_TEST_USER);
     expect(await screen.findByRole('heading', { name: 'Lista de Transações' })).toBeInTheDocument();
 
+    setMemoryCsrfToken('csrf-sensitive-token');
     queryClient.setQueryData(queryKeys.accounts.all, [{ id: 'acc-1', name: 'Conta Privada' }]);
+    queryClient.getMutationCache().build(queryClient, { mutationFn: async () => 'secret-result' });
     expect(queryClient.getQueryData(queryKeys.accounts.all)).toBeDefined();
+    expect(queryClient.getMutationCache().getAll().length).toBeGreaterThan(0);
 
     act(() => {
       notifySessionExpired(
@@ -149,6 +166,27 @@ describe('RouteGuards, 404, and session expiration isolation (ADR-0014)', () => 
       expect(screen.getByRole('heading', { name: 'Tela de Login' })).toBeInTheDocument();
     });
     expect(queryClient.getQueryData(queryKeys.accounts.all)).toBeUndefined();
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
+    expect(getMemoryCsrfToken()).toBeNull();
+  });
+
+  it('clears financial cache and CSRF token when a background /auth/me refetch discovers session expiration', async () => {
+    const { queryClient, setServerUser } = renderTestRouter(['/transactions'], VALID_TEST_USER);
+    expect(await screen.findByRole('heading', { name: 'Lista de Transações' })).toBeInTheDocument();
+
+    setMemoryCsrfToken('csrf-active-session');
+    queryClient.setQueryData(queryKeys.accounts.all, [{ id: 'acc-1', name: 'Conta Privada' }]);
+
+    setServerUser(null);
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.auth.me() });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Tela de Login' })).toBeInTheDocument();
+    });
+    expect(queryClient.getQueryData(queryKeys.accounts.all)).toBeUndefined();
+    expect(getMemoryCsrfToken()).toBeNull();
   });
 
   it('redirects from /login to originally requested route after setAuthenticatedSession', async () => {

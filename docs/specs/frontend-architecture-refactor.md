@@ -12,8 +12,8 @@
 Reestruturar completamente `apps/web` de forma incremental (in-place por fatias verticais) resolvendo tanto a dívida arquitetural quanto a evolução visual/ergonômica sobre **Fluent UI v9**:
 
 1. **Arquitetura modular por feature (`app/` + `shared/` + `features/*`)** com 11 features espelhando os domínios de `packages/shared/src/contracts/` e eliminando definitivamente os nomes obsoletos `ledgerClient` e `ledgerPageStyles` (`ADR-0007` / [GLOSSARY.md](../GLOSSARY.md)).
-2. **Guardrails mecânicos no `eslint.config.mjs`**: bloqueio estático de imports de `shared/` para `features/` ou `app/`, proibição de imports internos entre features (somente `index.ts` público) e **DAG acíclico explícito** entre features.
-3. **Estado de servidor centralizado com TanStack Query v5 (`@tanstack/react-query`)**: sem Redux/Zustand; fábrica central de `queryKeys`, invalidação cruzada explícita entre telas, `staleTime: 30_000`, `refetchOnWindowFocus: true`, `retry` inteligente (`0` em `4xx`/`ApiContractError`, `1` em rede/`5xx`), `queryClient.clear()` no logout/exclusão/`401` e auto-invalidação em `409 VERSION_CONFLICT` (`ADR-0013`).
+2. **Guardrails mecânicos no `eslint.config.mjs`**: bloqueio estático de imports de `shared/` para `features/` ou `app/`, proibição de imports internos entre features (somente `index.ts` público; `routes.ts` reservado exclusivamente para lazy-loading em `app/router.tsx`) e **DAG acíclico explícito** entre features.
+3. **Estado de servidor centralizado com TanStack Query v5 (`@tanstack/react-query`)**: sem Redux/Zustand; fábrica central de `queryKeys`, invalidação cruzada explícita entre telas, `staleTime: 30_000` (`staleTime: 0` nas queries colaborativas de `sharing`), `refetchOnWindowFocus: true`, `retry` inteligente (`0` em `4xx`/`ApiContractError`, `1` em rede/`5xx`), limpeza imediata das queries financeiras + `mutationCache` + CSRF no logout/exclusão/`401` (incluindo expiração detectada no refetch de `/auth/me`) e auto-invalidação em `409 VERSION_CONFLICT` (`ADR-0013`).
 4. **Eliminação completa do prop-drilling de `csrfToken`**: o cliente HTTP centraliza a leitura do cookie `bf_csrf` com fallback em memória atualizado no login e limpo no logout/expiração.
 5. **Roteamento de verdade com React Router v7 (`createBrowserRouter`) + Code-Splitting**: layouts aninhados (`AppShell` e `AuthLayout`), guards declarativos (`RequireAuth` preservando destino + `PublicOnly`), rota pública `/health`, página `404` amigável, `React.lazy` + `Suspense` por rota, `<NavLink>` acessível na sidebar (atualizando `navigateSidebar` em `e2e/helpers.ts`), e sincronização na URL (*search params*) para período do Dashboard (`?year=&month=`), filtros/paginação em Transações (`/transactions`) e aba ativa em Configurações (`/settings?tab=`).
 6. **Formulários declarativos com React Hook Form + `@hookform/resolvers` (Zod v4)**: reutilizando schemas de `@bianchi-finance/shared` (`ADR-0011`), com wrappers Fluent UI (`CurrencyInput`, `FormField`) e hook centralizado `useIdempotencyKey` (`ADR-0013`).
@@ -28,17 +28,17 @@ Reestruturar completamente `apps/web` de forma incremental (in-place por fatias 
 apps/web/src/
 ├── main.tsx                         # Bootstrap (ThemeProvider + QueryClientProvider + RootErrorBoundary + App)
 ├── app/
-│   ├── App.tsx                      # RouterProvider + SessionBridge + Toaster global
-│   ├── router.tsx                   # createBrowserRouter com lazy routes, guards e RouteErrorBoundary
-│   ├── providers/
-│   │   ├── ThemeProvider.tsx        # Tema customizado Finance Emerald (Light / Dark / System)
-│   │   └── ToastProvider.tsx        # Toaster Fluent UI + hook useAppToast
+│   ├── App.tsx                      # Providers + RouterProvider + RootErrorBoundary
+│   ├── router.tsx                   # createBrowserRouter com lazy routes (`features/*/routes.ts`), guards e RouteErrorFallback
 │   └── layouts/
 │       ├── AppShell.tsx             # TopBar + Sidebar responsiva (Drawer mobile) + NavLink + badge sharing + Menu perfil/tema
-│       ├── AuthLayout.tsx           # Layout centrado com logo Fluent Cube oficial e seletor de tema
+│       ├── AuthLayout.tsx           # Layout centrado com PublicHeaderBar (logo Fluent Cube oficial e seletor de tema)
 │       ├── RouteGuards.tsx          # RequireAuth, PublicOnly
 │       └── NotFoundPage.tsx         # Página 404 amigável
 ├── shared/
+│   ├── providers/
+│   │   ├── ThemeProvider.tsx        # Tema customizado Finance Emerald (Light / Dark / System)
+│   │   └── ToastProvider.tsx        # Toaster Fluent UI + hook useAppToast
 │   ├── api/
 │   │   ├── apiError.ts              # ApiError, ApiContractError, resolveApiErrorMessage, eventos de sessão expirada
 │   │   ├── csrfSession.ts           # Fallback em memória + leitura de cookie bf_csrf
@@ -88,7 +88,7 @@ apps/web/src/
      - `auth`: `[]`
      - `health`: `[]`
      - `support`: `[]`
-     - `dashboard`: `[]`
+     - `dashboard`: `['auth']`
      - `accounts`: `[]`
      - `credit-cards`: `[]`
      - `categories`: `[]`
@@ -96,7 +96,7 @@ apps/web/src/
      - `settings`: `['auth', 'accounts', 'credit-cards', 'categories']`
      - `transactions`: `['accounts', 'credit-cards', 'categories', 'sharing']`
      - `documents`: `['accounts', 'credit-cards', 'categories', 'transactions']`
-3. **`apps/web/src/app/**`**: composition root — pode importar de `shared/**` e do `index.ts` público de qualquer feature (nunca arquivos internos de features).
+3. **`apps/web/src/app/**` e `apps/web/src/main.tsx`**: composition root — pode importar de `shared/**`, do `index.ts` público e do `routes.ts` (exclusivo para lazy loading de páginas) de qualquer feature, nunca arquivos internos de features. Features não podem importar `routes.ts` de outras features.
 
 ---
 

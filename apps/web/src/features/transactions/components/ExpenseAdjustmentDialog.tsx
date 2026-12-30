@@ -31,13 +31,35 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
 import { useIdempotencyKey } from '../../../shared/hooks/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { FormField } from '../../../shared/ui/index.js';
 import { useCreateExpenseAdjustmentMutation, useExpenseAdjustmentsQuery } from '../hooks/useTransactions.js';
+
+type AdjustmentDestination =
+  { kind: 'original' } | { kind: 'account'; id: string } | { kind: 'card'; id: string } | { kind: 'none' };
+
+function serializeAdjustmentDestination(dest: AdjustmentDestination): string {
+  if (dest.kind === 'original') return 'original';
+  if (dest.kind === 'none') return '';
+  return `${dest.kind}:${dest.id}`;
+}
+
+function parseAdjustmentDestination(raw: string): AdjustmentDestination {
+  if (raw === 'original') return { kind: 'original' };
+  const sep = raw.indexOf(':');
+  if (sep <= 0) return { kind: 'none' };
+  const kind = raw.slice(0, sep);
+  const id = raw.slice(sep + 1);
+  if (!id) return { kind: 'none' };
+  if (kind === 'account') return { kind: 'account', id };
+  if (kind === 'card') return { kind: 'card', id };
+  return { kind: 'none' };
+}
 
 const useStyles = makeStyles({
   summaryBox: {
@@ -105,6 +127,7 @@ export function ExpenseAdjustmentDialog({
   const adjustmentsQuery = useExpenseAdjustmentsQuery(transaction?.id ?? null);
   const createAdjustment = useCreateExpenseAdjustmentMutation();
   const [serverError, setServerError] = useState<string | null>(null);
+  const initializedTxIdRef = useRef<string | null>(null);
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.archivedAt), [accounts]);
   const activeCards = useMemo(() => creditCards.filter((c) => !c.archivedAt), [creditCards]);
@@ -131,8 +154,14 @@ export function ExpenseAdjustmentDialog({
   const destinationKey = watch('destinationKey');
 
   useEffect(() => {
+    if (!transaction) {
+      initializedTxIdRef.current = null;
+      return;
+    }
+    if (initializedTxIdRef.current === transaction.id) return;
+    initializedTxIdRef.current = transaction.id;
+
     idempotency.reset();
-    if (!transaction) return;
 
     const remaining =
       transaction.netAmountCents ??
@@ -165,6 +194,8 @@ export function ExpenseAdjustmentDialog({
     };
   }, [transaction, adjustments]);
 
+  const parsedDestination = useMemo(() => parseAdjustmentDestination(destinationKey), [destinationKey]);
+
   const handleKindChange = (nextKind: ExpenseAdjustmentKind) => {
     setValue('kind', nextKind);
     setServerError(null);
@@ -173,43 +204,45 @@ export function ExpenseAdjustmentDialog({
     }
     if (nextKind === 'reimbursement') {
       const defaultAcc = transaction?.financialAccountId ?? activeAccounts[0]?.id ?? '';
-      setValue('destinationKey', defaultAcc ? `account:${defaultAcc}` : '');
+      setValue(
+        'destinationKey',
+        serializeAdjustmentDestination(defaultAcc ? { kind: 'account', id: defaultAcc } : { kind: 'none' }),
+      );
     } else {
-      setValue('destinationKey', 'original');
+      setValue('destinationKey', serializeAdjustmentDestination({ kind: 'original' }));
     }
   };
 
   const destinationLabel = useMemo(() => {
-    if (destinationKey === 'original' && kind === 'refund') {
+    if (parsedDestination.kind === 'original' && kind === 'refund') {
       return transaction?.statementId ? 'Mesma fatura do cartão original' : 'Mesma conta financeira original';
     }
-    if (destinationKey.startsWith('account:')) {
-      const id = destinationKey.slice('account:'.length);
-      return `Conta: ${accounts.find((a) => a.id === id)?.name ?? 'Selecionada'}`;
+    if (parsedDestination.kind === 'account') {
+      return `Conta: ${accounts.find((a) => a.id === parsedDestination.id)?.name ?? 'Selecionada'}`;
     }
-    if (destinationKey.startsWith('card:')) {
-      const id = destinationKey.slice('card:'.length);
-      return `Cartão: ${creditCards.find((c) => c.id === id)?.name ?? 'Selecionado'}`;
+    if (parsedDestination.kind === 'card') {
+      return `Cartão: ${creditCards.find((c) => c.id === parsedDestination.id)?.name ?? 'Selecionado'}`;
     }
     return 'Selecione o destino';
-  }, [destinationKey, kind, transaction, accounts, creditCards]);
+  }, [parsedDestination, kind, transaction, accounts, creditCards]);
 
   const onSubmit = handleSubmit(async (values) => {
     if (!transaction) return;
     const parsedCents = parseBrlInputToCents(values.amountInput);
     if (parsedCents === null || parsedCents <= 0) return;
 
+    const destination = parseAdjustmentDestination(values.destinationKey);
     let financialAccountId: string | null = null;
     let creditCardId: string | null = null;
     let statementId: string | null = null;
 
-    if (values.destinationKey === 'original' && values.kind === 'refund') {
+    if (destination.kind === 'original' && values.kind === 'refund') {
       financialAccountId = transaction.financialAccountId;
       statementId = transaction.statementId;
-    } else if (values.destinationKey.startsWith('account:')) {
-      financialAccountId = values.destinationKey.slice('account:'.length);
-    } else if (values.destinationKey.startsWith('card:')) {
-      creditCardId = values.destinationKey.slice('card:'.length);
+    } else if (destination.kind === 'account') {
+      financialAccountId = destination.id;
+    } else if (destination.kind === 'card') {
+      creditCardId = destination.id;
     }
 
     if (values.kind === 'reimbursement' && !financialAccountId) {
@@ -318,13 +351,9 @@ export function ExpenseAdjustmentDialog({
                           name="amountInput"
                           control={control}
                           render={({ field }) => (
-                            <Field
-                              label="Valor (BRL)"
-                              validationMessage={errors.amountInput?.message}
-                              validationState={errors.amountInput ? 'error' : undefined}
-                            >
+                            <FormField label="Valor (BRL)" error={errors.amountInput}>
                               <Input value={field.value} onChange={(_, data) => field.onChange(data.value)} />
-                            </Field>
+                            </FormField>
                           )}
                         />
                       </div>
@@ -333,17 +362,13 @@ export function ExpenseAdjustmentDialog({
                         name="description"
                         control={control}
                         render={({ field }) => (
-                          <Field
-                            label="Descrição"
-                            validationMessage={errors.description?.message}
-                            validationState={errors.description ? 'error' : undefined}
-                          >
+                          <FormField label="Descrição" error={errors.description}>
                             <Input
                               value={field.value}
                               maxLength={200}
                               onChange={(_, data) => field.onChange(data.value)}
                             />
-                          </Field>
+                          </FormField>
                         )}
                       />
 
@@ -352,17 +377,13 @@ export function ExpenseAdjustmentDialog({
                           name="occurredOn"
                           control={control}
                           render={({ field }) => (
-                            <Field
-                              label="Data"
-                              validationMessage={errors.occurredOn?.message}
-                              validationState={errors.occurredOn ? 'error' : undefined}
-                            >
+                            <FormField label="Data" error={errors.occurredOn}>
                               <Input
                                 type="date"
                                 value={field.value}
                                 onChange={(_, data) => field.onChange(data.value)}
                               />
-                            </Field>
+                            </FormField>
                           )}
                         />
 

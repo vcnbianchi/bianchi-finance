@@ -1,9 +1,7 @@
 import {
-  MAX_INSTALLMENTS,
-  MIN_INSTALLMENTS,
   TRANSACTION_TYPES,
   formatCentsBrl,
-  splitInstallmentCents,
+  getTodayIsoBrt,
   type CategoryDto,
   type CreditCardDto,
   type FinancialAccountDto,
@@ -20,7 +18,6 @@ import {
   DialogSurface,
   DialogTitle,
   Dropdown,
-  Field,
   Input,
   MessageBar,
   MessageBarBody,
@@ -28,48 +25,33 @@ import {
   Radio,
   RadioGroup,
 } from '@fluentui/react-components';
-import {
-  CalendarRegular,
-  CheckmarkRegular,
-  DismissRegular,
-  EditRegular,
-  NumberSymbolRegular,
-} from '@fluentui/react-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { CalendarRegular, CheckmarkRegular, DismissRegular, EditRegular } from '@fluentui/react-icons';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
 import { useIdempotencyKey } from '../../../shared/hooks/index.js';
 import {
   TRANSACTION_TYPE_META,
   formatStatementLabel,
-  getTodayIsoLocal,
   includeSelectedArchived,
   selectCurrentOpenStatement,
-  validateInstallmentInputs,
 } from '../../../shared/model/financeMetadata.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
-import { CurrencyInput } from '../../../shared/ui/index.js';
-import type { TransactionWritePayload } from '../api/transactionsApi.js';
+import { CurrencyInput, FormField } from '../../../shared/ui/index.js';
 import {
   useCreateInstallmentPurchaseMutation,
   useCreateTransactionMutation,
   useUpdateTransactionMutation,
 } from '../hooks/useTransactions.js';
-
-interface TransactionFormValues {
-  type: TransactionType;
-  expenseSource: 'account' | 'card';
-  cardPaymentMode: 'single' | 'installment';
-  installmentsInput: string;
-  description: string;
-  amountCents: number;
-  occurredOn: string;
-  financialAccountId: string;
-  destinationAccountId: string;
-  creditCardId: string;
-  statementId: string;
-  categoryId: string;
-}
+import {
+  buildInstallmentPurchasePayload,
+  buildTransactionPayload,
+  createInitialTransactionFormValues,
+  transactionFormSchema,
+  type TransactionFormValues,
+} from '../model/transactionFormModel.js';
+import { InstallmentFieldsSection } from './InstallmentFieldsSection.js';
 
 export interface TransactionFormDialogProps {
   open: boolean;
@@ -81,79 +63,6 @@ export interface TransactionFormDialogProps {
   statementById: Map<string, StatementDto>;
   onClose: () => void;
   onSaved?: () => void;
-}
-
-function buildTransactionPayload(values: TransactionFormValues): TransactionWritePayload | string {
-  const description = values.description.trim();
-  if (!description) return 'Informe a descrição da transação.';
-  if (values.amountCents <= 0) return 'Informe um valor maior que R$ 0,00.';
-  if (!values.occurredOn) return 'Informe a data da transação.';
-
-  const base = {
-    description,
-    amountCents: values.amountCents,
-    occurredOn: values.occurredOn,
-  };
-
-  if (values.type === 'income') {
-    if (!values.financialAccountId) return 'Selecione a conta financeira da receita.';
-    return {
-      ...base,
-      type: 'income',
-      financialAccountId: values.financialAccountId,
-      categoryId: values.categoryId || null,
-    };
-  }
-
-  if (values.type === 'expense') {
-    if (values.expenseSource === 'account') {
-      if (!values.financialAccountId) return 'Selecione a conta financeira da despesa.';
-      return {
-        ...base,
-        type: 'expense',
-        financialAccountId: values.financialAccountId,
-        creditCardId: null,
-        statementId: null,
-        categoryId: values.categoryId || null,
-      };
-    }
-    if (!values.creditCardId) return 'Selecione o cartão de crédito da despesa.';
-    return {
-      ...base,
-      type: 'expense',
-      financialAccountId: null,
-      creditCardId: values.creditCardId,
-      statementId: null,
-      categoryId: values.categoryId || null,
-    };
-  }
-
-  if (values.type === 'transfer') {
-    if (!values.financialAccountId || !values.destinationAccountId) {
-      return 'Selecione a conta de origem e a conta de destino.';
-    }
-    if (values.financialAccountId === values.destinationAccountId) {
-      return 'A conta de destino deve ser diferente da conta de origem.';
-    }
-    return {
-      ...base,
-      type: 'transfer',
-      financialAccountId: values.financialAccountId,
-      destinationFinancialAccountId: values.destinationAccountId,
-      categoryId: null,
-    };
-  }
-
-  if (!values.financialAccountId || !values.statementId) {
-    return 'Selecione a conta pagadora e a fatura.';
-  }
-  return {
-    ...base,
-    type: 'statement_payment',
-    financialAccountId: values.financialAccountId,
-    statementId: values.statementId,
-    categoryId: null,
-  };
 }
 
 export function TransactionFormDialog({
@@ -173,10 +82,12 @@ export function TransactionFormDialog({
   const updateTx = useUpdateTransactionMutation();
   const createInstallment = useCreateInstallmentPurchaseMutation();
   const [formError, setFormError] = useState<string | null>(null);
+  const initializedKeyRef = useRef<string | null>(null);
 
   const isSaving = createTx.isPending || updateTx.isPending || createInstallment.isPending;
 
   const { control, handleSubmit, reset, watch, setValue } = useForm<TransactionFormValues>({
+    resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       type: 'expense',
       expenseSource: 'account',
@@ -184,7 +95,7 @@ export function TransactionFormDialog({
       installmentsInput: '2',
       description: '',
       amountCents: 0,
-      occurredOn: getTodayIsoLocal(),
+      occurredOn: getTodayIsoBrt(),
       financialAccountId: '',
       destinationAccountId: '',
       creditCardId: '',
@@ -240,67 +151,28 @@ export function TransactionFormDialog({
   const isEditingInstallment = Boolean(editingTx?.installmentPurchaseId);
   const canConfigureInstallments = !editingTx && formType === 'expense' && expenseSource === 'card';
   const isInstallmentMode = canConfigureInstallments && cardPaymentMode === 'installment';
-  const parsedInstallments = Number(installmentsInput);
 
-  const installmentPreviewText = useMemo(() => {
-    if (!isInstallmentMode) return null;
-    const validationError = validateInstallmentInputs(amountCents, parsedInstallments);
-    if (validationError) return validationError;
-
-    const parts = splitInstallmentCents(amountCents, parsedInstallments);
-    const first = parts[0]!;
-    const regular = parts[1]!;
-    if (first === regular) {
-      return `${parsedInstallments}x de ${formatCentsBrl(regular)} = ${formatCentsBrl(amountCents)}`;
-    }
-    const remainder = first - regular;
-    return `1ª parcela de ${formatCentsBrl(first)} + ${parsedInstallments - 1}x de ${formatCentsBrl(regular)} = ${formatCentsBrl(amountCents)} (resto de ${formatCentsBrl(remainder)} na 1ª parcela)`;
-  }, [isInstallmentMode, parsedInstallments, amountCents]);
-
+  // Initialize once per open session / editing target so background refetches or 409 VERSION_CONFLICT
+  // auto-invalidations never wipe unsaved edits, displayed error banners, or the Idempotency-Key.
   useEffect(() => {
-    if (!open) return;
-    idempotency.reset();
-    setFormError(null);
-
-    if (editingTx) {
-      const resolvedCardId = editingTx.creditCardId ?? activeCards[0]?.id ?? '';
-      const currentStmt = resolvedCardId ? selectCurrentOpenStatement(statementsByCard[resolvedCardId] ?? []) : null;
-      reset({
-        type: editingTx.type,
-        expenseSource: editingTx.type === 'expense' && editingTx.statementId ? 'card' : 'account',
-        cardPaymentMode: 'single',
-        installmentsInput: '2',
-        description: editingTx.description,
-        amountCents: editingTx.amountCents,
-        occurredOn: editingTx.occurredOn,
-        financialAccountId: editingTx.financialAccountId ?? activeAccounts[0]?.id ?? '',
-        destinationAccountId: editingTx.destinationFinancialAccountId ?? '',
-        creditCardId: resolvedCardId,
-        statementId: editingTx.statementId ?? currentStmt?.id ?? '',
-        categoryId: editingTx.categoryId ?? '',
-      });
+    if (!open) {
+      initializedKeyRef.current = null;
       return;
     }
+    const targetKey = editingTx?.id ?? '__new__';
+    if (initializedKeyRef.current === targetKey) return;
+    initializedKeyRef.current = targetKey;
 
-    const defaultAccountId = activeAccounts[0]?.id ?? '';
-    const secondAccountId = activeAccounts[1]?.id ?? '';
-    const defaultCardId = activeCards[0]?.id ?? '';
-    const defaultStatement = defaultCardId ? selectCurrentOpenStatement(statementsByCard[defaultCardId] ?? []) : null;
-
-    reset({
-      type: 'expense',
-      expenseSource: defaultAccountId ? 'account' : 'card',
-      cardPaymentMode: 'single',
-      installmentsInput: '2',
-      description: '',
-      amountCents: 0,
-      occurredOn: getTodayIsoLocal(),
-      financialAccountId: defaultAccountId,
-      destinationAccountId: secondAccountId,
-      creditCardId: defaultCardId,
-      statementId: defaultStatement?.id ?? '',
-      categoryId: '',
-    });
+    idempotency.reset();
+    setFormError(null);
+    reset(
+      createInitialTransactionFormValues({
+        editingTx,
+        activeAccounts,
+        activeCards,
+        statementsByCard,
+      }),
+    );
   }, [open, editingTx, activeAccounts, activeCards, statementsByCard, reset, idempotency]);
 
   const onSubmit = handleSubmit(async (values) => {
@@ -308,10 +180,6 @@ export function TransactionFormDialog({
 
     try {
       if (isEditingInstallment && editingTx) {
-        if (!values.description.trim()) {
-          setFormError('Informe a descrição da transação.');
-          return;
-        }
         await updateTx.mutateAsync({
           id: editingTx.id,
           payload: {
@@ -322,32 +190,11 @@ export function TransactionFormDialog({
           previousCardId: editingTx.creditCardId,
         });
       } else if (isInstallmentMode) {
-        if (!values.description.trim()) {
-          setFormError('Informe a descrição da compra parcelada.');
+        const installmentPayload = buildInstallmentPurchasePayload(values);
+        if (typeof installmentPayload === 'string') {
+          setFormError(installmentPayload);
           return;
         }
-        if (!values.occurredOn) {
-          setFormError('Informe a data da compra.');
-          return;
-        }
-        if (!values.creditCardId) {
-          setFormError('Selecione o cartão de crédito.');
-          return;
-        }
-        const instCount = Number(values.installmentsInput);
-        const installmentError = validateInstallmentInputs(values.amountCents, instCount);
-        if (installmentError) {
-          setFormError(installmentError);
-          return;
-        }
-        const installmentPayload = {
-          description: values.description.trim(),
-          totalAmountCents: values.amountCents,
-          totalInstallments: instCount,
-          purchaseDate: values.occurredOn,
-          creditCardId: values.creditCardId,
-          categoryId: values.categoryId || null,
-        };
         const idempotencyKey = idempotency.resolveKey({ kind: 'installment', ...installmentPayload });
         await createInstallment.mutateAsync({ payload: installmentPayload, idempotencyKey });
       } else {
@@ -424,7 +271,7 @@ export function TransactionFormDialog({
                     name="type"
                     control={control}
                     render={({ field }) => (
-                      <Field label="Tipo de movimentação" required>
+                      <FormField label="Tipo de movimentação" required>
                         <Dropdown
                           className={pageStyles.fullWidthControl}
                           disabled={isEditingInstallment}
@@ -448,15 +295,19 @@ export function TransactionFormDialog({
                             </Option>
                           ))}
                         </Dropdown>
-                      </Field>
+                      </FormField>
                     )}
                   />
 
                   <Controller
                     name="occurredOn"
                     control={control}
-                    render={({ field }) => (
-                      <Field label={isInstallmentMode ? 'Data da compra' : 'Data'} required>
+                    render={({ field, fieldState }) => (
+                      <FormField
+                        label={isInstallmentMode ? 'Data da compra' : 'Data'}
+                        required
+                        error={fieldState.error}
+                      >
                         <Input
                           className={pageStyles.fullWidthControl}
                           type="date"
@@ -465,7 +316,7 @@ export function TransactionFormDialog({
                           value={field.value}
                           onChange={(_, data) => field.onChange(data.value)}
                         />
-                      </Field>
+                      </FormField>
                     )}
                   />
                 </div>
@@ -473,8 +324,8 @@ export function TransactionFormDialog({
                 <Controller
                   name="description"
                   control={control}
-                  render={({ field }) => (
-                    <Field label="Descrição" required>
+                  render={({ field, fieldState }) => (
+                    <FormField label="Descrição" required error={fieldState.error}>
                       <Input
                         className={pageStyles.fullWidthControl}
                         contentBefore={<EditRegular />}
@@ -482,22 +333,26 @@ export function TransactionFormDialog({
                         onChange={(_, data) => field.onChange(data.value)}
                         placeholder="Ex.: Supermercado, Notebook, Pagamento fatura..."
                       />
-                    </Field>
+                    </FormField>
                   )}
                 />
 
                 <Controller
                   name="amountCents"
                   control={control}
-                  render={({ field }) => (
-                    <Field label={isInstallmentMode ? 'Valor total da compra (BRL)' : 'Valor (BRL)'} required>
+                  render={({ field, fieldState }) => (
+                    <FormField
+                      label={isInstallmentMode ? 'Valor total da compra (BRL)' : 'Valor (BRL)'}
+                      required
+                      error={fieldState.error}
+                    >
                       <CurrencyInput
                         className={pageStyles.fullWidthControl}
                         disabled={isEditingInstallment}
                         cents={field.value}
                         onCentsChange={field.onChange}
                       />
-                    </Field>
+                    </FormField>
                   )}
                 />
 
@@ -506,7 +361,7 @@ export function TransactionFormDialog({
                     name="expenseSource"
                     control={control}
                     render={({ field }) => (
-                      <Field label="Onde ocorreu a despesa?" required>
+                      <FormField label="Onde ocorreu a despesa?" required>
                         <RadioGroup
                           layout="horizontal"
                           value={field.value}
@@ -521,58 +376,18 @@ export function TransactionFormDialog({
                           <Radio value="account" label="Conta financeira" />
                           <Radio value="card" label="Cartão de crédito" />
                         </RadioGroup>
-                      </Field>
+                      </FormField>
                     )}
                   />
                 ) : null}
 
                 {canConfigureInstallments ? (
-                  <>
-                    <Controller
-                      name="cardPaymentMode"
-                      control={control}
-                      render={({ field }) => (
-                        <Field label="Forma de pagamento no cartão" required>
-                          <RadioGroup
-                            layout="horizontal"
-                            value={field.value}
-                            onChange={(_, data) => field.onChange(data.value as 'single' | 'installment')}
-                          >
-                            <Radio value="single" label="À vista (1x)" />
-                            <Radio value="installment" label="Parcelado" />
-                          </RadioGroup>
-                        </Field>
-                      )}
-                    />
-
-                    {cardPaymentMode === 'installment' ? (
-                      <>
-                        <Controller
-                          name="installmentsInput"
-                          control={control}
-                          render={({ field }) => (
-                            <Field label="Número de parcelas" required>
-                              <Input
-                                className={pageStyles.fullWidthControl}
-                                type="number"
-                                min={MIN_INSTALLMENTS}
-                                max={MAX_INSTALLMENTS}
-                                contentBefore={<NumberSymbolRegular />}
-                                value={field.value}
-                                onChange={(_, data) => field.onChange(data.value)}
-                              />
-                            </Field>
-                          )}
-                        />
-
-                        {installmentPreviewText ? (
-                          <MessageBar intent="info">
-                            <MessageBarBody>{installmentPreviewText}</MessageBarBody>
-                          </MessageBar>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </>
+                  <InstallmentFieldsSection
+                    control={control}
+                    cardPaymentMode={cardPaymentMode}
+                    installmentsInput={installmentsInput}
+                    amountCents={amountCents}
+                  />
                 ) : null}
 
                 {showOriginAccount ? (
@@ -580,7 +395,7 @@ export function TransactionFormDialog({
                     name="financialAccountId"
                     control={control}
                     render={({ field }) => (
-                      <Field
+                      <FormField
                         label={
                           formType === 'transfer'
                             ? 'Conta de origem'
@@ -612,7 +427,7 @@ export function TransactionFormDialog({
                             );
                           })}
                         </Dropdown>
-                      </Field>
+                      </FormField>
                     )}
                   />
                 ) : null}
@@ -622,7 +437,7 @@ export function TransactionFormDialog({
                     name="destinationAccountId"
                     control={control}
                     render={({ field }) => (
-                      <Field label="Conta de destino" required>
+                      <FormField label="Conta de destino" required>
                         <Dropdown
                           className={pageStyles.fullWidthControl}
                           placeholder="Selecione a conta de destino"
@@ -641,7 +456,7 @@ export function TransactionFormDialog({
                               );
                             })}
                         </Dropdown>
-                      </Field>
+                      </FormField>
                     )}
                   />
                 ) : null}
@@ -651,7 +466,7 @@ export function TransactionFormDialog({
                     name="creditCardId"
                     control={control}
                     render={({ field }) => (
-                      <Field label="Cartão de crédito" required>
+                      <FormField label="Cartão de crédito" required>
                         <Dropdown
                           className={pageStyles.fullWidthControl}
                           disabled={isEditingInstallment}
@@ -674,7 +489,7 @@ export function TransactionFormDialog({
                             );
                           })}
                         </Dropdown>
-                      </Field>
+                      </FormField>
                     )}
                   />
                 ) : null}
@@ -684,7 +499,7 @@ export function TransactionFormDialog({
                     name="statementId"
                     control={control}
                     render={({ field }) => (
-                      <Field label="Fatura" required>
+                      <FormField label="Fatura" required>
                         <Dropdown
                           className={pageStyles.fullWidthControl}
                           placeholder="Selecione a fatura"
@@ -705,7 +520,7 @@ export function TransactionFormDialog({
                             );
                           })}
                         </Dropdown>
-                      </Field>
+                      </FormField>
                     )}
                   />
                 ) : null}
@@ -715,7 +530,7 @@ export function TransactionFormDialog({
                     name="categoryId"
                     control={control}
                     render={({ field }) => (
-                      <Field label="Categoria">
+                      <FormField label="Categoria">
                         <Dropdown
                           className={pageStyles.fullWidthControl}
                           value={field.value ? (categoryNameById.get(field.value) ?? 'Sem categoria') : 'Sem categoria'}
@@ -734,7 +549,7 @@ export function TransactionFormDialog({
                             );
                           })}
                         </Dropdown>
-                      </Field>
+                      </FormField>
                     )}
                   />
                 ) : null}

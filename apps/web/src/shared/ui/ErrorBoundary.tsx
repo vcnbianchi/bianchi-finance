@@ -1,7 +1,7 @@
 import { Button, makeStyles, tokens } from '@fluentui/react-components';
 import { ArrowClockwiseRegular, ErrorCircleFilled } from '@fluentui/react-icons';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { isRouteErrorResponse, useRouteError } from 'react-router';
+import { isRouteErrorResponse, useLocation, useNavigate, useRouteError } from 'react-router';
 
 const useStyles = makeStyles({
   rootFallback: {
@@ -193,7 +193,21 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
 export function RouteErrorFallback({ scope = 'route' }: { scope?: 'root' | 'route' }) {
   const error = useRouteError();
+  const navigate = useNavigate();
+  const location = useLocation();
   const chunkError = !isRouteErrorResponse(error) && isChunkLoadError(error);
 
-  return <ErrorFallbackView scope={scope} isChunkError={chunkError} />;
+  return (
+    <ErrorFallbackView
+      scope={scope}
+      isChunkError={chunkError}
+      onRetry={
+        scope === 'route' && !chunkError
+          ? () => {
+              navigate(`${location.pathname}${location.search}`, { replace: true });
+            }
+          : undefined
+      }
+    />
+  );
 }

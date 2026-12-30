@@ -3,35 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { queryKeys } from '../../../shared/api/index.js';
+import { formatMonthLabel, getCurrentLocalYearMonth } from '../../../shared/model/financeMetadata.js';
 import { fetchDashboard } from '../api/dashboardApi.js';
 
-const MONTH_NAMES_PT_BR = [
-  'Janeiro',
-  'Fevereiro',
-  'Março',
-  'Abril',
-  'Maio',
-  'Junho',
-  'Julho',
-  'Agosto',
-  'Setembro',
-  'Outubro',
-  'Novembro',
-  'Dezembro',
-] as const;
+export { formatMonthLabel, getCurrentLocalYearMonth };
 
 export const MIN_DASHBOARD_YEAR = 2000;
 export const MAX_DASHBOARD_YEAR = 2100;
-
-export function getCurrentLocalYearMonth(): YearMonth {
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
-}
-
-export function formatMonthLabel(period: YearMonth): string {
-  const name = MONTH_NAMES_PT_BR[period.month - 1] ?? String(period.month).padStart(2, '0');
-  return `${name} de ${period.year}`;
-}
 
 export function parseDashboardPeriod(params: URLSearchParams, fallback: YearMonth): YearMonth {
   const rawYear = params.get('year');
