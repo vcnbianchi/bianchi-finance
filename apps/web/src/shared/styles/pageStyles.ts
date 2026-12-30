@@ -1,8 +1,7 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 
 /**
- * Shared Fluent UI v9 semantic token styles for pages, cards, rows, summaries, and dialogs.
- * Replaces the deprecated hardcoded `styles/ledgerPageStyles.ts` (ADR-0014).
+ * Shared Fluent UI v9 semantic token styles for pages, cards, rows, summaries, and dialogs (ADR-0014).
  */
 export const usePageStyles = makeStyles({
   headerRow: {

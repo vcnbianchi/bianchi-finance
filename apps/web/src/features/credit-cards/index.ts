@@ -17,4 +17,3 @@ export {
   useUnarchiveCreditCardMutation,
   useUpdateCreditCardMutation,
 } from './hooks/useCreditCards.js';
-export { CreditCardsPage } from './pages/CreditCardsPage.js';

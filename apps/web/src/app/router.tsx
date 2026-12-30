@@ -1,165 +1,51 @@
 import { Suspense, lazy } from 'react';
-import { createBrowserRouter, useNavigate, useSearchParams, type RouteObject } from 'react-router';
-import { useAuthSession } from '../features/auth/index.js';
+import { createBrowserRouter, type RouteObject } from 'react-router';
 import { LoadingState, RouteErrorFallback } from '../shared/ui/index.js';
 import { AppShell } from './layouts/AppShell.js';
+import { AuthLayout } from './layouts/AuthLayout.js';
 import { NotFoundPage } from './layouts/NotFoundPage.js';
 import { PublicOnly, RequireAuth } from './layouts/RouteGuards.js';
 
-// Lazy-loaded route pages (code-splitting per route — ADR-0014).
-// Pages still in `src/pages/` are migrated feature-by-feature across Slices 1–5.
+// Per-route lazy code-splitting via each feature's public `routes.ts` entrypoint (ADR-0014).
 const LazyHealthStatusPage = lazy(() =>
-  import('../pages/HealthStatusPage.js').then((m) => ({ default: m.HealthStatusPage })),
+  import('../features/health/routes.js').then((m) => ({ default: m.HealthStatusPage })),
 );
-const LazyLoginPage = lazy(() => import('../pages/LoginPage.js').then((m) => ({ default: m.LoginPage })));
-const LazyRegisterPage = lazy(() => import('../pages/RegisterPage.js').then((m) => ({ default: m.RegisterPage })));
+const LazyLoginPage = lazy(() => import('../features/auth/routes.js').then((m) => ({ default: m.LoginPage })));
+const LazyRegisterPage = lazy(() => import('../features/auth/routes.js').then((m) => ({ default: m.RegisterPage })));
 const LazyForgotPasswordPage = lazy(() =>
-  import('../pages/ForgotPasswordPage.js').then((m) => ({ default: m.ForgotPasswordPage })),
+  import('../features/auth/routes.js').then((m) => ({ default: m.ForgotPasswordPage })),
 );
 const LazyResetPasswordPage = lazy(() =>
-  import('../pages/ResetPasswordPage.js').then((m) => ({ default: m.ResetPasswordPage })),
+  import('../features/auth/routes.js').then((m) => ({ default: m.ResetPasswordPage })),
 );
 const LazyVerifyEmailPage = lazy(() =>
-  import('../pages/VerifyEmailPage.js').then((m) => ({ default: m.VerifyEmailPage })),
+  import('../features/auth/routes.js').then((m) => ({ default: m.VerifyEmailPage })),
 );
 const LazyDashboardPage = lazy(() =>
-  import('../features/dashboard/index.js').then((m) => ({ default: m.DashboardPage })),
+  import('../features/dashboard/routes.js').then((m) => ({ default: m.DashboardPage })),
 );
 const LazyTransactionsPage = lazy(() =>
-  import('../features/transactions/index.js').then((m) => ({ default: m.TransactionsPage })),
+  import('../features/transactions/routes.js').then((m) => ({ default: m.TransactionsPage })),
 );
 const LazySharedTransactionsPage = lazy(() =>
-  import('../features/sharing/index.js').then((m) => ({ default: m.SharedTransactionsPage })),
+  import('../features/sharing/routes.js').then((m) => ({ default: m.SharedTransactionsPage })),
 );
-const LazyAccountsPage = lazy(() => import('../features/accounts/index.js').then((m) => ({ default: m.AccountsPage })));
+const LazyAccountsPage = lazy(() =>
+  import('../features/accounts/routes.js').then((m) => ({ default: m.AccountsPage })),
+);
 const LazyCreditCardsPage = lazy(() =>
-  import('../features/credit-cards/index.js').then((m) => ({ default: m.CreditCardsPage })),
+  import('../features/credit-cards/routes.js').then((m) => ({ default: m.CreditCardsPage })),
 );
 const LazyCategoriesPage = lazy(() =>
-  import('../features/categories/index.js').then((m) => ({ default: m.CategoriesPage })),
+  import('../features/categories/routes.js').then((m) => ({ default: m.CategoriesPage })),
 );
 const LazyDocumentsPage = lazy(() =>
-  import('../features/documents/index.js').then((m) => ({ default: m.DocumentsPage })),
+  import('../features/documents/routes.js').then((m) => ({ default: m.DocumentsPage })),
 );
-const LazySupportPage = lazy(() => import('../pages/SupportPage.js').then((m) => ({ default: m.SupportPage })));
-const LazySettingsPage = lazy(() => import('../pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
-
-function LoginRoute() {
-  const navigate = useNavigate();
-  const { authConfig, sessionNotice, clearSessionNotice, setAuthenticatedSession } = useAuthSession();
-
-  return (
-    <Suspense fallback={<LoadingState />}>
-      <LazyLoginPage
-        sessionNotice={sessionNotice}
-        registrationEnabled={authConfig.registrationEnabled}
-        emailDeliveryConfigured={authConfig.emailDeliveryConfigured}
-        onSuccess={(session) => {
-          setAuthenticatedSession(session);
-        }}
-        onNavigateRegister={() => {
-          clearSessionNotice();
-          navigate('/register');
-        }}
-        onNavigateForgotPassword={() => {
-          clearSessionNotice();
-          navigate('/forgot-password');
-        }}
-      />
-    </Suspense>
-  );
-}
-
-function RegisterRoute() {
-  const navigate = useNavigate();
-  const { authConfig, clearSessionNotice } = useAuthSession();
-
-  return (
-    <Suspense fallback={<LoadingState />}>
-      <LazyRegisterPage
-        registrationEnabled={authConfig.registrationEnabled}
-        onNavigateLogin={() => {
-          clearSessionNotice();
-          navigate('/login');
-        }}
-      />
-    </Suspense>
-  );
-}
-
-function ForgotPasswordRoute() {
-  const navigate = useNavigate();
-  const { authConfig, clearSessionNotice } = useAuthSession();
-
-  return (
-    <Suspense fallback={<LoadingState />}>
-      <LazyForgotPasswordPage
-        emailDeliveryConfigured={authConfig.emailDeliveryConfigured}
-        onNavigateLogin={() => {
-          clearSessionNotice();
-          navigate('/login');
-        }}
-      />
-    </Suspense>
-  );
-}
-
-function VerifyEmailRoute() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { clearSessionNotice } = useAuthSession();
-
-  return (
-    <Suspense fallback={<LoadingState />}>
-      <LazyVerifyEmailPage
-        initialToken={searchParams.get('token') ?? ''}
-        onNavigateLogin={() => {
-          clearSessionNotice();
-          navigate('/login');
-        }}
-      />
-    </Suspense>
-  );
-}
-
-function ResetPasswordRoute() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { clearSessionNotice } = useAuthSession();
-
-  return (
-    <Suspense fallback={<LoadingState />}>
-      <LazyResetPasswordPage
-        initialToken={searchParams.get('token') ?? ''}
-        onNavigateLogin={() => {
-          clearSessionNotice();
-          navigate('/login');
-        }}
-      />
-    </Suspense>
-  );
-}
-
-function SupportRoute() {
-  const navigate = useNavigate();
-  return <LazySupportPage onNavigate={(path) => navigate(path)} />;
-}
-
-function SettingsRoute() {
-  const navigate = useNavigate();
-  const { user, clearSessionAfterDeletion } = useAuthSession();
-  if (!user) return null;
-  return (
-    <LazySettingsPage
-      user={user}
-      csrfToken={null}
-      onAccountDeleted={() => {
-        clearSessionAfterDeletion();
-        navigate('/login', { replace: true });
-      }}
-    />
-  );
-}
+const LazySupportPage = lazy(() => import('../features/support/routes.js').then((m) => ({ default: m.SupportPage })));
+const LazySettingsPage = lazy(() =>
+  import('../features/settings/routes.js').then((m) => ({ default: m.SettingsPage })),
+);
 
 export const appRoutes: RouteObject[] = [
   {
@@ -174,19 +60,18 @@ export const appRoutes: RouteObject[] = [
         ),
       },
       {
-        path: '/verify-email',
-        element: <VerifyEmailRoute />,
-      },
-      {
-        path: '/reset-password',
-        element: <ResetPasswordRoute />,
-      },
-      {
-        element: <PublicOnly />,
+        element: <AuthLayout />,
         children: [
-          { path: '/login', element: <LoginRoute /> },
-          { path: '/register', element: <RegisterRoute /> },
-          { path: '/forgot-password', element: <ForgotPasswordRoute /> },
+          { path: '/verify-email', element: <LazyVerifyEmailPage /> },
+          { path: '/reset-password', element: <LazyResetPasswordPage /> },
+          {
+            element: <PublicOnly />,
+            children: [
+              { path: '/login', element: <LazyLoginPage /> },
+              { path: '/register', element: <LazyRegisterPage /> },
+              { path: '/forgot-password', element: <LazyForgotPasswordPage /> },
+            ],
+          },
         ],
       },
       {
@@ -205,8 +90,8 @@ export const appRoutes: RouteObject[] = [
                   { path: '/credit-cards', element: <LazyCreditCardsPage /> },
                   { path: '/categories', element: <LazyCategoriesPage /> },
                   { path: '/documents', element: <LazyDocumentsPage /> },
-                  { path: '/support', element: <SupportRoute /> },
-                  { path: '/settings', element: <SettingsRoute /> },
+                  { path: '/support', element: <LazySupportPage /> },
+                  { path: '/settings', element: <LazySettingsPage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

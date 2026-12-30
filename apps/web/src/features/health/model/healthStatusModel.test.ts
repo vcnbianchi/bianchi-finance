@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCheckedAtPtBr, mapHealthToViewModel } from './healthStatusModel';
+import { formatCheckedAtPtBr, mapHealthToViewModel } from './healthStatusModel.js';
 
 describe('healthStatusModel', () => {
   it('maps healthy API, PostgreSQL, and Storage response to Operacional and Conectado', () => {

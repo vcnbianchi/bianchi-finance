@@ -4,4 +4,3 @@ export {
   type InstallmentPurchaseDetailsDialogProps,
 } from './components/InstallmentPurchaseDetailsDialog.js';
 export { useTransactionsListQuery } from './hooks/useTransactions.js';
-export { TransactionsPage } from './pages/TransactionsPage.js';

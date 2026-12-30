@@ -5,4 +5,3 @@ export {
   useSharedNotificationCount,
   useSharedTransactionsQuery,
 } from './hooks/useSharing.js';
-export { SharedTransactionsPage } from './pages/SharedTransactionsPage.js';

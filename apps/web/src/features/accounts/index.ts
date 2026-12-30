@@ -12,4 +12,3 @@ export {
   useUnarchiveFinancialAccountMutation,
   useUpdateFinancialAccountMutation,
 } from './hooks/useAccounts.js';
-export { AccountsPage } from './pages/AccountsPage.js';
