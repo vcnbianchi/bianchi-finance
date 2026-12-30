@@ -34,12 +34,10 @@ import {
   WeatherMoonRegular,
   WeatherSunnyRegular,
 } from '@fluentui/react-icons';
-import { useQuery } from '@tanstack/react-query';
 import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuthSession } from '../../features/auth/index.js';
-import { listShareInvitations, listSharedTransactions } from '../../services/sharingClient.js';
-import { queryKeys } from '../../shared/api/index.js';
+import { useSharedNotificationCount } from '../../features/sharing/index.js';
 import { useMediaQuery } from '../../shared/hooks/index.js';
 import { useThemePreference, type ThemePreference } from '../../shared/providers/index.js';
 import { BianchiFinanceLogo, LoadingState } from '../../shared/ui/index.js';
@@ -304,22 +302,7 @@ export function AppShell() {
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const invitationsQuery = useQuery({
-    queryKey: queryKeys.sharing.invitations(),
-    queryFn: ({ signal }) => listShareInvitations(signal),
-    enabled: Boolean(user),
-  });
-
-  const sharedTxsQuery = useQuery({
-    queryKey: queryKeys.sharing.transactions(),
-    queryFn: ({ signal }) => listSharedTransactions(signal),
-    enabled: Boolean(user),
-  });
-
-  const reconfirmCount = (sharedTxsQuery.data ?? []).filter(
-    (tx) => !tx.cancelledAt && tx.myShare.invitationStatus === 'pending_reconfirmation',
-  ).length;
-  const sharedNotificationCount = (invitationsQuery.data?.length ?? 0) + reconfirmCount;
+  const sharedNotificationCount = useSharedNotificationCount(Boolean(user));
 
   if (!user) {
     return null;

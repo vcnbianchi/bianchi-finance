@@ -42,7 +42,7 @@ import {
   ReceiptRegular,
 } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ShareTransactionDialog } from '../components/sharing/ShareTransactionDialog.js';
+import { ShareTransactionDialog } from '../features/sharing/index.js';
 import { ExpenseAdjustmentDialog } from '../components/transactions/ExpenseAdjustmentDialog.js';
 import { InstallmentBadgeButton } from '../components/transactions/InstallmentBadgeButton.js';
 import { InstallmentPurchaseDetailsDialog } from '../components/transactions/InstallmentPurchaseDetailsDialog.js';
@@ -663,7 +663,6 @@ export function TransactionsPage({ csrfToken }: TransactionsPageProps) {
 
       <ShareTransactionDialog
         transaction={sharingTx}
-        csrfToken={csrfToken}
         onClose={() => setSharingTx(null)}
         onShared={() => setReloadNonce((n) => n + 1)}
       />

@@ -189,7 +189,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       buffer: pdfBuffer,
     });
     await page.getByRole('button', { name: 'Enviar PDF' }).click();
-    await expect(page.getByText(/Documento "extrato-e2e\.pdf" enviado com segurança/)).toBeVisible();
+    await expect(page.getByText(/Documento "extrato-e2e\.pdf" enviado com segurança/).first()).toBeVisible();
 
     // Extract Import Batch, edit first extracted item description, and confirm
     await page.getByRole('button', { name: 'Extrair lançamentos' }).first().click();
@@ -202,7 +202,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
 
     // Confirm import
     await page.getByRole('button', { name: 'Confirmar importação' }).click();
-    await expect(page.getByText(/Lote confirmado: 2 importado\(s\)/)).toBeVisible();
+    await expect(page.getByText(/Lote confirmado: 2 importado\(s\)/).first()).toBeVisible();
 
     // Re-upload the EXACT SAME PDF and verify explicit duplicate SHA-256 alert
     await page.locator('input[type="file"]').setInputFiles({
@@ -223,13 +223,13 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
     await page.getByRole('button', { name: 'Cancelar lote' }).click();
     await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
     await expect(
-      page.getByText(/Lote cancelado e PDF "extrato-e2e-duplicado\.pdf" removido fisicamente/),
+      page.getByText(/Lote cancelado e PDF "extrato-e2e-duplicado\.pdf" removido fisicamente/).first(),
     ).toBeVisible();
 
     // Delete the original confirmed PDF manually and verify edited imported transaction stays intact
     await page.getByRole('button', { name: 'Excluir' }).first().click();
     await page.getByRole('button', { name: 'Excluir PDF' }).click();
-    await expect(page.getByText(/Documento "extrato-e2e\.pdf" removido permanentemente/)).toBeVisible();
+    await expect(page.getByText(/Documento "extrato-e2e\.pdf" removido permanentemente/).first()).toBeVisible();
 
     // Confirm edited imported transaction still exists in Transactions
     await navigateSidebar(page, 'Transações');
@@ -303,7 +303,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await navigateSidebar(restrictedPage, 'Compartilhadas');
       await expect(restrictedPage.getByText('Jantar Compartilhado E2E')).toBeVisible();
       await restrictedPage.getByRole('button', { name: 'Aceitar' }).click();
-      await expect(restrictedPage.getByText(/Convite para "Jantar Compartilhado E2E" aceito/)).toBeVisible();
+      await expect(restrictedPage.getByText(/Convite para "Jantar Compartilhado E2E" aceito/).first()).toBeVisible();
 
       // Visual privacy checks on Diego's screen:
       // Must see own share (R$ 100,00) & Visão restrita, MUST NEVER see total (R$ 300,00), Owner's account, or Elena!
@@ -318,7 +318,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await navigateSidebar(editorPage, 'Compartilhadas');
       await expect(editorPage.getByText('Jantar Compartilhado E2E')).toBeVisible();
       await editorPage.getByRole('button', { name: 'Aceitar' }).click();
-      await expect(editorPage.getByText(/Convite para "Jantar Compartilhado E2E" aceito/)).toBeVisible();
+      await expect(editorPage.getByText(/Convite para "Jantar Compartilhado E2E" aceito/).first()).toBeVisible();
       // Editor sees total (R$ 300,00) and participants, but NEVER Owner's private bank account
       await expect(editorPage.locator('main')).toContainText(/R\$\s*300,00/);
       await expect(editorPage.locator('main')).not.toContainText('Conta Secreta Carla');
@@ -343,7 +343,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       // Diego reconfirms and inspects filtered Audit History
       await restrictedPage.getByRole('button', { name: 'Reconfirmar alteração' }).click();
       await expect(
-        restrictedPage.getByText(/Alteração em "Jantar Compartilhado E2E" reconfirmada com sucesso/),
+        restrictedPage.getByText(/Alteração em "Jantar Compartilhado E2E" reconfirmada com sucesso/).first(),
       ).toBeVisible();
 
       await restrictedPage.getByRole('button', { name: 'Histórico' }).first().click();
@@ -358,7 +358,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await editorPage.reload();
       await editorPage.getByRole('button', { name: 'Reconfirmar alteração' }).click();
       await expect(
-        editorPage.getByText(/Alteração em "Jantar Compartilhado E2E" reconfirmada com sucesso/),
+        editorPage.getByText(/Alteração em "Jantar Compartilhado E2E" reconfirmada com sucesso/).first(),
       ).toBeVisible();
 
       await editorPage.getByRole('button', { name: 'Registrar acerto' }).first().click();
@@ -464,7 +464,7 @@ test.describe('Bianchi Finance MVP — 4 Critical End-to-End Journeys', () => {
       await navigateSidebar(peerPage, 'Compartilhadas');
       await expect(peerPage.getByText('Uber Compartilhado Anon E2E')).toBeVisible();
       await peerPage.getByRole('button', { name: 'Aceitar' }).click();
-      await expect(peerPage.getByText(/Convite para "Uber Compartilhado Anon E2E" aceito/)).toBeVisible();
+      await expect(peerPage.getByText(/Convite para "Uber Compartilhado Anon E2E" aceito/).first()).toBeVisible();
 
       // Felipe navigates to Settings via profile menu and permanently deletes his account
       await ownerPage.getByRole('button', { name: 'Menu do perfil de Felipe Excluir' }).click();

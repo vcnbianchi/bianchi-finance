@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { resolveIdempotencyKeyForPayload, type PayloadIdempotencySlot } from '../api/httpClient.js';
 
 export interface IdempotencyKeyController {
@@ -21,5 +21,5 @@ export function useIdempotencyKey(): IdempotencyKeyController {
     slotRef.current = null;
   }, []);
 
-  return { resolveKey, reset };
+  return useMemo(() => ({ resolveKey, reset }), [resolveKey, reset]);
 }

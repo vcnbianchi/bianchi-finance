@@ -5,7 +5,6 @@ import {
   SPLIT_RULE_LABELS,
   formatCentsBrl,
   formatIsoDateBr,
-  type SharedAuditEntryDto,
   type SharedTransactionViewDto,
 } from '@bianchi-finance/shared';
 import {
@@ -19,55 +18,51 @@ import {
   DialogTitle,
   MessageBar,
   MessageBarBody,
-  Spinner,
   makeStyles,
-  mergeClasses,
+  tokens,
 } from '@fluentui/react-components';
-import { useEffect, useState } from 'react';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
-import { listSharedTransactionAuditEntries } from '../../services/sharingClient.js';
-import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
+import { resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { LoadingState } from '../../../shared/ui/index.js';
+import { useSharedAuditEntriesQuery } from '../hooks/useSharing.js';
 
 const useStyles = makeStyles({
-  wideDialog: {
-    maxWidth: '680px',
-  },
   timeline: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '10px',
-    marginTop: '8px',
+    gap: tokens.spacingVerticalS,
+    marginTop: tokens.spacingVerticalS,
   },
   entryCard: {
-    border: '1px solid #E0E0E0',
-    borderRadius: '6px',
-    padding: '10px 12px',
-    backgroundColor: '#FAFAFA',
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
+    backgroundColor: tokens.colorNeutralBackground2,
     display: 'flex',
     flexDirection: 'column',
-    gap: '4px',
+    gap: tokens.spacingVerticalXXS,
   },
   entryHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: '8px',
+    gap: tokens.spacingHorizontalS,
     flexWrap: 'wrap',
   },
   entryTitle: {
-    fontWeight: 600,
-    fontSize: '13px',
-    color: '#242424',
+    fontWeight: tokens.fontWeightSemibold,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground1,
   },
   entryMeta: {
-    fontSize: '12px',
-    color: '#616161',
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground3,
   },
   diffList: {
-    margin: '4px 0 0 16px',
+    margin: `${tokens.spacingVerticalXXS} 0 0 ${tokens.spacingHorizontalL}`,
     padding: 0,
-    fontSize: '12px',
-    color: '#323130',
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
     display: 'flex',
     flexDirection: 'column',
     gap: '3px',
@@ -86,71 +81,42 @@ function formatStatusLabel(status: string | null | undefined): string {
   return INVITATION_STATUS_LABELS[status as keyof typeof INVITATION_STATUS_LABELS] ?? status;
 }
 
-interface SharedAuditHistoryDialogProps {
+export interface SharedAuditHistoryDialogProps {
   target: SharedTransactionViewDto | null;
   onClose: () => void;
 }
 
 export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistoryDialogProps) {
-  const sharedStyles = useLedgerPageStyles();
+  const pageStyles = usePageStyles();
   const styles = useStyles();
 
-  const [entries, setEntries] = useState<SharedAuditEntryDto[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!target) {
-      setEntries([]);
-      setError(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    setIsLoading(true);
-    setError(null);
-
-    listSharedTransactionAuditEntries(target.id, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          setEntries(data);
-        }
-      })
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setError(resolveApiErrorMessage(err, 'Não foi possível carregar o histórico de alterações.'));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [target]);
+  const auditQuery = useSharedAuditEntriesQuery(target?.id ?? null);
+  const entries = auditQuery.data ?? [];
 
   return (
     <Dialog
       open={Boolean(target)}
-      onOpenChange={(_e, data) => {
+      onOpenChange={(_, data) => {
         if (!data.open) onClose();
       }}
     >
-      <DialogSurface className={mergeClasses(sharedStyles.dialogSurface, styles.wideDialog)}>
+      <DialogSurface className={pageStyles.dialogSurfaceWide}>
         <DialogBody>
           <DialogTitle>Histórico de alterações</DialogTitle>
           <DialogContent>
-            {target && (
+            {target ? (
               <>
                 <Body1>
                   Transação: <strong>{target.description}</strong>
                 </Body1>
 
-                {isLoading ? (
-                  <Spinner label="Carregando histórico..." />
-                ) : error ? (
+                {auditQuery.isPending ? (
+                  <LoadingState label="Carregando histórico..." />
+                ) : auditQuery.isError ? (
                   <MessageBar intent="error">
-                    <MessageBarBody>{error}</MessageBarBody>
+                    <MessageBarBody>
+                      {resolveApiErrorMessage(auditQuery.error, 'Não foi possível carregar o histórico de alterações.')}
+                    </MessageBarBody>
                   </MessageBar>
                 ) : entries.length === 0 ? (
                   <Body1 className={styles.entryMeta}>
@@ -170,36 +136,36 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                           </div>
 
                           <ul className={styles.diffList}>
-                            {changes.description && (
+                            {changes.description ? (
                               <li>
                                 Descrição: &ldquo;{changes.description.before}&rdquo; → &ldquo;
                                 {changes.description.after}&rdquo;
                               </li>
-                            )}
-                            {changes.occurredOn && (
+                            ) : null}
+                            {changes.occurredOn ? (
                               <li>
                                 Data: {formatIsoDateBr(changes.occurredOn.before)} →{' '}
                                 <strong>{formatIsoDateBr(changes.occurredOn.after)}</strong>
                               </li>
-                            )}
-                            {changes.totalAmountCents && (
+                            ) : null}
+                            {changes.totalAmountCents ? (
                               <li>
                                 Valor total: {formatCentsBrl(changes.totalAmountCents.before)} →{' '}
                                 <strong>{formatCentsBrl(changes.totalAmountCents.after)}</strong>
                               </li>
-                            )}
-                            {changes.splitRule && (
+                            ) : null}
+                            {changes.splitRule ? (
                               <li>
                                 Regra de divisão: {SPLIT_RULE_LABELS[changes.splitRule.before]} →{' '}
                                 <strong>{SPLIT_RULE_LABELS[changes.splitRule.after]}</strong>
                               </li>
-                            )}
-                            {changes.removedParticipant && (
+                            ) : null}
+                            {changes.removedParticipant ? (
                               <li>
                                 Participante removido: <strong>{changes.removedParticipant.displayName}</strong> (cota
                                 anterior: {formatCentsBrl(changes.removedParticipant.shareAmountCentsBefore)})
                               </li>
-                            )}
+                            ) : null}
                             {changes.shares?.map((s) => (
                               <li key={`${entry.id}-${s.shareId}`}>
                                 {s.displayName} ({PARTICIPANT_ROLE_LABELS[s.role]}):{' '}
@@ -216,15 +182,15 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                                   : ''}
                               </li>
                             ))}
-                            {changes.cancelled && (
+                            {changes.cancelled ? (
                               <li>
                                 Transação cancelada pelo proprietário
                                 {changes.cancelled.reason ? ` — Motivo: "${changes.cancelled.reason}"` : '.'}
                               </li>
-                            )}
-                            {changes.ownerPrivate && (
+                            ) : null}
+                            {changes.ownerPrivate ? (
                               <li>Metadados privados do proprietário atualizados (visíveis apenas para você).</li>
-                            )}
+                            ) : null}
                           </ul>
                         </div>
                       );
@@ -232,7 +198,7 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                   </div>
                 )}
               </>
-            )}
+            ) : null}
           </DialogContent>
           <DialogActions>
             <Button appearance="primary" onClick={onClose}>

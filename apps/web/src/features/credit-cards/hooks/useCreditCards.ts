@@ -1,0 +1,89 @@
+import type { CreateCardBodyInput, StatementDto, UpdateCardBodyInput } from '@bianchi-finance/shared';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { invalidateAfterCardMutation, queryKeys } from '../../../shared/api/index.js';
+import {
+  archiveCreditCard,
+  createCreditCard,
+  listCardStatements,
+  listCreditCards,
+  unarchiveCreditCard,
+  updateCreditCard,
+} from '../api/creditCardsApi.js';
+
+export function useCreditCardsQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.creditCards.all,
+    queryFn: ({ signal }) => listCreditCards(signal),
+    enabled,
+  });
+}
+
+export function useCardStatementsQuery(creditCardId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.statements.byCard(creditCardId ?? ''),
+    queryFn: ({ signal }) => listCardStatements(creditCardId!, signal),
+    enabled: Boolean(creditCardId),
+  });
+}
+
+export function useStatementsByCards(cardIds: readonly string[]) {
+  const queries = useQueries({
+    queries: cardIds.map((cardId) => ({
+      queryKey: queryKeys.statements.byCard(cardId),
+      queryFn: ({ signal }: { signal: AbortSignal }) => listCardStatements(cardId, signal),
+    })),
+  });
+
+  const statementsByCard = useMemo(() => {
+    const record: Record<string, StatementDto[]> = {};
+    cardIds.forEach((cardId, idx) => {
+      record[cardId] = queries[idx]?.data ?? [];
+    });
+    return record;
+  }, [cardIds, queries]);
+
+  const isPending = queries.some((q) => q.isPending);
+
+  return { statementsByCard, isPending };
+}
+
+export function useCreateCreditCardMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateCardBodyInput) => createCreditCard(payload),
+    onSuccess: async () => {
+      await invalidateAfterCardMutation(queryClient);
+    },
+  });
+}
+
+export function useUpdateCreditCardMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateCardBodyInput }) => updateCreditCard(id, payload),
+    onSuccess: async () => {
+      await invalidateAfterCardMutation(queryClient);
+    },
+  });
+}
+
+export function useArchiveCreditCardMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => archiveCreditCard(id),
+    onSuccess: async () => {
+      await invalidateAfterCardMutation(queryClient);
+    },
+  });
+}
+
+export function useUnarchiveCreditCardMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unarchiveCreditCard(id),
+    onSuccess: async () => {
+      await invalidateAfterCardMutation(queryClient);
+    },
+  });
+}
