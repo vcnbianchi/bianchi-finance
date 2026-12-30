@@ -249,6 +249,8 @@ describe('Shared Kernel — IdempotencyExecutor (unit)', () => {
 
     const unitOfWork: UnitOfWork = {
       runInTransaction: async <T>(work: () => Promise<T>) => work(),
+      runAsUser: async <T>(_userId: string, work: () => Promise<T>) => work(),
+      runAsSystem: async <T>(work: () => Promise<T>) => work(),
     };
 
     const executor = new IdempotencyExecutor(store, unitOfWork, {

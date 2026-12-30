@@ -85,10 +85,14 @@ Uma pessoa nova consegue subir o projeto inteiro localmente seguindo apenas os p
 Para preparar o banco de teste antes da primeira execução de `pnpm test` / `pnpm test:e2e`:
 ```bash
 # Linux / macOS
-DATABASE_URL=postgresql://bianchi:change_me_local_only@127.0.0.1:5432/bianchi_finance_test pnpm db:migrate
+DATABASE_MIGRATION_URL=postgresql://bianchi:change_me_local_only@127.0.0.1:5432/bianchi_finance_test \
+DATABASE_URL=postgresql://bianchi_app:change_me_local_app_only@127.0.0.1:5432/bianchi_finance_test \
+pnpm db:migrate
 
 # Windows PowerShell
-$env:DATABASE_URL="postgresql://bianchi:change_me_local_only@127.0.0.1:5432/bianchi_finance_test"; pnpm db:migrate
+$env:DATABASE_MIGRATION_URL="postgresql://bianchi:change_me_local_only@127.0.0.1:5432/bianchi_finance_test"
+$env:DATABASE_URL="postgresql://bianchi_app:change_me_local_app_only@127.0.0.1:5432/bianchi_finance_test"
+pnpm db:migrate
 ```
 
 ---
@@ -119,7 +123,7 @@ O desenvolvimento do Bianchi Finance é conduzido com apoio de agentes de IA, ma
 - [`docs/SELF_HOSTING.md`](./docs/SELF_HOSTING.md): análise técnica e guia completo de operação self-hosted.
 - [`docs/OPERATIONS_BACKUP.md`](./docs/OPERATIONS_BACKUP.md): operação de backups criptografados e verificação de restauração.
 - [`docs/DEPENDENCY_POLICY.md`](./docs/DEPENDENCY_POLICY.md): política de atualização mensal agrupada de dependências, Dependabot e auditoria no CI.
-- `docs/adr/`: registros de decisões arquiteturais (*Architecture Decision Records*, `0001`–`0016`).
+- `docs/adr/`: registros de decisões arquiteturais (*Architecture Decision Records*, `0001`–`0017`).
 - `docs/agents/`: convenções do rastreador no GitHub Issues, rótulos de triagem e documentação de domínio.
 
 ## Licença

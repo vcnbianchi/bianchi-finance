@@ -155,6 +155,7 @@ async function main() {
 
     const databaseUrl =
       process.env.BACKUP_DATABASE_URL ??
+      process.env.DATABASE_MIGRATION_URL ??
       process.env.DATABASE_URL ??
       'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance';
     const dockerContainer = process.env.PG_DOCKER_CONTAINER || undefined;

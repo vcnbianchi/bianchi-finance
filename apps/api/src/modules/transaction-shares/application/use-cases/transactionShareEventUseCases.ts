@@ -4,6 +4,7 @@ import {
   isAnonymizedPlaceholderEmail,
 } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
+import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
 import { ConflictError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { AuditLogPort, StoredAuditShareDiff } from '../../../audit/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
@@ -14,11 +15,14 @@ import type { TransactionShareRepository } from '../../domain/repositories/trans
 export class LinkPendingInvitationsOnUserRegisteredUseCase {
   constructor(
     private readonly shareRepository: TransactionShareRepository,
+    private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
   ) {}
 
   public async execute(userId: string, emailNormalized: string): Promise<void> {
-    await this.shareRepository.linkPendingByEmail(userId, emailNormalized, this.clock.now());
+    await this.unitOfWork.runAsSystem(() =>
+      this.shareRepository.linkPendingByEmail(userId, emailNormalized, this.clock.now()),
+    );
   }
 }
 

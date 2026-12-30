@@ -225,6 +225,10 @@ export class ProcessImportBatchExtractionUseCase {
     payload: PdfExtractionJobPayload,
     context: PdfExtractionJobContext = { attemptNumber: 1, maxAttempts: 1 },
   ): Promise<void> {
+    await this.unitOfWork.runAsUser(payload.ownerUserId, () => this.executeForOwner(payload, context));
+  }
+
+  private async executeForOwner(payload: PdfExtractionJobPayload, context: PdfExtractionJobContext): Promise<void> {
     const batch = await this.batchRepository.findByIdAndOwner(payload.batchId, payload.ownerUserId);
     if (!batch || batch.status !== 'processing') {
       return;
@@ -872,6 +876,7 @@ export class CleanupAbandonedImportBatchesUseCase {
   constructor(
     private readonly batchRepository: ImportBatchRepository,
     private readonly cancelImportBatchUseCase: CancelImportBatchUseCase,
+    private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
   ) {}
 
@@ -879,28 +884,30 @@ export class CleanupAbandonedImportBatchesUseCase {
     now?: Date;
     retentionDays?: number;
   }): Promise<{ cleanedBatchesCount: number; deletedObjectsCount: number }> {
-    const now = params?.now ?? this.clock.now();
-    const retentionDays = params?.retentionDays ?? ABANDONED_BATCH_RETENTION_DAYS;
-    const cutoff = new Date(now.getTime() - retentionDays * 86_400_000);
+    return this.unitOfWork.runAsSystem(async () => {
+      const now = params?.now ?? this.clock.now();
+      const retentionDays = params?.retentionDays ?? ABANDONED_BATCH_RETENTION_DAYS;
+      const cutoff = new Date(now.getTime() - retentionDays * 86_400_000);
 
-    const abandonedIds = await this.batchRepository.findAbandonedBatchIds(cutoff);
+      const abandonedIds = await this.batchRepository.findAbandonedBatchIds(cutoff);
 
-    let cleanedBatchesCount = 0;
-    let deletedObjectsCount = 0;
+      let cleanedBatchesCount = 0;
+      let deletedObjectsCount = 0;
 
-    for (const batchId of abandonedIds) {
-      try {
-        const result = await this.cancelImportBatchUseCase.cancelSingleAtomically({
-          batchId,
-          now,
-        });
-        if (result.cancelled) cleanedBatchesCount += 1;
-        if (result.deletedObject) deletedObjectsCount += 1;
-      } catch {
-        // Continue cleaning remaining abandoned batches if one storage operation fails transiently.
+      for (const batchId of abandonedIds) {
+        try {
+          const result = await this.cancelImportBatchUseCase.cancelSingleAtomically({
+            batchId,
+            now,
+          });
+          if (result.cancelled) cleanedBatchesCount += 1;
+          if (result.deletedObject) deletedObjectsCount += 1;
+        } catch {
+          // Continue cleaning remaining abandoned batches if one storage operation fails transiently.
+        }
       }
-    }
 
-    return { cleanedBatchesCount, deletedObjectsCount };
+      return { cleanedBatchesCount, deletedObjectsCount };
+    });
   }
 }

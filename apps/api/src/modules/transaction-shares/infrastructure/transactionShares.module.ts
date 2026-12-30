@@ -238,9 +238,9 @@ import {
     },
     {
       provide: LinkPendingInvitationsOnUserRegisteredUseCase,
-      inject: [TRANSACTION_SHARE_REPOSITORY, CLOCK],
-      useFactory: (shareRepo: TransactionShareRepository, clock: Clock) =>
-        new LinkPendingInvitationsOnUserRegisteredUseCase(shareRepo, clock),
+      inject: [TRANSACTION_SHARE_REPOSITORY, UNIT_OF_WORK, CLOCK],
+      useFactory: (shareRepo: TransactionShareRepository, uow: UnitOfWork, clock: Clock) =>
+        new LinkPendingInvitationsOnUserRegisteredUseCase(shareRepo, uow, clock),
     },
     {
       provide: SyncOwnerShareCategoryUseCase,

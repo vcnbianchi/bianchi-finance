@@ -89,8 +89,10 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     env:
-      DATABASE_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
-      DATABASE_TEST_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_MIGRATION_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
+      DATABASE_TEST_ADMIN_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_TEST_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
       S3_ENDPOINT: http://localhost:9000
       S3_REGION: us-east-1
       S3_BUCKET: bianchi-finance-documents-test
@@ -153,8 +155,10 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     env:
-      DATABASE_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
-      DATABASE_TEST_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_MIGRATION_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
+      DATABASE_TEST_ADMIN_URL: postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test
+      DATABASE_TEST_URL: postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test
       S3_ENDPOINT: http://localhost:9000
       S3_REGION: us-east-1
       S3_BUCKET: bianchi-finance-documents-test

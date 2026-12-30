@@ -110,7 +110,7 @@ export class RegisterUserUseCase {
             emailNormalized: persisted.email.toString(),
           },
         };
-        await this.eventBus.publish(event);
+        await this.unitOfWork.runAsUser(persisted.id, () => this.eventBus.publish(event));
 
         return persisted;
       });

@@ -8,19 +8,12 @@ import {
   type SharedTransactionViewDto,
   type TransactionDto,
 } from '@bianchi-finance/shared';
-import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
-import { TEST_ORIGIN, registerTestUser } from '../../test/testHelpers.js';
-
-const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+import { TEST_ORIGIN, createTestDatabasePools, registerTestUser } from '../../test/testHelpers.js';
 
 describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (Invites, SEC-04, DP-01, DP-02, Settlements, LGPD Deletion)', () => {
-  const pool = new Pool({
-    connectionString: TEST_DATABASE_URL,
-    connectionTimeoutMillis: 3000,
-  });
+  const { adminPool: pool, appPool, close } = createTestDatabasePools();
 
   beforeEach(async () => {
     await pool.query(
@@ -29,11 +22,11 @@ describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (I
   });
 
   afterAll(async () => {
-    await pool.end();
+    await close();
   });
 
   it('handles sharing lifecycle, late-signup invitation auto-binding, SEC-04 projection, and private share categories', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice Owner', 'alice@example.com');
     const bob = await registerTestUser(app, 'Bob Editor', 'bob@example.com');
     const stranger = await registerTestUser(app, 'Eve Stranger', 'eve@example.com');
@@ -205,7 +198,7 @@ describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (I
   });
 
   it('enforces DP-01 reconfirmation, proportional refunds, DP-02 participant removal via ParticipantRemovalGuardRegistry, and logical cancellation', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice Owner', 'alice@example.com');
     const bob = await registerTestUser(app, 'Bob Editor', 'bob@example.com');
     const carol = await registerTestUser(app, 'Carol Viewer', 'carol@example.com');
@@ -407,7 +400,7 @@ describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (I
   });
 
   it('reconciles participant balances without SQL views, updates bank account balances via AccountBalanceFlowRegistry, and executes full LGPD account deletion', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice Silva', 'alice@example.com');
     const bob = await registerTestUser(app, 'Bob Souza', 'bob@example.com');
 
@@ -602,7 +595,7 @@ describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (I
   });
 
   it('prevents duplicate transaction sharing and settlements via Idempotency-Key (including concurrent retries)', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice Share Idem', 'alice-share-idem@example.com');
     const bob = await registerTestUser(app, 'Bob Share Idem', 'bob-share-idem@example.com');
 
@@ -719,7 +712,7 @@ describe('TransactionShares & Settlements — NestJS + PostgreSQL Integration (I
   });
 
   it('detects concurrent edits on shared transactions (Owner vs Editor, participant removal, and cancellation) via optimistic version locking', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice Lock', 'alice-lock@example.com');
     const bob = await registerTestUser(app, 'Bob Lock', 'bob-lock@example.com');
 

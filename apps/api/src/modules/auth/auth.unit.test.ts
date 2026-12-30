@@ -72,6 +72,8 @@ class FakeClock implements Clock {
 
 const passthroughUow: UnitOfWork = {
   runInTransaction: async (work) => work(),
+  runAsUser: async (_userId, work) => work(),
+  runAsSystem: async (work) => work(),
 };
 
 describe('Auth Module — Application Use Cases (unit, in-memory)', () => {

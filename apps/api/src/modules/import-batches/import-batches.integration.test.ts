@@ -6,7 +6,6 @@ import type {
   TransactionListResponse,
   UploadImportedDocumentResponse,
 } from '@bianchi-finance/shared';
-import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
 import { loadEnv } from '../../config/env.js';
@@ -15,13 +14,11 @@ import {
   buildMultipartPayload,
   createMinimalValidPdf,
   createSyntheticTextPdf,
+  createTestDatabasePools,
   registerTestUser,
 } from '../../test/testHelpers.js';
 import { createS3FileStorageFromEnv } from '../imported-documents/index.js';
 import { CleanupAbandonedImportBatchesUseCase, type DocumentExtractorPort } from './index.js';
-
-const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
 async function waitForBatchSettled(
   app: Awaited<ReturnType<typeof buildApp>>,
@@ -50,10 +47,7 @@ const env = loadEnv();
 const TEST_S3_BUCKET = 'bianchi-finance-documents-test';
 
 describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Integration (CA-03, SEC-05..SEC-08, DP-03)', () => {
-  const pool = new Pool({
-    connectionString: TEST_DATABASE_URL,
-    connectionTimeoutMillis: 3000,
-  });
+  const { adminPool: pool, appPool, appDatabaseUrl, close } = createTestDatabasePools();
   const fileStorage = createS3FileStorageFromEnv(env, { bucket: TEST_S3_BUCKET });
   const uploadedKeysToCleanup = new Set<string>();
 
@@ -72,12 +66,12 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
       await fileStorage.deleteObject(key).catch(() => undefined);
     }
     fileStorage.destroy();
-    await pool.end();
+    await close();
   });
 
   it('uploads private PDF to MinIO, flags SHA-256 duplicates, enforces anti-IDOR 404 download, and purges PDFs on account deletion', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       fileStorage,
       logLevel: 'silent',
       allowedOrigin: TEST_ORIGIN,
@@ -184,8 +178,8 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
 
   it('runs full async pg-boss Import Batch workflow: 202 queued -> worker extract -> duplicate detection -> edit/link/ignore -> idempotent confirm -> PDF delete preserves transactions', async () => {
     const app = await buildApp({
-      pool,
-      databaseUrl: TEST_DATABASE_URL,
+      pool: appPool,
+      databaseUrl: appDatabaseUrl,
       usePgBoss: true,
       pdfExtractionPollIntervalSeconds: 0.5,
       fileStorage,
@@ -374,7 +368,7 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
 
   it('cancels open import batch via ImportedDocumentDeletedEvent when PDF is deleted before confirmation', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       fileStorage,
       logLevel: 'silent',
       allowedOrigin: TEST_ORIGIN,
@@ -437,7 +431,7 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
       },
     };
     const app = await buildApp({
-      pool,
+      pool: appPool,
       fileStorage,
       documentExtractor: failingExtractor,
       logLevel: 'silent',
@@ -500,7 +494,7 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
 
   it('prevents duplicates when re-importing an overlapping Itaú period via stable natural keys (even after renaming imported transactions)', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       fileStorage,
       logLevel: 'silent',
       allowedOrigin: TEST_ORIGIN,

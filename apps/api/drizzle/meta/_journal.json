@@ -176,6 +176,13 @@
       "when": 1798759200000,
       "tag": "0024_safe_money_currency_and_user_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798845600000,
+      "tag": "0025_postgresql_row_level_security",
+      "breakpoints": true
     }
   ]
 }

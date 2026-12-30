@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const testDatabaseUrl =
   process.env.DATABASE_TEST_URL ??
   process.env.TEST_DATABASE_URL ??
-  'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+  'postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test';
 
 const testS3Bucket = process.env.TEST_S3_BUCKET ?? 'bianchi-finance-documents-test';
 
@@ -51,6 +51,7 @@ export default defineConfig({
         MAIL_FROM: process.env.MAIL_FROM ?? 'no-reply@bianchi-finance.local',
         LOG_LEVEL: 'warn',
         DATABASE_URL: testDatabaseUrl,
+        ENFORCE_RLS_RUNTIME_ROLE: 'true',
         S3_ENDPOINT: process.env.S3_ENDPOINT ?? 'http://localhost:9000',
         S3_REGION: process.env.S3_REGION ?? 'us-east-1',
         S3_BUCKET: testS3Bucket,
