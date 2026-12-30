@@ -15,6 +15,7 @@
     "prepare": "node .husky/install.mjs",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
     "test:e2e": "playwright test",
     "backup": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/backup.ts",
     "backup:verify": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/restoreVerify.ts",
@@ -33,6 +34,7 @@
     ]
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.66.1",
     "eslint": "^9.39.5",
