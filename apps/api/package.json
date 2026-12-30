@@ -50,7 +50,7 @@
   "devDependencies": {
     "@nestjs/cli": "^11.0.16",
     "@nestjs/schematics": "^11.0.9",
-    "@nestjs/testing": "^11.2.15",
+    "@nestjs/testing": "^12.7.6",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.11.14",
