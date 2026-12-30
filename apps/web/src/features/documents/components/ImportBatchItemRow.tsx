@@ -12,56 +12,57 @@ import {
   type ImportBatchItemType,
   type TransactionDto,
 } from '@bianchi-finance/shared';
-import { Dropdown, Field, Input, Option, makeStyles } from '@fluentui/react-components';
+import { Dropdown, Field, Input, Option, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { WarningRegular } from '@fluentui/react-icons';
 import { useEffect, useState } from 'react';
-import type { UpdateImportBatchItemInput } from '../../services/documentsClient.js';
-import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
+import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { StatusBadge } from '../../../shared/ui/index.js';
+import type { UpdateImportBatchItemInput } from '../api/documentsApi.js';
 import {
   destinationFromIds,
   destinationToIds,
   parseDestinationChoice,
   serializeDestinationChoice,
-} from './destinationSelect.js';
+} from '../model/destinationSelect.js';
 
 const useStyles = makeStyles({
   itemCard: {
-    backgroundColor: '#FAFAFA',
-    border: '1px solid #E0E0E0',
-    borderRadius: '6px',
-    padding: '14px',
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    padding: tokens.spacingHorizontalM,
     display: 'flex',
     flexDirection: 'column',
-    gap: '10px',
+    gap: tokens.spacingVerticalS,
   },
   itemCardDuplicate: {
-    border: '1px solid #D83B01',
-    backgroundColor: '#FFF9F5',
+    border: `1px solid ${tokens.colorStatusWarningBorder2}`,
+    backgroundColor: tokens.colorStatusWarningBackground1,
   },
   itemHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: '8px',
+    gap: tokens.spacingHorizontalS,
   },
   fieldsGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-    gap: '10px',
+    gap: tokens.spacingHorizontalS,
     alignItems: 'end',
   },
   candidateNote: {
-    fontSize: '12px',
-    color: '#616161',
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #EDEBE9',
-    borderRadius: '4px',
-    padding: '8px 10px',
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusSmall,
+    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
   },
 });
 
-interface ImportBatchItemRowProps {
+export interface ImportBatchItemRowProps {
   item: ImportBatchItemDto;
   isEditable: boolean;
   isSaving: boolean;
@@ -88,13 +89,12 @@ export function ImportBatchItemRow({
   onPatch,
   onValidationError,
 }: ImportBatchItemRowProps) {
-  const sharedStyles = useLedgerPageStyles();
+  const pageStyles = usePageStyles();
   const styles = useStyles();
 
   const [draftDescription, setDraftDescription] = useState<string | null>(null);
   const [draftAmount, setDraftAmount] = useState<string | null>(null);
 
-  // Keep local drafts synchronized whenever the persisted item updates from the server.
   useEffect(() => {
     setDraftDescription(null);
     setDraftAmount(null);
@@ -161,32 +161,32 @@ export function ImportBatchItemRow({
   };
 
   return (
-    <div className={item.possibleDuplicate ? `${styles.itemCard} ${styles.itemCardDuplicate}` : styles.itemCard}>
+    <div className={mergeClasses(styles.itemCard, item.possibleDuplicate && styles.itemCardDuplicate)}>
       <div className={styles.itemHeader}>
-        <span className={sharedStyles.rowMeta}>
+        <span className={pageStyles.rowMeta}>
           Item #{item.lineOrder} {isSaving ? '• Salvando...' : ''}
         </span>
-        {item.possibleDuplicate && (
-          <span className={sharedStyles.warningBadge}>
+        {item.possibleDuplicate ? (
+          <StatusBadge tone="warning">
             <WarningRegular /> Possível duplicidade
-          </span>
-        )}
+          </StatusBadge>
+        ) : null}
       </div>
 
-      {item.candidateTransaction && (
+      {item.candidateTransaction ? (
         <div className={styles.candidateNote}>
           <strong>Transação semelhante já existente:</strong> {item.candidateTransaction.description} —{' '}
           {formatCentsBrl(item.candidateTransaction.amountCents)} em{' '}
           {formatIsoDateBr(item.candidateTransaction.occurredOn)}
         </div>
-      )}
+      ) : null}
 
       <div className={styles.fieldsGrid}>
         <Field label="Descrição">
           <Input
             disabled={!isEditable || isSaving}
             value={draftDescription ?? item.description}
-            onChange={(_e, data) => setDraftDescription(data.value)}
+            onChange={(_, data) => setDraftDescription(data.value)}
             onBlur={handleDescriptionBlur}
           />
         </Field>
@@ -196,7 +196,7 @@ export function ImportBatchItemRow({
             type="date"
             disabled={!isEditable || isSaving}
             value={item.occurredOn}
-            onChange={(_e, data) => {
+            onChange={(_, data) => {
               if (/^\d{4}-\d{2}-\d{2}$/.test(data.value)) {
                 void onPatch(item.id, { occurredOn: data.value });
               }
@@ -208,18 +208,18 @@ export function ImportBatchItemRow({
           <Input
             disabled={!isEditable || isSaving}
             value={draftAmount ?? formatCentsBrl(item.amountCents)}
-            onChange={(_e, data) => setDraftAmount(data.value)}
+            onChange={(_, data) => setDraftAmount(data.value)}
             onBlur={handleAmountBlur}
           />
         </Field>
 
         <Field label="Tipo">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             disabled={!isEditable || isSaving}
             value={item.type === 'income' ? 'Receita' : 'Despesa'}
             selectedOptions={[item.type]}
-            onOptionSelect={(_e, data) => {
+            onOptionSelect={(_, data) => {
               const nextType = data.optionValue as ImportBatchItemType | undefined;
               if (nextType && nextType !== item.type) {
                 const patch: UpdateImportBatchItemInput = { type: nextType };
@@ -237,11 +237,11 @@ export function ImportBatchItemRow({
 
         <Field label="Conta / Cartão">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             disabled={!isEditable || isSaving || item.action !== 'import'}
             value={destLabel}
             selectedOptions={currentDest.kind === 'none' ? [] : [destKey]}
-            onOptionSelect={(_e, data) => {
+            onOptionSelect={(_, data) => {
               const choice = parseDestinationChoice(data.optionValue);
               if (choice.kind === 'none') return;
               void onPatch(item.id, destinationToIds(choice));
@@ -252,22 +252,23 @@ export function ImportBatchItemRow({
                 {`Conta: ${acc.name}`}
               </Option>
             ))}
-            {item.type === 'expense' &&
-              activeCards.map((card) => (
-                <Option key={card.id} value={serializeDestinationChoice({ kind: 'card', id: card.id })}>
-                  {`Cartão: ${card.name}`}
-                </Option>
-              ))}
+            {item.type === 'expense'
+              ? activeCards.map((card) => (
+                  <Option key={card.id} value={serializeDestinationChoice({ kind: 'card', id: card.id })}>
+                    {`Cartão: ${card.name}`}
+                  </Option>
+                ))
+              : null}
           </Dropdown>
         </Field>
 
         <Field label="Categoria">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             disabled={!isEditable || isSaving || item.action !== 'import'}
             value={catLabel}
             selectedOptions={[item.categoryId ?? 'none']}
-            onOptionSelect={(_e, data) => {
+            onOptionSelect={(_, data) => {
               const val = data.optionValue;
               if (!val) return;
               void onPatch(item.id, { categoryId: val === 'none' ? null : val });
@@ -284,11 +285,11 @@ export function ImportBatchItemRow({
 
         <Field label="Ação">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             disabled={!isEditable || isSaving}
             value={IMPORT_BATCH_ITEM_ACTION_LABELS[item.action]}
             selectedOptions={[item.action]}
-            onOptionSelect={(_e, data) => {
+            onOptionSelect={(_, data) => {
               const nextAction = data.optionValue as ImportBatchItemAction | undefined;
               if (!nextAction || nextAction === item.action) return;
               if (nextAction === 'link') {
@@ -316,14 +317,14 @@ export function ImportBatchItemRow({
         </Field>
       </div>
 
-      {item.action === 'link' && (
+      {item.action === 'link' ? (
         <Field label="Transação existente para vincular o PDF">
           <Dropdown
-            className={sharedStyles.fullWidthControl}
+            className={pageStyles.fullWidthControl}
             disabled={!isEditable || isSaving}
             value={selectedLinkLabel}
             selectedOptions={item.linkedTransactionId ? [item.linkedTransactionId] : []}
-            onOptionSelect={(_e, data) => {
+            onOptionSelect={(_, data) => {
               if (data.optionValue) {
                 void onPatch(item.id, {
                   action: 'link',
@@ -339,7 +340,7 @@ export function ImportBatchItemRow({
             ))}
           </Dropdown>
         </Field>
-      )}
+      ) : null}
     </div>
   );
 }

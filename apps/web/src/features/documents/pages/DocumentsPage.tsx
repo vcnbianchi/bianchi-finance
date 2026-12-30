@@ -1,5 +1,4 @@
 import {
-  API_ERROR_CODES,
   DEFAULT_LOCALE,
   DEFAULT_TIMEZONE,
   IMPORT_BATCH_STATUS_LABELS,
@@ -17,19 +16,13 @@ import {
 import {
   Body1,
   Button,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
   Dropdown,
   Field,
   MessageBar,
   MessageBarBody,
   Option,
-  Spinner,
   makeStyles,
+  tokens,
 } from '@fluentui/react-components';
 import {
   ArrowDownloadRegular,
@@ -38,26 +31,41 @@ import {
   DocumentPdfRegular,
   DocumentSearchRegular,
 } from '@fluentui/react-icons';
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ImportBatchReviewPanel } from '../components/documents/ImportBatchReviewPanel.js';
+import { type ChangeEvent, type FormEvent, useMemo, useRef, useState } from 'react';
+import { resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { useAppToast } from '../../../shared/providers/index.js';
+import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import {
+  ConfirmDialog,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  SectionCard,
+  StatusBadge,
+} from '../../../shared/ui/index.js';
+import { useFinancialAccountsQuery } from '../../accounts/index.js';
+import { useCreditCardsQuery } from '../../credit-cards/index.js';
+import { downloadImportedDocument } from '../api/documentsApi.js';
+import { ImportBatchReviewPanel } from '../components/ImportBatchReviewPanel.js';
+import {
+  useCreateImportBatchMutation,
+  useDeleteDocumentMutation,
+  useImportBatchesQuery,
+  useImportedDocumentsQuery,
+  useOpenImportBatchMutation,
+  useUploadDocumentMutation,
+} from '../hooks/useDocuments.js';
 import {
   destinationToIds,
   parseDestinationChoice,
   serializeDestinationChoice,
   type DestinationChoice,
-} from '../components/documents/destinationSelect.js';
-import { ApiError, resolveApiErrorMessage } from '../services/httpClient.js';
-import {
-  createImportBatch,
-  deleteImportedDocument,
-  downloadImportedDocument,
-  getImportBatchDetail,
-  listImportBatches,
-  listImportedDocuments,
-  uploadImportedDocument,
-} from '../services/documentsClient.js';
-import { listCreditCards, listFinancialAccounts } from '../services/ledgerClient.js';
-import { useLedgerPageStyles } from '../styles/ledgerPageStyles.js';
+} from '../model/destinationSelect.js';
+
+const EMPTY_DOCUMENTS: ImportedDocumentDto[] = [];
+const EMPTY_BATCHES: ImportBatchSummaryDto[] = [];
+const EMPTY_ACCOUNTS: FinancialAccountDto[] = [];
+const EMPTY_CARDS: CreditCardDto[] = [];
 
 const BRT_DATETIME_FORMATTER = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
   timeZone: DEFAULT_TIMEZONE,
@@ -75,7 +83,7 @@ const useStyles = makeStyles({
   uploadForm: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '12px',
+    gap: tokens.spacingHorizontalM,
     alignItems: 'flex-end',
   },
   typeField: {
@@ -89,7 +97,7 @@ const useStyles = makeStyles({
   defaultDestRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: tokens.spacingHorizontalS,
     flexWrap: 'wrap',
   },
   defaultDestDropdown: {
@@ -99,128 +107,93 @@ const useStyles = makeStyles({
   fileInputRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: tokens.spacingHorizontalS,
     flexWrap: 'wrap',
   },
   hiddenFileInput: {
     display: 'none',
   },
   selectedFileLabel: {
-    color: '#424242',
-    fontSize: '13px',
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase200,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
     maxWidth: '340px',
   },
   privacyHint: {
-    color: '#616161',
-    fontSize: '12px',
-    lineHeight: '17px',
+    color: tokens.colorNeutralForeground3,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
   },
   rowLeft: {
     display: 'flex',
     alignItems: 'center',
-    gap: '12px',
+    gap: tokens.spacingHorizontalM,
     minWidth: 0,
     flex: 1,
   },
   docIcon: {
-    color: '#0F6CBD',
+    color: tokens.colorBrandForeground1,
     fontSize: '20px',
     flexShrink: 0,
   },
   rowText: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '4px',
+    gap: tokens.spacingVerticalXXS,
     minWidth: 0,
   },
   titleLine: {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: tokens.spacingHorizontalS,
     flexWrap: 'wrap',
   },
   rowActions: {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: tokens.spacingHorizontalS,
     flexShrink: 0,
     flexWrap: 'wrap',
   },
-  emptyState: {
-    color: '#616161',
-    fontSize: '13px',
-    paddingTop: '8px',
-    paddingBottom: '8px',
-  },
 });
 
-interface DocumentsPageProps {
-  csrfToken: string | null;
-}
-
-export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
-  const sharedStyles = useLedgerPageStyles();
+export function DocumentsPage() {
+  const pageStyles = usePageStyles();
   const styles = useStyles();
+  const toast = useAppToast();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [documents, setDocuments] = useState<ImportedDocumentDto[]>([]);
-  const [batches, setBatches] = useState<ImportBatchSummaryDto[]>([]);
-  const [accounts, setAccounts] = useState<FinancialAccountDto[]>([]);
-  const [creditCards, setCreditCards] = useState<CreditCardDto[]>([]);
-  const [defaultDestination, setDefaultDestination] = useState<DestinationChoice>({
-    kind: 'none',
-  });
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const documentsQuery = useImportedDocumentsQuery();
+  const batchesQuery = useImportBatchesQuery();
+  const accountsQuery = useFinancialAccountsQuery();
+  const cardsQuery = useCreditCardsQuery();
 
+  const uploadMutation = useUploadDocumentMutation();
+  const deleteMutation = useDeleteDocumentMutation();
+  const createBatchMutation = useCreateImportBatchMutation();
+  const openBatchMutation = useOpenImportBatchMutation();
+
+  const [defaultDestination, setDefaultDestination] = useState<DestinationChoice>({ kind: 'none' });
   const [documentType, setDocumentType] = useState<ImportedDocumentType>('statement');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    intent: 'success' | 'warning' | 'error';
-    message: string;
-  } | null>(null);
+  const [inlineBanner, setInlineBanner] = useState<{ intent: 'warning' | 'error'; message: string } | null>(null);
 
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [extractingDocId, setExtractingDocId] = useState<string | null>(null);
   const [openingBatchId, setOpeningBatchId] = useState<string | null>(null);
   const [activeBatchDetail, setActiveBatchDetail] = useState<ImportBatchDetailDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ImportedDocumentDto | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
-  const loadData = useCallback(async (signal?: AbortSignal) => {
-    setIsLoading(true);
-    setLoadError(null);
-    try {
-      const [docs, batchList, accountList, cardList] = await Promise.all([
-        listImportedDocuments(signal),
-        listImportBatches(signal),
-        listFinancialAccounts(signal),
-        listCreditCards(signal),
-      ]);
-      if (signal?.aborted) return;
-      setDocuments(docs);
-      setBatches(batchList);
-      setAccounts(accountList);
-      setCreditCards(cardList);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setLoadError(resolveApiErrorMessage(err, 'Não foi possível carregar os documentos enviados.'));
-    } finally {
-      if (!signal?.aborted) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
+  const documents = documentsQuery.data ?? EMPTY_DOCUMENTS;
+  const batches = batchesQuery.data ?? EMPTY_BATCHES;
+  const accounts = accountsQuery.data ?? EMPTY_ACCOUNTS;
+  const creditCards = cardsQuery.data ?? EMPTY_CARDS;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadData(controller.signal);
-    return () => controller.abort();
-  }, [loadData]);
+  const isLoading =
+    documentsQuery.isPending || batchesQuery.isPending || accountsQuery.isPending || cardsQuery.isPending;
+  const loadError = documentsQuery.error ?? batchesQuery.error ?? accountsQuery.error ?? cardsQuery.error;
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.archivedAt), [accounts]);
   const activeCards = useMemo(() => creditCards.filter((c) => !c.archivedAt), [creditCards]);
@@ -245,8 +218,12 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     return map;
   }, [batches]);
 
+  const retryLoad = () => {
+    void Promise.all([documentsQuery.refetch(), batchesQuery.refetch(), accountsQuery.refetch(), cardsQuery.refetch()]);
+  };
+
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setFeedback(null);
+    setInlineBanner(null);
     const file = event.target.files?.[0] ?? null;
     if (!file) {
       setSelectedFile(null);
@@ -256,20 +233,14 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
     if (!/\.pdf$/i.test(file.name)) {
       setSelectedFile(null);
       event.target.value = '';
-      setFeedback({
-        intent: 'error',
-        message: 'Selecione um arquivo com extensão .pdf.',
-      });
+      setInlineBanner({ intent: 'error', message: 'Selecione um arquivo com extensão .pdf.' });
       return;
     }
 
     if (file.size > MAX_IMPORTED_DOCUMENT_SIZE_BYTES) {
       setSelectedFile(null);
       event.target.value = '';
-      setFeedback({
-        intent: 'error',
-        message: 'O arquivo excede o limite máximo de 10 MB.',
-      });
+      setInlineBanner({ intent: 'error', message: 'O arquivo excede o limite máximo de 10 MB.' });
       return;
     }
 
@@ -279,68 +250,51 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
   const handleUploadSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedFile) {
-      setFeedback({
-        intent: 'error',
-        message: 'Selecione um arquivo PDF antes de enviar.',
-      });
+      setInlineBanner({ intent: 'error', message: 'Selecione um arquivo PDF antes de enviar.' });
       return;
     }
 
-    setIsUploading(true);
-    setFeedback(null);
+    setInlineBanner(null);
     try {
-      const result = await uploadImportedDocument({ file: selectedFile, documentType }, csrfToken);
-      if (loadError) {
-        void loadData();
-      } else {
-        setDocuments((prev) => [result.document, ...prev]);
-      }
+      const result = await uploadMutation.mutateAsync({ file: selectedFile, documentType });
       setSelectedFile(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
       if (result.isDuplicateUpload) {
-        setFeedback({
+        setInlineBanner({
           intent: 'warning',
           message:
             'Este PDF possui o mesmo conteúdo (SHA-256) de um arquivo já enviado anteriormente. Clique em "Extrair lançamentos" para revisar e evitar duplicidades.',
         });
       } else {
-        setFeedback({
-          intent: 'success',
-          message: `Documento "${result.document.originalFilename}" enviado com segurança. Clique em "Extrair lançamentos" para revisar os itens antes de importar.`,
-        });
+        toast.showSuccess(
+          `Documento "${result.document.originalFilename}" enviado com segurança. Clique em "Extrair lançamentos" para revisar os itens antes de importar.`,
+        );
       }
     } catch (err) {
-      setFeedback({
+      setInlineBanner({
         intent: 'error',
         message: resolveApiErrorMessage(err, 'Não foi possível enviar o documento PDF.'),
       });
-    } finally {
-      setIsUploading(false);
     }
   };
 
   const handleExtractDocument = async (doc: ImportedDocumentDto) => {
     setExtractingDocId(doc.id);
-    setFeedback(null);
+    setInlineBanner(null);
     try {
       const destIds = destinationToIds(defaultDestination);
-      const detail = await createImportBatch(
-        doc.id,
-        {
+      const detail = await createBatchMutation.mutateAsync({
+        documentId: doc.id,
+        options: {
           defaultFinancialAccountId: destIds.financialAccountId,
           defaultCreditCardId: destIds.creditCardId,
         },
-        csrfToken,
-      );
-      setBatches((prev) => [detail.batch, ...prev.filter((b) => b.id !== detail.batch.id)]);
+      });
       setActiveBatchDetail(detail);
     } catch (err) {
-      if (err instanceof ApiError && err.isCode(API_ERROR_CODES.IMPORT_BATCH_ALREADY_EXISTS)) {
-        void loadData();
-      }
-      setFeedback({
+      setInlineBanner({
         intent: 'error',
         message: resolveApiErrorMessage(err, 'Não foi possível extrair os lançamentos do documento.'),
       });
@@ -351,12 +305,12 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
 
   const handleOpenBatch = async (batchId: string) => {
     setOpeningBatchId(batchId);
-    setFeedback(null);
+    setInlineBanner(null);
     try {
-      const detail = await getImportBatchDetail(batchId);
+      const detail = await openBatchMutation.mutateAsync(batchId);
       setActiveBatchDetail(detail);
     } catch (err) {
-      setFeedback({
+      setInlineBanner({
         intent: 'error',
         message: resolveApiErrorMessage(err, 'Não foi possível abrir os detalhes do lote de importação.'),
       });
@@ -367,14 +321,11 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
 
   const handleDownload = async (doc: ImportedDocumentDto) => {
     setDownloadingId(doc.id);
-    setFeedback(null);
+    setInlineBanner(null);
     try {
       await downloadImportedDocument(doc.id, doc.originalFilename);
     } catch (err) {
-      setFeedback({
-        intent: 'error',
-        message: resolveApiErrorMessage(err, 'Não foi possível baixar o documento.'),
-      });
+      toast.showError(resolveApiErrorMessage(err, 'Não foi possível baixar o documento.'));
     } finally {
       setDownloadingId(null);
     }
@@ -382,25 +333,17 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
-    setIsDeleting(true);
-    setFeedback(null);
+    setInlineBanner(null);
     try {
-      await deleteImportedDocument(deleteTarget.id, csrfToken);
       const deletedName = deleteTarget.originalFilename;
+      await deleteMutation.mutateAsync(deleteTarget.id);
       setDeleteTarget(null);
-      setFeedback({
-        intent: 'success',
-        message: `Documento "${deletedName}" removido permanentemente do armazenamento.`,
-      });
-      // Reload documents and batches so any auto-cancelled open batch updates immediately.
-      void loadData();
+      toast.showSuccess(`Documento "${deletedName}" removido permanentemente do armazenamento.`);
     } catch (err) {
-      setFeedback({
+      setInlineBanner({
         intent: 'error',
         message: resolveApiErrorMessage(err, 'Não foi possível excluir o documento.'),
       });
-    } finally {
-      setIsDeleting(false);
     }
   };
 
@@ -410,19 +353,14 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
         detail={activeBatchDetail}
         accounts={accounts}
         creditCards={creditCards}
-        csrfToken={csrfToken}
         onBack={() => {
           setActiveBatchDetail(null);
-          void loadData();
+          retryLoad();
         }}
-        onDetailUpdated={(next) => {
-          setActiveBatchDetail(next);
-          setBatches((prev) => prev.map((b) => (b.id === next.batch.id ? next.batch : b)));
-        }}
+        onDetailUpdated={setActiveBatchDetail}
         onBatchFinalized={(message) => {
           setActiveBatchDetail(null);
-          setFeedback({ intent: 'success', message });
-          void loadData();
+          toast.showSuccess(message);
         }}
       />
     );
@@ -430,30 +368,25 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
 
   return (
     <>
-      <div className={sharedStyles.headerRow}>
-        <div className={sharedStyles.headerText}>
-          <h1 className={sharedStyles.pageTitle}>Documentos</h1>
-          <span className={sharedStyles.pageSubtitle}>
-            Envie faturas, extratos e cupons fiscais em PDF, revise os lançamentos extraídos e confirme a importação com
-            controle total sobre duplicidades.
-          </span>
-        </div>
-      </div>
+      <PageHeader
+        title="Documentos"
+        subtitle="Envie faturas, extratos e cupons fiscais em PDF, revise os lançamentos extraídos e confirme a importação com controle total sobre duplicidades."
+      />
 
-      {feedback && (
-        <MessageBar intent={feedback.intent}>
-          <MessageBarBody>{feedback.message}</MessageBarBody>
+      {inlineBanner ? (
+        <MessageBar intent={inlineBanner.intent}>
+          <MessageBarBody>{inlineBanner.message}</MessageBarBody>
         </MessageBar>
-      )}
+      ) : null}
 
-      <section className={sharedStyles.listCard} aria-label="Enviar novo documento PDF">
+      <SectionCard ariaLabel="Enviar novo documento PDF">
         <form className={styles.uploadForm} onSubmit={(event) => void handleUploadSubmit(event)}>
           <Field label="Tipo de documento" className={styles.typeField}>
             <Dropdown
-              className={sharedStyles.fullWidthControl}
+              className={pageStyles.fullWidthControl}
               value={IMPORTED_DOCUMENT_TYPE_LABELS[documentType]}
               selectedOptions={[documentType]}
-              onOptionSelect={(_event, data) => {
+              onOptionSelect={(_, data) => {
                 if (data.optionValue) {
                   setDocumentType(data.optionValue as ImportedDocumentType);
                 }
@@ -482,7 +415,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
                 appearance="secondary"
                 icon={<DocumentPdfRegular />}
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
+                disabled={uploadMutation.isPending}
               >
                 Selecionar PDF
               </Button>
@@ -497,11 +430,11 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
           <Button
             type="submit"
             appearance="primary"
-            className={sharedStyles.primaryButton}
+            className={pageStyles.primaryButton}
             icon={<ArrowUploadRegular />}
-            disabled={!selectedFile || isUploading}
+            disabled={!selectedFile || uploadMutation.isPending}
           >
-            {isUploading ? 'Enviando...' : 'Enviar PDF'}
+            {uploadMutation.isPending ? 'Enviando...' : 'Enviar PDF'}
           </Button>
         </form>
 
@@ -510,21 +443,20 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
           serviços externos de IA) e podem ser excluídos fisicamente a qualquer momento sem afetar transações já
           confirmadas.
         </span>
-      </section>
+      </SectionCard>
 
-      <section className={sharedStyles.listCard} aria-label="Documentos enviados">
-        <div className={sharedStyles.headerRow}>
-          <span className={sharedStyles.rowTitle}>Arquivos privados ({documents.length})</span>
+      <SectionCard
+        title={`Arquivos privados (${documents.length})`}
+        ariaLabel="Documentos enviados"
+        actions={
           <div className={styles.defaultDestRow}>
-            <span className={sharedStyles.rowMeta}>Destino padrão ao extrair:</span>
+            <span className={pageStyles.rowMeta}>Destino padrão ao extrair:</span>
             <Dropdown
               aria-label="Destino padrão ao extrair"
               className={styles.defaultDestDropdown}
               value={defaultDestinationLabel}
               selectedOptions={[serializeDestinationChoice(defaultDestination)]}
-              onOptionSelect={(_event, data) => {
-                setDefaultDestination(parseDestinationChoice(data.optionValue));
-              }}
+              onOptionSelect={(_, data) => setDefaultDestination(parseDestinationChoice(data.optionValue))}
             >
               <Option value="none">Definir na revisão</Option>
               {activeAccounts.map((acc) => (
@@ -539,42 +471,37 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
               ))}
             </Dropdown>
           </div>
-        </div>
-
+        }
+      >
         {isLoading ? (
-          <Spinner label="Carregando documentos..." />
+          <LoadingState label="Carregando documentos..." />
         ) : loadError ? (
           <MessageBar intent="error">
             <MessageBarBody>
-              {loadError}{' '}
-              <Button appearance="transparent" size="small" onClick={() => void loadData()}>
+              {resolveApiErrorMessage(loadError, 'Não foi possível carregar os documentos enviados.')}{' '}
+              <Button appearance="transparent" size="small" onClick={retryLoad}>
                 Tentar novamente
               </Button>
             </MessageBarBody>
           </MessageBar>
         ) : documents.length === 0 ? (
-          <Body1 className={styles.emptyState}>
-            Nenhum documento PDF enviado até o momento. Utilize o formulário acima para enviar uma fatura, extrato ou
-            cupom fiscal.
-          </Body1>
+          <EmptyState message="Nenhum documento PDF enviado até o momento. Utilize o formulário acima para enviar uma fatura, extrato ou cupom fiscal." />
         ) : (
           documents.map((doc) => {
             const existingBatch = batchByDocumentId.get(doc.id);
             return (
-              <div key={doc.id} className={sharedStyles.rowItem}>
+              <div key={doc.id} className={pageStyles.rowItem}>
                 <div className={styles.rowLeft}>
                   <DocumentPdfRegular className={styles.docIcon} aria-hidden="true" />
                   <div className={styles.rowText}>
                     <div className={styles.titleLine}>
-                      <span className={sharedStyles.rowTitle}>{doc.originalFilename}</span>
-                      <span className={sharedStyles.infoBadge}>{IMPORTED_DOCUMENT_TYPE_LABELS[doc.documentType]}</span>
-                      {existingBatch && (
-                        <span className={sharedStyles.infoBadge}>
-                          {IMPORT_BATCH_STATUS_LABELS[existingBatch.status]}
-                        </span>
-                      )}
+                      <span className={pageStyles.rowTitle}>{doc.originalFilename}</span>
+                      <StatusBadge tone="brand">{IMPORTED_DOCUMENT_TYPE_LABELS[doc.documentType]}</StatusBadge>
+                      {existingBatch ? (
+                        <StatusBadge tone="brand">{IMPORT_BATCH_STATUS_LABELS[existingBatch.status]}</StatusBadge>
+                      ) : null}
                     </div>
-                    <span className={sharedStyles.rowMeta}>
+                    <span className={pageStyles.rowMeta}>
                       {formatFileSizeBr(doc.sizeBytes)} • Enviado em {formatUploadedAt(doc.createdAt)}
                     </span>
                   </div>
@@ -615,7 +542,7 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
                     appearance="subtle"
                     size="small"
                     icon={<DeleteRegular />}
-                    className={sharedStyles.dangerMenuItem}
+                    className={pageStyles.dangerMenuItem}
                     onClick={() => setDeleteTarget(doc)}
                   >
                     Excluir
@@ -625,28 +552,24 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
             );
           })
         )}
-      </section>
+      </SectionCard>
 
-      {batches.length > 0 && (
-        <section className={sharedStyles.listCard} aria-label="Lotes de importação">
-          <div className={sharedStyles.headerRow}>
-            <span className={sharedStyles.rowTitle}>Lotes de importação ({batches.length})</span>
-          </div>
-
+      {batches.length > 0 ? (
+        <SectionCard title={`Lotes de importação (${batches.length})`} ariaLabel="Lotes de importação">
           {batches.map((batch) => (
-            <div key={batch.id} className={sharedStyles.rowItem}>
+            <div key={batch.id} className={pageStyles.rowItem}>
               <div className={styles.rowLeft}>
                 <div className={styles.rowText}>
                   <div className={styles.titleLine}>
-                    <span className={sharedStyles.rowTitle}>{batch.documentFilename}</span>
-                    <span className={sharedStyles.infoBadge}>{IMPORT_BATCH_STATUS_LABELS[batch.status]}</span>
-                    {batch.possibleDuplicatesCount > 0 && (
-                      <span className={sharedStyles.warningBadge}>
+                    <span className={pageStyles.rowTitle}>{batch.documentFilename}</span>
+                    <StatusBadge tone="brand">{IMPORT_BATCH_STATUS_LABELS[batch.status]}</StatusBadge>
+                    {batch.possibleDuplicatesCount > 0 ? (
+                      <StatusBadge tone="warning">
                         {batch.possibleDuplicatesCount} possível(is) duplicidade(s)
-                      </span>
-                    )}
+                      </StatusBadge>
+                    ) : null}
                   </div>
-                  <span className={sharedStyles.rowMeta}>
+                  <span className={pageStyles.rowMeta}>
                     {batch.totalItemsCount} lançamento(s) • Criado em {formatUploadedAt(batch.createdAt)}
                   </span>
                 </div>
@@ -664,41 +587,23 @@ export function DocumentsPage({ csrfToken }: DocumentsPageProps) {
               </div>
             </div>
           ))}
-        </section>
-      )}
+        </SectionCard>
+      ) : null}
 
-      <Dialog
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(_event, data) => {
-          if (!data.open && !isDeleting) {
-            setDeleteTarget(null);
-          }
-        }}
+        title="Excluir documento permanentemente?"
+        confirmLabel="Excluir PDF"
+        danger
+        isSubmitting={deleteMutation.isPending}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       >
-        <DialogSurface className={sharedStyles.dialogSurface}>
-          <DialogBody>
-            <DialogTitle>Excluir documento permanentemente?</DialogTitle>
-            <DialogContent>
-              <Body1>
-                O arquivo <strong>{deleteTarget?.originalFilename}</strong> será removido fisicamente do armazenamento
-                privado e não poderá ser recuperado. Eventuais transações já confirmadas permanecerão intactas.
-              </Body1>
-            </DialogContent>
-            <DialogActions>
-              <Button appearance="secondary" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>
-                Cancelar
-              </Button>
-              <Button
-                className={sharedStyles.dangerButton}
-                disabled={isDeleting}
-                onClick={() => void handleConfirmDelete()}
-              >
-                {isDeleting ? 'Excluindo...' : 'Excluir PDF'}
-              </Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
+        <Body1>
+          O arquivo <strong>{deleteTarget?.originalFilename}</strong> será removido fisicamente do armazenamento privado
+          e não poderá ser recuperado. Eventuais transações já confirmadas permanecerão intactas.
+        </Body1>
+      </ConfirmDialog>
     </>
   );
 }

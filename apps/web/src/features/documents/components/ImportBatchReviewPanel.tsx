@@ -7,39 +7,31 @@ import {
   type ImportBatchDetailDto,
   type TransactionDto,
 } from '@bianchi-finance/shared';
-import {
-  Body1,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-  makeStyles,
-} from '@fluentui/react-components';
+import { Body1, Button, MessageBar, MessageBarBody, Spinner, makeStyles, tokens } from '@fluentui/react-components';
 import { ArrowLeftRegular, CheckmarkRegular, DismissRegular } from '@fluentui/react-icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { resolveApiErrorMessage } from '../../services/httpClient.js';
+import { useMemo, useRef, useState } from 'react';
+import { createClientIdempotencyKey, resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { usePageStyles } from '../../../shared/styles/pageStyles.js';
+import { ConfirmDialog, EmptyState, SectionCard, StatusBadge } from '../../../shared/ui/index.js';
+import { useCategoriesQuery } from '../../categories/index.js';
+import { useTransactionsListQuery } from '../../transactions/index.js';
+import type { UpdateImportBatchItemInput } from '../api/documentsApi.js';
 import {
-  cancelImportBatch,
-  confirmImportBatch,
-  updateImportBatchItem,
-  type UpdateImportBatchItemInput,
-} from '../../services/documentsClient.js';
-import { listCategories, listTransactions } from '../../services/ledgerClient.js';
-import { useLedgerPageStyles } from '../../styles/ledgerPageStyles.js';
+  useCancelImportBatchMutation,
+  useConfirmImportBatchMutation,
+  useUpdateImportBatchItemMutation,
+} from '../hooks/useDocuments.js';
+import { serializeDestinationChoice } from '../model/destinationSelect.js';
 import { ImportBatchItemRow } from './ImportBatchItemRow.js';
-import { serializeDestinationChoice } from './destinationSelect.js';
+
+const EMPTY_CATEGORIES: CategoryDto[] = [];
+const EMPTY_TRANSACTIONS: TransactionDto[] = [];
 
 const useStyles = makeStyles({
   metaBadges: {
     display: 'flex',
     alignItems: 'center',
-    gap: '8px',
+    gap: tokens.spacingHorizontalS,
     flexWrap: 'wrap',
   },
   footerBar: {
@@ -47,43 +39,34 @@ const useStyles = makeStyles({
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: '12px',
+    gap: tokens.spacingHorizontalM,
   },
   footerActions: {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px',
+    gap: tokens.spacingHorizontalS,
     flexWrap: 'wrap',
   },
 });
 
-interface ImportBatchReviewPanelProps {
+export interface ImportBatchReviewPanelProps {
   detail: ImportBatchDetailDto;
   accounts: FinancialAccountDto[];
   creditCards: CreditCardDto[];
-  csrfToken: string | null;
   onBack: () => void;
   onDetailUpdated: (next: ImportBatchDetailDto) => void;
   onBatchFinalized: (message: string) => void;
-}
-
-function createIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `batch-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 export function ImportBatchReviewPanel({
   detail,
   accounts,
   creditCards,
-  csrfToken,
   onBack,
   onDetailUpdated,
   onBatchFinalized,
 }: ImportBatchReviewPanelProps) {
-  const sharedStyles = useLedgerPageStyles();
+  const pageStyles = usePageStyles();
   const styles = useStyles();
 
   const { batch, items } = detail;
@@ -91,44 +74,33 @@ export function ImportBatchReviewPanel({
 
   const idempotencyKeyRef = useRef<{ batchId: string; key: string }>({
     batchId: batch.id,
-    key: createIdempotencyKey(),
+    key: createClientIdempotencyKey(),
   });
   if (idempotencyKeyRef.current.batchId !== batch.id) {
-    idempotencyKeyRef.current = { batchId: batch.id, key: createIdempotencyKey() };
+    idempotencyKeyRef.current = { batchId: batch.id, key: createClientIdempotencyKey() };
   }
 
   const pendingSavesRef = useRef<Set<Promise<void>>>(new Set());
   const detailRef = useRef(detail);
   detailRef.current = detail;
 
+  const categoriesQuery = useCategoriesQuery();
+  const recentTxQuery = useTransactionsListQuery({ pageSize: 50 }, isEditable);
+  const updateItemMutation = useUpdateImportBatchItemMutation();
+  const confirmMutation = useConfirmImportBatchMutation();
+  const cancelMutation = useCancelImportBatchMutation();
+
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
   const [panelError, setPanelError] = useState<string | null>(null);
-  const [isConfirming, setIsConfirming] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
-  const [recentTransactions, setRecentTransactions] = useState<TransactionDto[]>([]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.all([
-      listCategories(controller.signal),
-      isEditable ? listTransactions({ pageSize: 50 }, controller.signal) : Promise.resolve(null),
-    ])
-      .then(([cats, txRes]) => {
-        if (controller.signal.aborted) return;
-        setCategories(cats);
-        if (txRes) {
-          setRecentTransactions(txRes.transactions.filter((tx) => tx.type === 'income' || tx.type === 'expense'));
-        }
-      })
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setPanelError(resolveApiErrorMessage(err, 'Não foi possível carregar categorias e transações para vínculo.'));
-      });
-    return () => controller.abort();
-  }, [isEditable]);
+  const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
+  const rawRecentTxs = recentTxQuery.data?.transactions ?? EMPTY_TRANSACTIONS;
 
+  const recentTransactions = useMemo(
+    () => rawRecentTxs.filter((tx) => tx.type === 'income' || tx.type === 'expense'),
+    [rawRecentTxs],
+  );
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.archivedAt), [accounts]);
   const activeCards = useMemo(() => creditCards.filter((c) => !c.archivedAt), [creditCards]);
   const activeCategories = useMemo(() => categories.filter((c) => !c.archivedAt), [categories]);
@@ -167,7 +139,7 @@ export function ImportBatchReviewPanel({
       setSavingItemId(itemId);
       setPanelError(null);
       try {
-        const updatedItem = await updateImportBatchItem(batch.id, itemId, patch, csrfToken);
+        const updatedItem = await updateItemMutation.mutateAsync({ batchId: batch.id, itemId, patch });
         const current = detailRef.current;
         const nextItems = current.items.map((item) => (item.id === updatedItem.id ? updatedItem : item));
         const nextDuplicatesCount = nextItems.filter((item) => item.possibleDuplicate).length;
@@ -193,70 +165,66 @@ export function ImportBatchReviewPanel({
   };
 
   const handleConfirm = async () => {
-    setIsConfirming(true);
     setPanelError(null);
     try {
-      // Wait for any in-flight inline field edits (triggered by blur right before click) to settle first.
       if (pendingSavesRef.current.size > 0) {
         await Promise.allSettled(Array.from(pendingSavesRef.current));
       }
-      const result = await confirmImportBatch(batch.id, idempotencyKeyRef.current.key, csrfToken);
+      const result = await confirmMutation.mutateAsync({
+        batchId: batch.id,
+        idempotencyKey: idempotencyKeyRef.current.key,
+      });
       onBatchFinalized(
         `Lote confirmado: ${result.importedCount} importado(s), ${result.linkedCount} vinculado(s) e ${result.ignoredCount} ignorado(s).`,
       );
     } catch (err) {
       setPanelError(resolveApiErrorMessage(err, 'Não foi possível confirmar o lote de importação.'));
-    } finally {
-      setIsConfirming(false);
     }
   };
 
   const handleCancel = async () => {
-    setIsCancelling(true);
     setPanelError(null);
     try {
-      await cancelImportBatch(batch.id, csrfToken);
+      await cancelMutation.mutateAsync(batch.id);
       setCancelDialogOpen(false);
       onBatchFinalized(`Lote cancelado e PDF "${batch.documentFilename}" removido fisicamente do armazenamento.`);
     } catch (err) {
       setPanelError(resolveApiErrorMessage(err, 'Não foi possível cancelar o lote de importação.'));
-    } finally {
-      setIsCancelling(false);
     }
   };
 
   return (
     <>
-      <div className={sharedStyles.headerRow}>
-        <div className={sharedStyles.headerText}>
+      <div className={pageStyles.headerRow}>
+        <div className={pageStyles.headerText}>
           <div className={styles.metaBadges}>
             <Button appearance="subtle" size="small" icon={<ArrowLeftRegular />} onClick={onBack}>
               Voltar para Documentos
             </Button>
           </div>
-          <h1 className={sharedStyles.pageTitle}>Revisão de Importação</h1>
+          <h1 className={pageStyles.pageTitle}>Revisão de Importação</h1>
           <div className={styles.metaBadges}>
-            <span className={sharedStyles.pageSubtitle}>{batch.documentFilename}</span>
-            <span className={sharedStyles.infoBadge}>{IMPORTED_DOCUMENT_TYPE_LABELS[batch.documentType]}</span>
-            <span className={sharedStyles.infoBadge}>{IMPORT_BATCH_STATUS_LABELS[batch.status]}</span>
+            <span className={pageStyles.pageSubtitle}>{batch.documentFilename}</span>
+            <StatusBadge tone="brand">{IMPORTED_DOCUMENT_TYPE_LABELS[batch.documentType]}</StatusBadge>
+            <StatusBadge tone="brand">{IMPORT_BATCH_STATUS_LABELS[batch.status]}</StatusBadge>
           </div>
         </div>
       </div>
 
-      {batch.isDuplicateDocument && (
+      {batch.isDuplicateDocument ? (
         <MessageBar intent="warning">
           <MessageBarBody>
             Atenção: este PDF possui o mesmo hash SHA-256 de um documento enviado anteriormente. Revise os itens abaixo
             com cuidado e use &ldquo;Ignorar&rdquo; ou &ldquo;Vincular&rdquo; para evitar duplicidades.
           </MessageBarBody>
         </MessageBar>
-      )}
+      ) : null}
 
-      {batch.errorMessage && (
+      {batch.errorMessage ? (
         <MessageBar intent="error">
           <MessageBarBody>{batch.errorMessage}</MessageBarBody>
         </MessageBar>
-      )}
+      ) : null}
 
       {batch.warnings.map((warning, index) => (
         <MessageBar key={index} intent="warning">
@@ -264,24 +232,19 @@ export function ImportBatchReviewPanel({
         </MessageBar>
       ))}
 
-      {panelError && (
+      {panelError ? (
         <MessageBar intent="error">
           <MessageBarBody>{panelError}</MessageBarBody>
         </MessageBar>
-      )}
+      ) : null}
 
-      <section className={sharedStyles.listCard} aria-label="Itens extraídos para revisão">
-        <div className={sharedStyles.headerRow}>
-          <span className={sharedStyles.rowTitle}>Lançamentos detectados ({items.length})</span>
-          <span className={sharedStyles.rowMeta}>
-            Importar: {counts.toImport} • Vincular: {counts.toLink} • Ignorar: {counts.toIgnore}
-          </span>
-        </div>
-
+      <SectionCard
+        title={`Lançamentos detectados (${items.length})`}
+        subtitle={`Importar: ${counts.toImport} • Vincular: ${counts.toLink} • Ignorar: ${counts.toIgnore}`}
+        ariaLabel="Itens extraídos para revisão"
+      >
         {items.length === 0 ? (
-          <Body1 className={sharedStyles.pageSubtitle}>
-            Nenhum item disponível neste lote. Você pode cancelar o lote para remover o PDF enviado.
-          </Body1>
+          <EmptyState message="Nenhum item disponível neste lote. Você pode cancelar o lote para remover o PDF enviado." />
         ) : (
           items.map((item) => (
             <ImportBatchItemRow
@@ -301,62 +264,51 @@ export function ImportBatchReviewPanel({
           ))
         )}
 
-        {(isEditable || batch.status === 'failed') && (
+        {isEditable || batch.status === 'failed' ? (
           <div className={styles.footerBar}>
-            <span className={sharedStyles.rowMeta}>
+            <span className={pageStyles.rowMeta}>
               Nenhuma transação entra no seu financeiro antes de você clicar em Confirmar importação.
             </span>
             <div className={styles.footerActions}>
               <Button
                 appearance="secondary"
                 icon={<DismissRegular />}
-                disabled={isConfirming || isCancelling}
+                disabled={confirmMutation.isPending || cancelMutation.isPending}
                 onClick={() => setCancelDialogOpen(true)}
               >
                 Cancelar lote
               </Button>
-              {isEditable && (
+              {isEditable ? (
                 <Button
                   appearance="primary"
-                  className={sharedStyles.primaryButton}
-                  icon={isConfirming ? <Spinner size="tiny" /> : <CheckmarkRegular />}
-                  disabled={isConfirming || isCancelling || savingItemId !== null}
+                  className={pageStyles.primaryButton}
+                  icon={confirmMutation.isPending ? <Spinner size="tiny" /> : <CheckmarkRegular />}
+                  disabled={confirmMutation.isPending || cancelMutation.isPending || savingItemId !== null}
                   onClick={() => void handleConfirm()}
                 >
-                  {isConfirming ? 'Confirmando...' : 'Confirmar importação'}
+                  {confirmMutation.isPending ? 'Confirmando...' : 'Confirmar importação'}
                 </Button>
-              )}
+              ) : null}
             </div>
           </div>
-        )}
-      </section>
+        ) : null}
+      </SectionCard>
 
-      <Dialog
+      <ConfirmDialog
         open={cancelDialogOpen}
-        onOpenChange={(_event, data) => {
-          if (!data.open && !isCancelling) setCancelDialogOpen(false);
-        }}
+        title="Cancelar lote e remover o PDF?"
+        confirmLabel="Confirmar cancelamento"
+        cancelLabel="Voltar"
+        danger
+        isSubmitting={cancelMutation.isPending}
+        onClose={() => setCancelDialogOpen(false)}
+        onConfirm={handleCancel}
       >
-        <DialogSurface className={sharedStyles.dialogSurface}>
-          <DialogBody>
-            <DialogTitle>Cancelar lote e remover o PDF?</DialogTitle>
-            <DialogContent>
-              <Body1>
-                Nenhuma transação será gravada. Conforme a política de privacidade, o arquivo{' '}
-                <strong>{batch.documentFilename}</strong> será removido fisicamente do armazenamento de imediato.
-              </Body1>
-            </DialogContent>
-            <DialogActions>
-              <Button appearance="secondary" disabled={isCancelling} onClick={() => setCancelDialogOpen(false)}>
-                Voltar
-              </Button>
-              <Button className={sharedStyles.dangerButton} disabled={isCancelling} onClick={() => void handleCancel()}>
-                {isCancelling ? 'Cancelando...' : 'Confirmar cancelamento'}
-              </Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
+        <Body1>
+          Nenhuma transação será gravada. Conforme a política de privacidade, o arquivo{' '}
+          <strong>{batch.documentFilename}</strong> será removido fisicamente do armazenamento de imediato.
+        </Body1>
+      </ConfirmDialog>
     </>
   );
 }

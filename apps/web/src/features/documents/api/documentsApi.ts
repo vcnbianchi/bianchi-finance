@@ -17,21 +17,27 @@ import {
   type UpdateImportBatchItemBodyInput,
   type UploadImportedDocumentResponse,
 } from '@bianchi-finance/shared';
-import { buildCsrfHeaders, parseApiErrorResponse, parseApiResponse, requestJson, requestVoid } from './httpClient.js';
+import {
+  buildCsrfHeaders,
+  parseApiErrorResponse,
+  parseApiResponse,
+  requestJson,
+  requestVoid,
+} from '../../../shared/api/index.js';
 
 const OBJECT_URL_REVOKE_DELAY_MS = 10_000;
 
+export type UpdateImportBatchItemInput = UpdateImportBatchItemBodyInput;
+
 export async function listImportedDocuments(signal?: AbortSignal): Promise<ImportedDocumentDto[]> {
-  const data = await requestJson('/imported-documents', importedDocumentListResponseSchema, {
-    signal,
-  });
+  const data = await requestJson('/imported-documents', importedDocumentListResponseSchema, { signal });
   return data.documents;
 }
 
-export async function uploadImportedDocument(
-  input: { file: File; documentType: ImportedDocumentType },
-  csrfTokenOverride?: string | null,
-): Promise<UploadImportedDocumentResponse> {
+export async function uploadImportedDocument(input: {
+  file: File;
+  documentType: ImportedDocumentType;
+}): Promise<UploadImportedDocumentResponse> {
   const formData = new FormData();
   formData.append('documentType', input.documentType);
   formData.append('file', input.file, input.file.name);
@@ -39,7 +45,7 @@ export async function uploadImportedDocument(
   const response = await fetch('/imported-documents', {
     method: 'POST',
     credentials: 'include',
-    headers: buildCsrfHeaders(csrfTokenOverride),
+    headers: buildCsrfHeaders(),
     body: formData,
   });
 
@@ -73,33 +79,25 @@ export async function downloadImportedDocument(id: string, filename: string): Pr
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  // Defer revocation so browsers finish reading the Blob stream before the URL is invalidated.
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), OBJECT_URL_REVOKE_DELAY_MS);
 }
 
-export async function deleteImportedDocument(id: string, csrfTokenOverride?: string | null): Promise<void> {
-  await requestVoid(`/imported-documents/${id}`, {
-    method: 'DELETE',
-    csrfTokenOverride,
-  });
+export async function deleteImportedDocument(id: string): Promise<void> {
+  await requestVoid(`/imported-documents/${id}`, { method: 'DELETE' });
 }
 
 export async function createImportBatch(
   documentId: string,
   options: CreateImportBatchBodyInput = {},
-  csrfTokenOverride?: string | null,
 ): Promise<ImportBatchDetailDto> {
   return requestJson(`/imported-documents/${documentId}/import-batch`, importBatchDetailResponseSchema, {
     method: 'POST',
     body: options,
-    csrfTokenOverride,
   });
 }
 
 export async function listImportBatches(signal?: AbortSignal): Promise<ImportBatchSummaryDto[]> {
-  const data = await requestJson('/import-batches', importBatchListResponseSchema, {
-    signal,
-  });
+  const data = await requestJson('/import-batches', importBatchListResponseSchema, { signal });
   return data.batches;
 }
 
@@ -107,43 +105,30 @@ export async function getImportBatchDetail(batchId: string, signal?: AbortSignal
   return requestJson(`/import-batches/${batchId}`, importBatchDetailResponseSchema, { signal });
 }
 
-export type UpdateImportBatchItemInput = UpdateImportBatchItemBodyInput;
-
 export async function updateImportBatchItem(
   batchId: string,
   itemId: string,
   patch: UpdateImportBatchItemInput,
-  csrfTokenOverride?: string | null,
 ): Promise<ImportBatchItemDto> {
   const data = await requestJson(`/import-batches/${batchId}/items/${itemId}`, importBatchItemResponseSchema, {
     method: 'PATCH',
     body: patch,
-    csrfTokenOverride,
   });
   return data.item;
 }
 
-export async function confirmImportBatch(
-  batchId: string,
-  idempotencyKey: string,
-  csrfTokenOverride?: string | null,
-): Promise<ConfirmImportBatchResponse> {
+export async function confirmImportBatch(batchId: string, idempotencyKey: string): Promise<ConfirmImportBatchResponse> {
   const body: ConfirmImportBatchBodyInput = { idempotencyKey };
   return requestJson(`/import-batches/${batchId}/confirm`, confirmImportBatchResponseSchema, {
     method: 'POST',
     body,
-    csrfTokenOverride,
   });
 }
 
-export async function cancelImportBatch(
-  batchId: string,
-  csrfTokenOverride?: string | null,
-): Promise<ImportBatchSummaryDto> {
+export async function cancelImportBatch(batchId: string): Promise<ImportBatchSummaryDto> {
   const data = await requestJson(`/import-batches/${batchId}/cancel`, importBatchSummaryResponseSchema, {
     method: 'POST',
     body: {},
-    csrfTokenOverride,
   });
   return data.batch;
 }

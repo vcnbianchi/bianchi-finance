@@ -36,7 +36,9 @@ const LazyCreditCardsPage = lazy(() =>
 const LazyCategoriesPage = lazy(() =>
   import('../pages/CategoriesPage.js').then((m) => ({ default: m.CategoriesPage })),
 );
-const LazyDocumentsPage = lazy(() => import('../pages/DocumentsPage.js').then((m) => ({ default: m.DocumentsPage })));
+const LazyDocumentsPage = lazy(() =>
+  import('../features/documents/index.js').then((m) => ({ default: m.DocumentsPage })),
+);
 const LazySupportPage = lazy(() => import('../pages/SupportPage.js').then((m) => ({ default: m.SupportPage })));
 const LazySettingsPage = lazy(() => import('../pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
 
@@ -207,7 +209,7 @@ export const appRoutes: RouteObject[] = [
                   { path: '/accounts', element: <LazyAccountsPage csrfToken={null} /> },
                   { path: '/credit-cards', element: <LazyCreditCardsPage csrfToken={null} /> },
                   { path: '/categories', element: <LazyCategoriesPage csrfToken={null} /> },
-                  { path: '/documents', element: <LazyDocumentsPage csrfToken={null} /> },
+                  { path: '/documents', element: <LazyDocumentsPage /> },
                   { path: '/support', element: <SupportRoute /> },
                   { path: '/settings', element: <SettingsRoute /> },
                   { path: '*', element: <NotFoundPage /> },
