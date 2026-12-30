@@ -40,7 +40,7 @@ Internet (HTTPS :443 / HTTP :80 -> redirect)
 
 1. **Superfície mínima exposta:** somente o container `web` (Caddy) publica portas (`80` e `443`). `api`, `postgres` e `minio` não publicam nenhuma porta no host; `postgres` e `minio` ficam numa rede Docker `internal: true` (sem acesso à internet).
 2. **Imagens e toolchain pinadas:** `Node 26.15.0`, `pnpm 12.30.1`, `postgres:17.12-alpine`, `cgr.dev/chainguard/minio`, `caddy:2.11.9-alpine` e `axllent/mailpit:v1.35.1` todos pinados por versão exata e digest `@sha256` ([Issue #10](https://github.com/vcnbianchi/bianchi-finance/issues/10)).
-3. **Migrações idempotentes antes da API:** serviço one-shot `migrate` executa `node dist/db/migrate.js` (via `drizzle-orm/node-postgres/migrator`, sem `drizzle-kit`) e a `api` só sobe após `service_completed_successfully`.
+3. **Migrações idempotentes e separação de roles RLS (`ADR-0017`):** o serviço one-shot `migrate` executa `node dist/db/migrate.js` com a role dona (`POSTGRES_USER`), aplica as migrações SQL e provisiona de forma idempotente a role restrita de runtime (`POSTGRES_APP_USER`, padrão `bianchi_app`, `NOSUPERUSER NOBYPASSRLS`); o container `api` só sobe após `service_completed_successfully`, conecta exclusivamente pela role restrita (sem acesso à senha admin do Postgres) e valida `pg_roles` no startup.
 4. **Conta fechada por padrão em produção:** `AUTH_REGISTRATION_ENABLED=false` por padrão; primeiro usuário criado com segurança via CLI (`node dist/scripts/createUser.js`) sem precisar abrir cadastro nem configurar SMTP no dia 1.
 5. **Segurança em dupla camada:** TLS automático no Caddy + HSTS + CSP + `X-Frame-Options: DENY` + `X-Content-Type-Options: nosniff` + `Permissions-Policy` + remoção do header `Server` + `@fastify/helmet` na API + cookies `HttpOnly`/`Secure`/`SameSite=Lax` + CSRF + `TRUST_PROXY=1`.
 
@@ -70,7 +70,7 @@ Internet (HTTPS :443 / HTTP :80 -> redirect)
    # Chave AES-256-GCM de 32 bytes para backups (guarde em cofre SEPARADO!)
    openssl rand -hex 32
    ```
-   Edite `.env.prod` ajustando `SITE_ADDRESS`, `WEB_ORIGIN`, `APP_PUBLIC_URL`, `POSTGRES_PASSWORD` e `MINIO_ROOT_PASSWORD`.
+   Edite `.env.prod` ajustando `SITE_ADDRESS`, `WEB_ORIGIN`, `APP_PUBLIC_URL`, `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD` e `MINIO_ROOT_PASSWORD`.
    - Para **uso pessoal solo**, mantenha `AUTH_REGISTRATION_ENABLED=false` (SMTP opcional).
    - Para **habilitar cadastro ou recuperação de senha por e-mail**, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM`.
 
@@ -149,7 +149,10 @@ Antes de expor qualquer VPS à internet com dados financeiros reais:
 Veja o procedimento completo em [`docs/OPERATIONS_BACKUP.md`](./OPERATIONS_BACKUP.md).
 - Configure `BACKUP_OFFSITE_*` (ex.: Cloudflare R2 ou Backblaze B2) e agende via `cron` ou `systemd timer` diário (03:00 BRT):
   ```bash
+  # Nota: passe BACKUP_DATABASE_URL com a role dona (POSTGRES_USER), pois a role de runtime `api` (bianchi_app)
+  # opera sob PostgreSQL RLS (ADR-0017) e não enxerga linhas de usuários sem contexto autenticado.
   docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T \
+    -e BACKUP_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-bianchi_finance}" \
     -e BACKUP_ENCRYPTION_KEY="$(cat /etc/bianchi/backup.key)" \
     -e BACKUP_DIR=/tmp/backups \
     -e BACKUP_OFFSITE_ENDPOINT="https://<account>.r2.cloudflarestorage.com" \

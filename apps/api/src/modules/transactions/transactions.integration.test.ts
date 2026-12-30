@@ -9,25 +9,18 @@ import {
   type TransactionDto,
   type TransactionListResponse,
 } from '@bianchi-finance/shared';
-import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
 import type { DomainEventBus } from '../../shared/domain/events/domainEvent.js';
 import { DOMAIN_EVENT_BUS } from '../../shared/infrastructure/database/databaseTokens.js';
-import { TEST_ORIGIN, registerTestUser } from '../../test/testHelpers.js';
+import { TEST_ORIGIN, createTestDatabasePools, registerTestUser } from '../../test/testHelpers.js';
 import {
   EXPENSE_ADJUSTMENT_RECORDED_EVENT,
   type ExpenseAdjustmentRecordedEvent,
 } from '../expense-adjustments/index.js';
 
-const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
-
 describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Transactions, Installments & Adjustments Integration', () => {
-  const pool = new Pool({
-    connectionString: TEST_DATABASE_URL,
-    connectionTimeoutMillis: 3000,
-  });
+  const { adminPool: pool, appPool, close } = createTestDatabasePools();
 
   beforeEach(async () => {
     await pool.query(
@@ -36,11 +29,11 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
   });
 
   afterAll(async () => {
-    await pool.end();
+    await close();
   });
 
   it('seeds private default categories via UserRegisteredEvent, enforces /accounts CRUD & strict 404 isolation', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice', 'alice@example.com');
     const bob = await registerTestUser(app, 'Bob', 'bob@example.com');
 
@@ -105,7 +98,7 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
   });
 
   it('reconciles account balances, transfers, /cards statements, category safe-delete, and filters across independent DDD modules', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice', 'alice@example.com');
 
     const acc1 = (
@@ -285,7 +278,7 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
   });
 
   it('handles Installment Purchases and Expense Adjustments with event emission and ordered account deletion cleanup', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const eventBus = app.get<DomainEventBus>(DOMAIN_EVENT_BUS);
     const recordedAdjustments: ExpenseAdjustmentRecordedEvent[] = [];
     eventBus.subscribe<ExpenseAdjustmentRecordedEvent>(EXPENSE_ADJUSTMENT_RECORDED_EVENT, async (event) => {
@@ -438,7 +431,7 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
   });
 
   it('prevents duplicate financial creations via Idempotency-Key across transactions, installments, and adjustments (including concurrent retries)', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice Idem', 'alice-idem@example.com');
     const bob = await registerTestUser(app, 'Bob Idem', 'bob-idem@example.com');
 
@@ -619,7 +612,7 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
   });
 
   it('detects concurrent edits on PATCH /transactions/:id via optimistic version locking', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice Version', 'alice-ver@example.com');
 
     const acc = (

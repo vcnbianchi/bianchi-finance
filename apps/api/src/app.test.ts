@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { isPrivateInternalEndpoint, parseTrustProxyConfig } from './config/networkUtils.js';
+import { extractRuntimeRoleFromUrls } from './db/rlsRole.js';
 import { AUDIT_LOG_PORT, type AuditLogPort } from './modules/audit/index.js';
 import type { FileStoragePort } from './modules/imported-documents/index.js';
 import type { ObservabilityPort, ServerErrorReportInput } from './shared/application/ports/observabilityPort.js';
@@ -266,6 +267,38 @@ describe('Bianchi Finance NestJS API foundation (/health, Helmet, env validation
         SENTRY_DSN: 'http://public@sentry.public.example.com/1',
       }),
     ).toThrow(/SENTRY_DSN.*HTTPS/);
+
+    // Runtime RLS role enforcement & credential validation (#23)
+    expect(soloProd.enforceRlsRuntimeRole).toBe(true);
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://finance.example.com',
+        TRUST_PROXY: '1',
+        DATABASE_URL: 'postgresql://bianchi_app:change_me_local_app_only@postgres:5432/bianchi_finance',
+        S3_ENDPOINT: 'http://minio:9000',
+        S3_ACCESS_KEY_ID: 'prod_minio_key',
+        S3_SECRET_ACCESS_KEY: 'StrongMinioSecret123!',
+      }),
+    ).toThrow(/DATABASE_URL/);
+
+    expect(
+      extractRuntimeRoleFromUrls({
+        migrationUrl: 'postgresql://bianchi:adminpass@localhost:5432/bianchi_finance',
+        runtimeUrl: 'postgresql://bianchi_app:apppass@localhost:5432/bianchi_finance',
+      }),
+    ).toEqual({
+      roleName: 'bianchi_app',
+      password: 'apppass',
+      databaseName: 'bianchi_finance',
+    });
+
+    expect(
+      extractRuntimeRoleFromUrls({
+        migrationUrl: 'postgresql://bianchi:adminpass@localhost:5432/bianchi_finance',
+        runtimeUrl: 'postgresql://bianchi:adminpass@localhost:5432/bianchi_finance',
+      }),
+    ).toBeNull();
   });
 
   it('reports unhandled 5xx errors to ObservabilityPort while ignoring 4xx client errors (#17)', async () => {

@@ -116,6 +116,6 @@ export class IdempotencyExecutor {
   }
 
   public async cleanupExpired(): Promise<number> {
-    return this.store.deleteExpired(this.clock.now());
+    return this.unitOfWork.runAsSystem(() => this.store.deleteExpired(this.clock.now()));
   }
 }

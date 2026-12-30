@@ -5,18 +5,19 @@ import fastifyHelmet from '@fastify/helmet';
 import fastifyMultipart from '@fastify/multipart';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Pool } from 'pg';
 import { AppModule } from './app.module.js';
 import { createLoggerOptions } from './config/logger.js';
 import type { FastifyTrustProxyValue } from './config/networkUtils.js';
-import * as schema from './db/schema.js';
 import { InMemoryEmailSender, type EmailSenderPort } from './modules/auth/index.js';
 import type { DocumentExtractorPort, PdfExtractionQueuePort } from './modules/import-batches/index.js';
 import type { FileStoragePort } from './modules/imported-documents/index.js';
 import { NoopObservabilityService, type ObservabilityPort } from './shared/application/ports/observabilityPort.js';
+import { DRIZZLE_UNIT_OF_WORK } from './shared/infrastructure/database/databaseTokens.js';
+import type { DrizzleUnitOfWork } from './shared/infrastructure/database/drizzleUnitOfWork.js';
 import { GlobalExceptionFilter } from './shared/presentation/filters/globalExceptionFilter.js';
+import { RlsRequestContextInterceptor } from './shared/presentation/interceptors/rlsRequestContextInterceptor.js';
 
 export interface BuildAppOptions {
   pool: Pool;
@@ -47,7 +48,6 @@ export type BianchiApiApp = NestFastifyApplication & {
 };
 
 export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp> {
-  const db = drizzle(options.pool, { schema });
   const isProduction = options.isProduction ?? false;
   const allowedOrigin = options.allowedOrigin ?? 'http://localhost:5173';
   const emailSender = options.emailSender ?? new InMemoryEmailSender();
@@ -60,7 +60,6 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot({
       pool: options.pool,
-      db,
       auth: {
         isProduction,
         allowedOrigin,
@@ -121,6 +120,8 @@ export async function buildApp(options: BuildAppOptions): Promise<BianchiApiApp>
     },
   });
 
+  const unitOfWork = app.get<DrizzleUnitOfWork>(DRIZZLE_UNIT_OF_WORK);
+  app.useGlobalInterceptors(new RlsRequestContextInterceptor(unitOfWork));
   app.useGlobalFilters(new GlobalExceptionFilter(options.observability ?? new NoopObservabilityService()));
 
   await app.init();

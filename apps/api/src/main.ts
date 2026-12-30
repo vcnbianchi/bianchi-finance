@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { buildApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { createDatabaseClient } from './db/client.js';
+import { assertRuntimeRoleEnforcesRls, inspectCurrentDatabaseRole } from './db/rlsRole.js';
 import {
   CleanupExpiredAuthDataUseCase,
   NoopEmailSender,
@@ -42,6 +43,15 @@ async function bootstrap(): Promise<void> {
   const emailSender = createEmailSenderFromEnv(env);
   let appLogger: { warn: (obj: unknown, msg: string) => void } | null = null;
 
+  if (env.enforceRlsRuntimeRole) {
+    try {
+      await assertRuntimeRoleEnforcesRls(pool);
+    } catch (error) {
+      await pool.end().catch(() => undefined);
+      throw error;
+    }
+  }
+
   const observability = createObservabilityFromEnv(env, {
     service: 'bianchi-finance-api',
     onDeliveryError: (error) => {
@@ -70,6 +80,20 @@ async function bootstrap(): Promise<void> {
     authRateLimitWindowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
   });
   appLogger = app.log;
+
+  if (!env.enforceRlsRuntimeRole) {
+    const roleStatus = await inspectCurrentDatabaseRole(pool).catch(() => null);
+    if (roleStatus && (roleStatus.isSuperuser || roleStatus.canBypassRls)) {
+      app.log.warn(
+        {
+          roleName: roleStatus.roleName,
+          isSuperuser: roleStatus.isSuperuser,
+          canBypassRls: roleStatus.canBypassRls,
+        },
+        'API is connected with a PostgreSQL role that bypasses Row-Level Security. Use the dedicated NOSUPERUSER NOBYPASSRLS runtime role (bianchi_app).',
+      );
+    }
+  }
 
   const cleanupAbandoned = app.get(CleanupAbandonedImportBatchesUseCase);
   const cleanupAuthData = app.get(CleanupExpiredAuthDataUseCase);

@@ -6,19 +6,12 @@ import type {
   ShareInvitationDto,
   TransactionDto,
 } from '@bianchi-finance/shared';
-import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
-import { TEST_ORIGIN, registerTestUser } from '../../test/testHelpers.js';
-
-const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+import { TEST_ORIGIN, createTestDatabasePools, registerTestUser } from '../../test/testHelpers.js';
 
 describe('Dashboard BFF — NestJS + Query Ports Composition Integration (Zero SQL Views)', () => {
-  const pool = new Pool({
-    connectionString: TEST_DATABASE_URL,
-    connectionTimeoutMillis: 3000,
-  });
+  const { adminPool: pool, appPool, close } = createTestDatabasePools();
 
   beforeEach(async () => {
     await pool.query(
@@ -27,11 +20,11 @@ describe('Dashboard BFF — NestJS + Query Ports Composition Integration (Zero S
   });
 
   afterAll(async () => {
-    await pool.end();
+    await close();
   });
 
   it('reconciles accounts, effective monthly summary (private + shared + adjustments), statements, categories, and participant balances without SQL views', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent', allowedOrigin: TEST_ORIGIN });
     const alice = await registerTestUser(app, 'Alice', 'alice@example.com');
     const bob = await registerTestUser(app, 'Bob', 'bob@example.com');
 

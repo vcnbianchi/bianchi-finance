@@ -1,7 +1,53 @@
+import { Pool } from 'pg';
 import type { BianchiApiApp } from '../app.js';
 import { EMAIL_SENDER_PORT, InMemoryEmailSender, SESSION_COOKIE_NAME } from '../modules/auth/index.js';
 
 export const TEST_ORIGIN = 'http://localhost:5173';
+
+export const DEFAULT_TEST_ADMIN_DATABASE_URL =
+  'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
+
+export const DEFAULT_TEST_APP_DATABASE_URL =
+  'postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance_test';
+
+export interface TestDatabasePools {
+  adminDatabaseUrl: string;
+  appDatabaseUrl: string;
+  adminPool: Pool;
+  appPool: Pool;
+  close: () => Promise<void>;
+}
+
+/**
+ * Provides separated PostgreSQL pools for integration tests:
+ * - `adminPool`: privileged migration/owner role for TRUNCATE and direct fixture inspection
+ * - `appPool`: dedicated NOSUPERUSER NOBYPASSRLS runtime role (`bianchi_app`) enforcing RLS
+ */
+export function createTestDatabasePools(options?: { appPoolMax?: number }): TestDatabasePools {
+  const adminDatabaseUrl = process.env.DATABASE_TEST_ADMIN_URL ?? DEFAULT_TEST_ADMIN_DATABASE_URL;
+  const appDatabaseUrl = process.env.DATABASE_TEST_URL ?? DEFAULT_TEST_APP_DATABASE_URL;
+
+  const adminPool = new Pool({
+    connectionString: adminDatabaseUrl,
+    connectionTimeoutMillis: 3000,
+  });
+
+  const appPool = new Pool({
+    connectionString: appDatabaseUrl,
+    connectionTimeoutMillis: 3000,
+    ...(options?.appPoolMax !== undefined ? { max: options.appPoolMax } : {}),
+  });
+
+  return {
+    adminDatabaseUrl,
+    appDatabaseUrl,
+    adminPool,
+    appPool,
+    close: async () => {
+      await Promise.all([appPool.end(), adminPool.end()]);
+    },
+  };
+}
 
 export interface TestActor {
   user: { id: string; name: string; email: string; timezone: string; defaultCurrencyCode: string };

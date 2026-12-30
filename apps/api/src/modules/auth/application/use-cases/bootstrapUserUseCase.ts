@@ -63,7 +63,7 @@ export class BootstrapUserUseCase {
           emailNormalized: persisted.email.toString(),
         },
       };
-      await this.eventBus.publish(registeredEvent);
+      await this.unitOfWork.runAsUser(persisted.id, () => this.eventBus.publish(registeredEvent));
 
       const verifiedEvent: EmailVerifiedEvent = {
         name: EMAIL_VERIFIED_EVENT,

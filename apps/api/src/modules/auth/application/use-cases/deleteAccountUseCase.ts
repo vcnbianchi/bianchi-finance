@@ -48,7 +48,8 @@ export class DeleteAccountUseCase {
       // Immediately revoke all active sessions to prevent concurrent mutations.
       await this.sessionRepository.deleteAllByUserId(lockedUser.id);
 
-      // Notify all owning modules (sharing, documents, ledger, audit) inside the same ACID transaction.
+      // Notify all owning modules (sharing, documents, ledger, audit) inside the same ACID transaction
+      // under an explicit system RLS scope for LGPD cross-participant anonymization & orphan cleanup.
       const event: AccountDeletionRequestedEvent = {
         name: ACCOUNT_DELETION_REQUESTED_EVENT,
         occurredAt: this.clock.now(),
@@ -58,7 +59,7 @@ export class DeleteAccountUseCase {
           emailNormalized: lockedUser.email.toString(),
         },
       };
-      await this.eventBus.publish(event);
+      await this.unitOfWork.runAsSystem(() => this.eventBus.publish(event));
 
       await this.userRepository.deleteById(lockedUser.id);
     });

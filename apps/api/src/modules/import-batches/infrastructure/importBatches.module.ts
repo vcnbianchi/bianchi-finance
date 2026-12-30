@@ -254,9 +254,13 @@ export class ImportBatchesModule {
         },
         {
           provide: CleanupAbandonedImportBatchesUseCase,
-          inject: [IMPORT_BATCH_REPOSITORY, CancelImportBatchUseCase, CLOCK],
-          useFactory: (batchRepo: ImportBatchRepository, cancelUseCase: CancelImportBatchUseCase, clock: Clock) =>
-            new CleanupAbandonedImportBatchesUseCase(batchRepo, cancelUseCase, clock),
+          inject: [IMPORT_BATCH_REPOSITORY, CancelImportBatchUseCase, UNIT_OF_WORK, CLOCK],
+          useFactory: (
+            batchRepo: ImportBatchRepository,
+            cancelUseCase: CancelImportBatchUseCase,
+            uow: UnitOfWork,
+            clock: Clock,
+          ) => new CleanupAbandonedImportBatchesUseCase(batchRepo, cancelUseCase, uow, clock),
         },
         {
           provide: CleanupUserImportBatchesUseCase,

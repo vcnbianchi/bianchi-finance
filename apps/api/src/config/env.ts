@@ -70,7 +70,14 @@ const envSchema = z
     SMTP_USER: optionalTrimmedString,
     SMTP_PASS: optionalTrimmedString,
     MAIL_FROM: z.string().trim().min(3).default('no-reply@bianchi-finance.local'),
-    DATABASE_URL: z.string().min(1).default('postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance'),
+    DATABASE_URL: z
+      .string()
+      .min(1)
+      .default('postgresql://bianchi_app:change_me_local_app_only@localhost:5432/bianchi_finance'),
+    DATABASE_MIGRATION_URL: optionalTrimmedString,
+    DATABASE_APP_USER: optionalTrimmedString,
+    DATABASE_APP_PASSWORD: optionalTrimmedString,
+    ENFORCE_RLS_RUNTIME_ROLE: optionalBooleanSchema,
     S3_ENDPOINT: z.string().url().default('http://localhost:9000'),
     S3_REGION: z.string().min(1).default('us-east-1'),
     S3_BUCKET: z.string().min(1).default('bianchi-finance-documents'),
@@ -117,11 +124,28 @@ const envSchema = z
       });
     }
 
-    if (env.DATABASE_URL.includes('change_me_local_only') || env.DATABASE_URL.includes('@localhost')) {
+    if (
+      env.DATABASE_URL.includes('change_me_local_only') ||
+      env.DATABASE_URL.includes('change_me_local_app_only') ||
+      env.DATABASE_URL.includes('@localhost')
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['DATABASE_URL'],
         message: 'DATABASE_URL must use production credentials and host when NODE_ENV=production.',
+      });
+    }
+
+    if (
+      env.DATABASE_MIGRATION_URL &&
+      (env.DATABASE_MIGRATION_URL.includes('change_me_local_only') ||
+        env.DATABASE_MIGRATION_URL.includes('change_me_local_app_only') ||
+        env.DATABASE_MIGRATION_URL.includes('@localhost'))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_MIGRATION_URL'],
+        message: 'DATABASE_MIGRATION_URL must use production credentials and host when NODE_ENV=production.',
       });
     }
 
@@ -177,6 +201,8 @@ export interface AppEnv extends RawAppEnv {
   trustProxy: FastifyTrustProxyValue;
   smtpSecure: boolean;
   pdfExtractionWorkerEnabled: boolean;
+  migrationDatabaseUrl: string;
+  enforceRlsRuntimeRole: boolean;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
@@ -190,5 +216,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     trustProxy: parseTrustProxyConfig(parsed.TRUST_PROXY, isProduction),
     smtpSecure: parsed.SMTP_SECURE ?? parsed.SMTP_PORT === 465,
     pdfExtractionWorkerEnabled: parsed.PDF_EXTRACTION_WORKER_ENABLED ?? true,
+    migrationDatabaseUrl: parsed.DATABASE_MIGRATION_URL ?? parsed.DATABASE_URL,
+    enforceRlsRuntimeRole: parsed.ENFORCE_RLS_RUNTIME_ROLE ?? isProduction,
   };
 }

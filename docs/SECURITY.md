@@ -48,7 +48,7 @@ Este documento analisa os riscos de segurança e privacidade da arquitetura apro
 - Política **deny-by-default**: toda rota da API exige autenticação explícita, exceto endpoints públicos declarados (`/health`, login, cadastro).
 - Toda tabela de dados privados exige `owner_user_id NOT NULL` com `FOREIGN KEY` no PostgreSQL e todo método de repositório recebe `actorUserId` como parâmetro obrigatório.
 - Consultas a recursos privados pertencentes a outro usuário retornam **`404 Not Found`** (nunca `403` quando isso revelar a existência do ID).
-- **Defesa em profundidade no PostgreSQL (`ADR-0006`):** constraints de integridade e avaliação opcional de *Row-Level Security* (RLS) para reforçar o isolamento caso uma consulta esqueça o filtro de usuário (ver **Decisões Pendentes**).
+- **Defesa em profundidade no PostgreSQL (`ADR-0006` e `ADR-0017`):** constraints de integridade + **Row-Level Security (RLS)** ativo e forçado (`ENABLE` + `FORCE ROW LEVEL SECURITY`) nas 14 tabelas privadas/compartilhadas sob role dedicada sem `SUPERUSER`/`BYPASSRLS` (`bianchi_app`) e contexto `SET LOCAL app.current_user_id` por transação, garantindo isolamento mesmo se uma consulta esquecer `WHERE owner_user_id = ...`.
 
 ### 2.3 Compartilhamento de Transações
 - **Consentimento explícito:** nenhuma `Transaction Share` impacta saldos ou relatórios do convidado enquanto `invitation_status = pending` ou `declined`.
@@ -168,6 +168,7 @@ Estes requisitos entram diretamente nos critérios de verificação das tarefas 
 - [x] **SEC-08 (Validação do Extrator & Anti-XSS):** Saídas inválidas ou com payload HTML/JS vindas do `DocumentExtractorPort` são bloqueadas/sanitizadas e nunca alteram o ledger sem confirmação humana. *(Verificado em `documentExtractor.test.ts` e `importBatches.test.ts`.)*
 - [x] **SEC-09 (Logs & Erros):** Teste automatizado inspeciona saída do logger em fluxos de login, transação e importação confirmando ausência de senha, cookie, texto bruto de PDF e stack trace na resposta HTTP. *(Verificado em `app.test.ts`, `auth.test.ts`, `transactions.test.ts`, `documents.test.ts`, `importBatches.test.ts`, `sharing.test.ts`, `auditReconfirmationRemoval.test.ts` e `adjustments.test.ts`.)*
 - [x] **SEC-10 (Exclusão de Conta):** Excluir conta remove definitivamente dados privados e PDFs do usuário e anonimiza sua identificação em transações compartilhadas de terceiros. *(Verificado em `accountDeletion.test.ts` e `e2e/mvp-journeys.spec.ts` Jornada 4.)*
+- [x] **SEC-11 (Defesa em Profundidade com PostgreSQL RLS — `ADR-0017`):** Role de runtime da API (`bianchi_app`) executa sem `SUPERUSER` e sem `BYPASSRLS`; todas as 14 tabelas privadas/compartilhadas possuem `ENABLE` + `FORCE ROW LEVEL SECURITY`; consultas SQL diretas sem filtro `WHERE owner_user_id` sob contexto de outro usuário (ou sem contexto) retornam zero linhas privadas e bloqueiam escritas forjadas (`42501`); e requisições concorrentes compartilhando o pool `pg` não sofrem vazamento de `app.current_user_id`. *(Verificado em `apps/api/src/shared/infrastructure/database/rls.integration.test.ts` e em toda a suíte de integração e E2E rodando sob `bianchi_app`.)*
 
 ---
 
@@ -189,7 +190,7 @@ Todas as 5 decisões levantadas pela análise foram aprovadas pelo responsável 
 1. **DP-01 — Alteração pós-aceite em transação compartilhada (M3):** qualquer alteração de valor total ou divisão de uma transação já aceita coloca a participação afetada em **`pending_reconfirmation`**, exigindo novo aceite do participante antes de atualizar o saldo dele (com notificação e `Audit Entry`).
 2. **DP-02 — Remoção de participante com `Settlement` existente (M3):** a remoção direta é **bloqueada**, exigindo ajuste ou cancelamento explícito para preservar a integridade contábil já liquidada.
 3. **DP-03 — Retenção de PDF de `Import Batch` cancelado ou abandonado (M2):** o PDF é **excluído fisicamente de imediato** ao cancelar o lote, e **após 7 dias** caso um lote fique abandonado sem confirmação.
-4. **DP-04 — PostgreSQL *Row-Level Security* (RLS):** manter **sem RLS** durante o MVP (adotando constraints/índices/views no PostgreSQL Core + validação obrigatória por `actorUserId` + **Authorizer / Field Projector** no servidor com testes negativos de isolamento). Reavaliado em 2026-12-23 antes da Fatia M3 e postergado para pós-MVP na [Issue #23](https://github.com/vcnbianchi/bianchi-finance/issues/23).
+4. **DP-04 — PostgreSQL *Row-Level Security* (RLS):** mantido sem RLS durante o MVP inicial e **ativado como camada de defesa em profundidade** na [Issue #23](https://github.com/vcnbianchi/bianchi-finance/issues/23) ([`ADR-0017`](./adr/0017-postgresql-row-level-security-defense-in-depth.md)), com role de runtime dedicada (`bianchi_app`, `NOSUPERUSER NOBYPASSRLS`), `ENABLE` + `FORCE ROW LEVEL SECURITY` nas 14 tabelas de domínio/idempotência e `SET LOCAL app.current_user_id` isolado por transação no `DrizzleUnitOfWork`.
 5. **DP-05 — Janela de retenção de backups:** retenção rotativa de **30 dias** para backups diários criptografados (`pg_dump` e bucket S3 privado), equilibrando recuperação de desastres e conformidade de exclusão (LGPD).
 
 _Nenhuma decisão de segurança pendente no momento._

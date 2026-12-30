@@ -1,11 +1,10 @@
 import { PassThrough } from 'node:stream';
-import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
 import { ERROR_CODES, PUBLIC_DOMAIN_ERROR_CODES } from '../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../shared/domain/events/domainEvent.js';
 import { DOMAIN_EVENT_BUS } from '../../shared/infrastructure/database/databaseTokens.js';
-import { registerTestUser } from '../../test/testHelpers.js';
+import { createTestDatabasePools, registerTestUser } from '../../test/testHelpers.js';
 import {
   ACCOUNT_DELETION_REQUESTED_EVENT,
   CSRF_COOKIE_NAME,
@@ -20,9 +19,6 @@ import {
   type UserRegisteredEvent,
 } from './index.js';
 import { CryptoTokenService } from './infrastructure/adapters/cryptoTokenService.js';
-
-const TEST_DATABASE_URL =
-  process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
 const tokenService = new CryptoTokenService();
 
@@ -39,10 +35,7 @@ function extractCookieValue(setCookieHeader: string | string[] | undefined, name
 }
 
 describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01, #11, #15)', () => {
-  const pool = new Pool({
-    connectionString: TEST_DATABASE_URL,
-    connectionTimeoutMillis: 3000,
-  });
+  const { adminPool: pool, appPool, close } = createTestDatabasePools();
 
   beforeEach(async () => {
     await pool.query(
@@ -51,11 +44,11 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
   });
 
   afterAll(async () => {
-    await pool.end();
+    await close();
   });
 
   it('rejects private route /auth/me without a valid session cookie with stable error code (CA-01)', async () => {
-    const app = await buildApp({ pool, logLevel: 'silent' });
+    const app = await buildApp({ pool: appPool, logLevel: 'silent' });
     const response = await app.inject({ method: 'GET', url: '/auth/me' });
     await app.close();
 
@@ -67,7 +60,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('exposes GET /auth/config and blocks POST /auth/register when registrationEnabled=false (#11)', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       logLevel: 'silent',
       registrationEnabled: false,
       emailSender: new NoopEmailSender(),
@@ -97,7 +90,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('registers with Argon2id hash, requires e-mail verification before login, hashes action tokens with SHA-256, and returns neutral duplicate response', async () => {
     const emailSender = new InMemoryEmailSender();
-    const app = await buildApp({ pool, emailSender, logLevel: 'silent' });
+    const app = await buildApp({ pool: appPool, emailSender, logLevel: 'silent' });
     const eventBus = app.get<DomainEventBus>(DOMAIN_EVENT_BUS);
     const registeredEvents: UserRegisteredEvent[] = [];
     const verifiedEvents: EmailVerifiedEvent[] = [];
@@ -203,7 +196,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('prevents Share Invitation hijacking until the invited e-mail is actually verified (ADR-0010)', async () => {
     const emailSender = new InMemoryEmailSender();
-    const app = await buildApp({ pool, emailSender, logLevel: 'silent' });
+    const app = await buildApp({ pool: appPool, emailSender, logLevel: 'silent' });
 
     const owner = await registerTestUser(app, 'Owner Alice', 'owner@example.com');
     const accRes = await app.inject({
@@ -283,7 +276,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('completes forgot-password -> reset-password flow and revokes all active sessions in PostgreSQL (#11)', async () => {
     const emailSender = new InMemoryEmailSender();
-    const app = await buildApp({ pool, emailSender, logLevel: 'silent' });
+    const app = await buildApp({ pool: appPool, emailSender, logLevel: 'silent' });
 
     const actor = await registerTestUser(app, 'Pedro Reset', 'pedro@example.com');
     const meBefore = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie: actor.cookie } });
@@ -323,7 +316,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('rotates session on login, enforces CSRF on logout, and immediately revokes session in PostgreSQL', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       logLevel: 'silent',
       allowedOrigin: 'http://localhost:5173',
     });
@@ -411,7 +404,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('enforces proxy-aware IP and per-account rate limiting behind TRUST_PROXY=1 (#11)', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       logLevel: 'silent',
       trustProxy: (_address, hop) => hop < 1,
       authRateLimitMax: 2,
@@ -471,7 +464,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('enforces auth, CSRF, password check, deletes user + sessions, and emits AccountDeletionRequestedEvent', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       logLevel: 'silent',
       allowedOrigin: 'http://localhost:5173',
     });
@@ -516,7 +509,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
     logStream.on('data', (chunk: Buffer) => logChunks.push(chunk.toString('utf8')));
 
     const app = await buildApp({
-      pool,
+      pool: appPool,
       logLevel: 'info',
       logStream,
       isProduction: true,
@@ -576,7 +569,7 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
 
   it('persists and updates user timezone and defaultCurrencyCode via PATCH /auth/preferences (#20)', async () => {
     const app = await buildApp({
-      pool,
+      pool: appPool,
       logLevel: 'silent',
     });
 

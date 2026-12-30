@@ -1,8 +1,6 @@
 import { Global, Module, type DynamicModule } from '@nestjs/common';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import type { DatabaseClient } from '../../../db/client.js';
-import * as schema from '../../../db/schema.js';
 import { IdempotencyExecutor } from '../../application/services/idempotencyExecutor.js';
 import { SystemClock } from '../clock/systemClock.js';
 import { InProcessDomainEventBus } from '../events/inProcessDomainEventBus.js';
@@ -28,8 +26,9 @@ export interface DatabaseModuleOptions {
 @Module({})
 export class DatabaseModule {
   public static forRoot(options: DatabaseModuleOptions): DynamicModule {
-    const db = options.db ?? drizzle(options.pool, { schema });
-    const unitOfWork = new DrizzleUnitOfWork(db);
+    // Always construct DrizzleUnitOfWork from the pg Pool so standalone queries inherit RLS transaction scoping.
+    const unitOfWork = new DrizzleUnitOfWork(options.pool);
+    const db = options.db ?? unitOfWork.getDb();
     const eventBus = new InProcessDomainEventBus();
     const clock = new SystemClock();
     const idempotencyStore = new DrizzleIdempotencyStore(unitOfWork);
