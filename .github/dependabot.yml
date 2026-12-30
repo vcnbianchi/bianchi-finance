@@ -1,0 +1,128 @@
+# Versioned dependency update policy (Issue #19).
+# See docs/DEPENDENCY_POLICY.md for cadence, grouping, and major-upgrade rules.
+version: 2
+
+updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'monthly'
+      time: '09:00'
+      timezone: 'America/Sao_Paulo'
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      frontend-minor-patch:
+        applies-to: 'version-updates'
+        patterns:
+          - 'react*'
+          - '@types/react*'
+          - '@fluentui/*'
+          - '@tanstack/*'
+          - 'react-router*'
+          - 'react-hook-form'
+          - '@hookform/*'
+          - 'vite'
+          - '@vitejs/*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      backend-minor-patch:
+        applies-to: 'version-updates'
+        patterns:
+          - '@nestjs/*'
+          - 'fastify'
+          - '@fastify/*'
+          - 'drizzle-*'
+          - 'pg'
+          - '@types/pg'
+          - 'argon2'
+          - 'nodemailer'
+          - '@types/nodemailer'
+          - 'unpdf'
+          - '@aws-sdk/*'
+          - '@sentry/*'
+          - 'rxjs'
+          - 'reflect-metadata'
+          - 'zod'
+        update-types:
+          - 'minor'
+          - 'patch'
+      tooling-and-tests-minor-patch:
+        applies-to: 'version-updates'
+        patterns:
+          - 'eslint*'
+          - '@eslint/*'
+          - 'typescript-eslint'
+          - 'prettier'
+          - 'typescript'
+          - 'vitest'
+          - '@vitest/*'
+          - '@playwright/*'
+          - '@axe-core/*'
+          - '@testing-library/*'
+          - 'jsdom'
+          - 'fast-check'
+          - 'turbo'
+          - 'tsx'
+          - 'husky'
+          - 'lint-staged'
+          - '@types/node'
+        update-types:
+          - 'minor'
+          - 'patch'
+      other-minor-patch:
+        applies-to: 'version-updates'
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'monthly'
+      time: '09:00'
+      timezone: 'America/Sao_Paulo'
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(ci)'
+    groups:
+      github-actions:
+        applies-to: 'version-updates'
+        patterns:
+          - '*'
+
+  - package-ecosystem: 'docker'
+    directories:
+      - '/apps/api'
+      - '/apps/web'
+    schedule:
+      interval: 'monthly'
+      time: '09:00'
+      timezone: 'America/Sao_Paulo'
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(docker)'
+    groups:
+      docker-base-images:
+        applies-to: 'version-updates'
+        patterns:
+          - '*'
+
+  - package-ecosystem: 'docker-compose'
+    directory: '/'
+    schedule:
+      interval: 'monthly'
+      time: '09:00'
+      timezone: 'America/Sao_Paulo'
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(docker)'
+    groups:
+      docker-compose-services:
+        applies-to: 'version-updates'
+        patterns:
+          - '*'

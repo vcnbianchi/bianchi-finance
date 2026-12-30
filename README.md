@@ -75,6 +75,8 @@ Uma pessoa nova consegue subir o projeto inteiro localmente seguindo apenas os p
 | `pnpm build` | Compila `@bianchi-finance/shared`, `@bianchi-finance/api` e `@bianchi-finance/web` |
 | `pnpm test` | Executa testes unitários e de integração (requer `docker compose up -d` e banco de teste migrado) |
 | `pnpm test:e2e` | Executa jornadas ponta a ponta com Playwright + Mailpit |
+| `pnpm audit:deps` | Audita vulnerabilidades `high`/`critical` nas dependências (mesmo gate do CI) |
+| `pnpm deps:outdated` | Lista dependências desatualizadas em todos os workspaces do monorepo |
 | `pnpm user:create` | Cria usuário já com e-mail verificado via CLI (útil com cadastro fechado) |
 | `pnpm user:reset-password` | Redefine senha e revoga sessões de um usuário via CLI |
 | `pnpm backup` / `pnpm backup:verify` | Gera backup criptografado (AES-256-GCM) e valida restauração em banco isolado |
@@ -115,6 +117,7 @@ O desenvolvimento do Bianchi Finance é conduzido com apoio de agentes de IA, ma
 - [`docs/SECURITY.md`](./docs/SECURITY.md): análise de ameaças, matriz de permissões, checklist de segurança e riscos residuais.
 - [`docs/SELF_HOSTING.md`](./docs/SELF_HOSTING.md): análise técnica e guia completo de operação self-hosted.
 - [`docs/OPERATIONS_BACKUP.md`](./docs/OPERATIONS_BACKUP.md): operação de backups criptografados e verificação de restauração.
+- [`docs/DEPENDENCY_POLICY.md`](./docs/DEPENDENCY_POLICY.md): política de atualização mensal agrupada de dependências, Dependabot e auditoria no CI.
 - `docs/adr/`: registros de decisões arquiteturais (*Architecture Decision Records*, `0001`–`0012`).
 - `docs/agents/`: convenções do rastreador no GitHub Issues, rótulos de triagem e documentação de domínio.
 
