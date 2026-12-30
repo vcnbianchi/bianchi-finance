@@ -1,5 +1,41 @@
-import { toSafeIntegerCents } from '@bianchi-finance/shared';
 import { customType } from 'drizzle-orm/pg-core';
+
+const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+/**
+ * Self-contained safe integer converter so Drizzle schemas and `pnpm db:migrate`
+ * work on a fresh checkout before `@bianchi-finance/shared` is compiled.
+ */
+function parseSafeInteger(value: unknown): number {
+  if (typeof value === 'number') {
+    if (!Number.isSafeInteger(value)) {
+      throw new RangeError('Numeric value from PostgreSQL is outside JavaScript safe integer bounds.');
+    }
+    return value;
+  }
+
+  if (typeof value === 'bigint') {
+    if (value < MIN_SAFE_BIGINT || value > MAX_SAFE_BIGINT) {
+      throw new RangeError('BigInt value from PostgreSQL is outside JavaScript safe integer bounds.');
+    }
+    return Number(value);
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!/^-?\d+$/.test(trimmed)) {
+      throw new RangeError(`Expected integer value from PostgreSQL, received "${trimmed}".`);
+    }
+    const parsed = BigInt(trimmed);
+    if (parsed < MIN_SAFE_BIGINT || parsed > MAX_SAFE_BIGINT) {
+      throw new RangeError('Integer string from PostgreSQL is outside JavaScript safe integer bounds.');
+    }
+    return Number(parsed);
+  }
+
+  throw new RangeError('Unsupported value type from PostgreSQL bigint column.');
+}
 
 /**
  * Drizzle PostgreSQL `bigint` column for monetary cent amounts that strictly validates
@@ -17,7 +53,7 @@ export const safeBigintCents = customType<{ data: number; driverData: string | n
     return String(value);
   },
   fromDriver(value: string | number | bigint): number {
-    return toSafeIntegerCents(value);
+    return parseSafeInteger(value);
   },
 });
 
@@ -29,7 +65,7 @@ export function parseDbSafeIntCents(raw: unknown): number {
   if (raw === null || raw === undefined) {
     return 0;
   }
-  return toSafeIntegerCents(raw);
+  return parseSafeInteger(raw);
 }
 
 /**
@@ -39,7 +75,7 @@ export function parseDbSafeIntCount(raw: unknown): number {
   if (raw === null || raw === undefined) {
     return 0;
   }
-  const value = toSafeIntegerCents(raw);
+  const value = parseSafeInteger(raw);
   if (value < 0) {
     throw new RangeError('Database count cannot be negative.');
   }
