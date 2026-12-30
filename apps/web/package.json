@@ -18,13 +18,22 @@
     "@bianchi-finance/shared": "workspace:*",
     "@fluentui/react-components": "^9.62.0",
     "@fluentui/react-icons": "^2.0.348",
+    "@hookform/resolvers": "^5.9.2",
+    "@tanstack/react-query": "^5.109.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.94.0",
+    "react-router": "^7.18.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^18.3.20",
     "@types/react-dom": "^18.3.6",
     "@vitejs/plugin-react": "^4.4.1",
+    "jsdom": "^31.3.0",
     "typescript": "^5.8.2",
     "vite": "^6.3.5",
     "vitest": "^4.1.11"
