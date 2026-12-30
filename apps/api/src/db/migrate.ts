@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { PgBoss } from 'pg-boss';
 import { loadEnv } from '../config/env.js';
 import { createDatabaseClient } from './client.js';
 import { ensureRuntimeRlsRole, extractRuntimeRoleFromUrls } from './rlsRole.js';
@@ -11,6 +12,19 @@ function resolveMigrationsFolder(): string {
   return path.resolve(currentDir, '../../drizzle');
 }
 
+async function ensurePgBossSchema(migrationDatabaseUrl: string): Promise<void> {
+  // Initialize/migrate pg-boss tables under the privileged migration role so the non-privileged
+  // runtime role (bianchi_app) never requires CREATE privileges on the database (ADR-0017).
+  const boss = new PgBoss({
+    connectionString: migrationDatabaseUrl,
+    schema: 'pgboss',
+    supervise: false,
+    schedule: false,
+  });
+  await boss.start();
+  await boss.stop({ graceful: false });
+}
+
 async function main(): Promise<void> {
   const env = loadEnv();
   const migrationDatabaseUrl = env.migrationDatabaseUrl;
@@ -19,6 +33,7 @@ async function main(): Promise<void> {
 
   try {
     await migrate(db, { migrationsFolder });
+    await ensurePgBossSchema(migrationDatabaseUrl);
 
     const runtimeRoleConfig = extractRuntimeRoleFromUrls({
       migrationUrl: migrationDatabaseUrl,

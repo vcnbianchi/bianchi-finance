@@ -135,6 +135,22 @@ export async function ensureRuntimeRlsRole(pool: Pool, config: RuntimeRoleProvis
       FOR rec IN SELECT sequencename FROM pg_sequences WHERE schemaname = 'pgboss' LOOP
         EXECUTE format('ALTER SEQUENCE pgboss.%I OWNER TO %I', rec.sequencename, ${roleLiteral});
       END LOOP;
+      FOR rec IN
+        SELECT t.typname
+        FROM pg_type t
+        JOIN pg_namespace n ON n.oid = t.typnamespace
+        WHERE n.nspname = 'pgboss' AND t.typtype IN ('e', 'd')
+      LOOP
+        EXECUTE format('ALTER TYPE pgboss.%I OWNER TO %I', rec.typname, ${roleLiteral});
+      END LOOP;
+      FOR rec IN
+        SELECT p.oid::regprocedure::text AS sig
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'pgboss'
+      LOOP
+        EXECUTE format('ALTER FUNCTION %s OWNER TO %I', rec.sig, ${roleLiteral});
+      END LOOP;
     END
     $$;
   `);
