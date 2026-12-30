@@ -37,7 +37,10 @@ function FakeLoginScreen() {
   );
 }
 
-function renderTestRouter(initialEntries: string[], initialUser: { id: string; name: string; email: string } | null) {
+function renderTestRouter(
+  initialEntries: string[],
+  initialUser: { id: string; name: string; email: string; timezone: string; defaultCurrencyCode: string } | null,
+) {
   let currentUser = initialUser;
   const queryClient = createAppQueryClient();
   const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
@@ -104,7 +107,9 @@ function renderTestRouter(initialEntries: string[], initialUser: { id: string; n
   return {
     queryClient,
     router,
-    setServerUser(next: { id: string; name: string; email: string } | null) {
+    setServerUser(
+      next: { id: string; name: string; email: string; timezone: string; defaultCurrencyCode: string } | null,
+    ) {
       currentUser = next;
     },
   };
@@ -114,6 +119,8 @@ const VALID_TEST_USER = {
   id: '11111111-1111-4111-8111-111111111111',
   name: 'Ana',
   email: 'ana@test.com',
+  timezone: 'America/Sao_Paulo',
+  defaultCurrencyCode: 'BRL',
 };
 
 describe('RouteGuards, 404, and session expiration isolation (ADR-0014)', () => {

@@ -1,5 +1,6 @@
 import type { TransactionType } from '@bianchi-finance/shared';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
+import { assertDomainSameCurrency } from '../../../../shared/domain/value-objects/moneyCents.js';
 import type { AccountPort } from '../../../accounts/index.js';
 import type { CardPort } from '../../../cards/index.js';
 import type { CategoryPort } from '../../../categories/index.js';
@@ -17,6 +18,7 @@ export interface ResolvedTransactionFields {
   type: TransactionType;
   description: string;
   amountCents: number;
+  currencyCode: string;
   occurredOn: string;
   financialAccountId: string | null;
   destinationFinancialAccountId: string | null;
@@ -55,7 +57,7 @@ export class TransactionLinkResolver {
     if (input.destinationFinancialAccountId || input.creditCardId || input.statementId) {
       throw new ValidationError('Receitas devem ser vinculadas apenas a uma conta financeira.', 'INVALID_INCOME_LINKS');
     }
-    await this.accountPort.assertOwned(input.financialAccountId, ownerUserId);
+    const account = await this.accountPort.assertOwned(input.financialAccountId, ownerUserId);
     if (input.categoryId) {
       await this.categoryPort.assertOwned(input.categoryId, ownerUserId);
     }
@@ -64,6 +66,7 @@ export class TransactionLinkResolver {
         type: 'income' as const,
         description: input.description,
         amountCents: input.amountCents,
+        currencyCode: account.currencyCode,
         occurredOn: input.occurredOn,
         financialAccountId: input.financialAccountId,
         destinationFinancialAccountId: null,
@@ -100,12 +103,13 @@ export class TransactionLinkResolver {
     }
 
     if (usesAccount) {
-      await this.accountPort.assertOwned(input.financialAccountId!, ownerUserId);
+      const account = await this.accountPort.assertOwned(input.financialAccountId!, ownerUserId);
       return {
         fields: {
           type: 'expense' as const,
           description: input.description,
           amountCents: input.amountCents,
+          currencyCode: account.currencyCode,
           occurredOn: input.occurredOn,
           financialAccountId: input.financialAccountId,
           destinationFinancialAccountId: null,
@@ -117,16 +121,20 @@ export class TransactionLinkResolver {
     }
 
     let resolvedStatement: { id: string; creditCardId: string };
+    let currencyCode: string;
     if (input.statementId) {
       resolvedStatement = await this.statementPort.assertOwned(input.statementId, ownerUserId);
       if (input.creditCardId && input.creditCardId !== resolvedStatement.creditCardId) {
         throw new ValidationError('A fatura selecionada não pertence ao cartão informado.', 'STATEMENT_CARD_MISMATCH');
       }
+      const card = await this.cardPort.assertOwned(resolvedStatement.creditCardId, ownerUserId);
+      currencyCode = card.currencyCode;
     } else {
       const card = await this.cardPort.assertOwned(input.creditCardId!, ownerUserId);
       const cycle = card.billingCycle.resolveCycleForDate(input.occurredOn);
       const [stmt] = await this.statementPort.ensureForCycles(card.id, ownerUserId, [cycle]);
       resolvedStatement = stmt!;
+      currencyCode = card.currencyCode;
     }
 
     return {
@@ -134,6 +142,7 @@ export class TransactionLinkResolver {
         type: 'expense' as const,
         description: input.description,
         amountCents: input.amountCents,
+        currencyCode,
         occurredOn: input.occurredOn,
         financialAccountId: null,
         destinationFinancialAccountId: null,
@@ -164,11 +173,20 @@ export class TransactionLinkResolver {
       );
     }
 
-    await this.accountPort.assertOwned(input.financialAccountId, ownerUserId, 'Conta de origem não encontrada.');
-    await this.accountPort.assertOwned(
+    const sourceAccount = await this.accountPort.assertOwned(
+      input.financialAccountId,
+      ownerUserId,
+      'Conta de origem não encontrada.',
+    );
+    const destAccount = await this.accountPort.assertOwned(
       input.destinationFinancialAccountId,
       ownerUserId,
       'Conta de destino não encontrada.',
+    );
+    const currencyCode = assertDomainSameCurrency(
+      sourceAccount.currencyCode,
+      destAccount.currencyCode,
+      'Transferências só podem ocorrer entre contas financeiras da mesma moeda.',
     );
 
     return {
@@ -176,6 +194,7 @@ export class TransactionLinkResolver {
         type: 'transfer' as const,
         description: input.description,
         amountCents: input.amountCents,
+        currencyCode,
         occurredOn: input.occurredOn,
         financialAccountId: input.financialAccountId,
         destinationFinancialAccountId: input.destinationFinancialAccountId,
@@ -203,17 +222,24 @@ export class TransactionLinkResolver {
       );
     }
 
-    await this.accountPort.assertOwned(input.financialAccountId, ownerUserId);
+    const account = await this.accountPort.assertOwned(input.financialAccountId, ownerUserId);
     const ownedStmt = await this.statementPort.assertOwned(input.statementId, ownerUserId);
     if (input.creditCardId && input.creditCardId !== ownedStmt.creditCardId) {
       throw new ValidationError('A fatura selecionada não pertence ao cartão informado.', 'STATEMENT_CARD_MISMATCH');
     }
+    const card = await this.cardPort.assertOwned(ownedStmt.creditCardId, ownerUserId);
+    const currencyCode = assertDomainSameCurrency(
+      account.currencyCode,
+      card.currencyCode,
+      'A conta pagadora e o cartão da fatura devem possuir a mesma moeda.',
+    );
 
     return {
       fields: {
         type: 'statement_payment' as const,
         description: input.description,
         amountCents: input.amountCents,
+        currencyCode,
         occurredOn: input.occurredOn,
         financialAccountId: input.financialAccountId,
         destinationFinancialAccountId: null,

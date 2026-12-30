@@ -8,6 +8,12 @@ export {
   requestPasswordReset,
   resendVerificationEmail,
   resetPasswordWithToken,
+  updateProfilePreferences,
   verifyEmailToken,
 } from './api/authApi.js';
-export { AuthSessionProvider, useAuthSession, type AuthSessionContextValue } from './hooks/AuthSessionProvider.js';
+export {
+  AuthSessionProvider,
+  useAuthSession,
+  useOptionalAuthUser,
+  type AuthSessionContextValue,
+} from './hooks/AuthSessionProvider.js';

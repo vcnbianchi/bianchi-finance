@@ -18,6 +18,8 @@ export interface BootstrapUserInput {
   name: string;
   email: string;
   password: string;
+  timezone?: string;
+  defaultCurrencyCode?: string;
 }
 
 export class BootstrapUserUseCase {
@@ -45,6 +47,8 @@ export class BootstrapUserUseCase {
       email,
       passwordHash,
       emailVerifiedAt: now,
+      timezone: input.timezone,
+      defaultCurrencyCode: input.defaultCurrencyCode,
       now,
     });
 
@@ -78,6 +82,8 @@ export class BootstrapUserUseCase {
       id: created.id,
       name: created.name,
       email: created.email.toString(),
+      timezone: created.timezone,
+      defaultCurrencyCode: created.defaultCurrencyCode,
     };
   }
 }

@@ -1,4 +1,4 @@
-import { getTodayIsoBrt } from '@bianchi-finance/shared';
+import { getTodayIsoDate } from '@bianchi-finance/shared';
 import type { Clock } from '../../application/ports/clock.js';
 
 export class SystemClock implements Clock {
@@ -6,7 +6,7 @@ export class SystemClock implements Clock {
     return new Date();
   }
 
-  public todayIsoBrt(): string {
-    return getTodayIsoBrt();
+  public todayIsoDate(timeZone: string): string {
+    return getTodayIsoDate(timeZone, this.now());
   }
 }

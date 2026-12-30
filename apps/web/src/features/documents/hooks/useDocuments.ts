@@ -30,6 +30,16 @@ export function useImportBatchesQuery() {
   return useQuery({
     queryKey: queryKeys.importBatches.all,
     queryFn: ({ signal }) => listImportBatches(signal),
+    refetchInterval: (query) => (query.state.data?.some((batch) => batch.status === 'processing') ? 1500 : false),
+  });
+}
+
+export function useImportBatchDetailQuery(batchId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.importBatches.detail(batchId ?? '__none__'),
+    queryFn: ({ signal }) => getImportBatchDetail(batchId!, signal),
+    enabled: Boolean(batchId),
+    refetchInterval: (query) => (query.state.data?.batch.status === 'processing' ? 1000 : false),
   });
 }
 

@@ -1,5 +1,7 @@
+import { MAX_MONEY_CENTS } from '@bianchi-finance/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { parseDbSafeIntCents } from './infrastructure/database/moneyColumn.js';
 import {
   IDEMPOTENCY_KEY_TTL_MS,
   IdempotencyExecutor,
@@ -34,8 +36,14 @@ describe('Shared Kernel — Domain Value Objects', () => {
     expect(MoneyCents.zero().isZero()).toBe(true);
 
     expect(() => MoneyCents.fromCents(12.5)).toThrow(ValidationError);
+    expect(() => MoneyCents.fromCents(MAX_MONEY_CENTS + 1)).toThrow(ValidationError);
+    expect(() => MoneyCents.fromCents(Number.MAX_SAFE_INTEGER + 1)).toThrow(ValidationError);
     expect(() => MoneyCents.positive(0)).toThrow(ValidationError);
     expect(() => MoneyCents.nonNegative(-1)).toThrow(ValidationError);
+
+    expect(parseDbSafeIntCents('12500')).toBe(12500);
+    expect(parseDbSafeIntCents(null)).toBe(0);
+    expect(() => parseDbSafeIntCents('9007199254740992')).toThrow(RangeError);
   });
 
   it('parses and rejects invalid calendar IsoDate values', () => {
@@ -245,7 +253,7 @@ describe('Shared Kernel — IdempotencyExecutor (unit)', () => {
 
     const executor = new IdempotencyExecutor(store, unitOfWork, {
       now: () => now,
-      todayIsoBrt: () => '2026-06-10',
+      todayIsoDate: () => '2026-06-10',
     });
 
     return {

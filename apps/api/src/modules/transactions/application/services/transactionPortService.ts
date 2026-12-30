@@ -1,4 +1,9 @@
-import type { DuplicateCandidateTransactionDto, ImportBatchItemType, SplitRule } from '@bianchi-finance/shared';
+import {
+  safeAddCents,
+  type DuplicateCandidateTransactionDto,
+  type ImportBatchItemType,
+  type SplitRule,
+} from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
@@ -132,6 +137,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
         type: 'expense',
         description: item.description,
         amountCents: item.amountCents,
+        currencyCode: item.currencyCode,
         occurredOn: item.occurredOn,
         financialAccountId: null,
         destinationFinancialAccountId: null,
@@ -246,6 +252,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
       type: tx.type as ImportBatchItemType,
       description: tx.description,
       amountCents: tx.amountCents,
+      currencyCode: tx.currencyCode,
       occurredOn: tx.occurredOn,
       financialAccountId: tx.financialAccountId,
       creditCardId: tx.creditCardId,
@@ -273,6 +280,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
         type: tx.type,
         description: tx.description,
         amountCents: tx.amountCents,
+        currencyCode: tx.currencyCode,
         occurredOn: tx.occurredOn,
         financialAccountId: tx.financialAccountId,
         creditCardId: tx.statementId ? (cardByStmtId.get(tx.statementId) ?? null) : null,
@@ -294,6 +302,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
         type: tx.type as ImportBatchItemType,
         description: tx.description,
         amountCents: tx.amountCents,
+        currencyCode: tx.currencyCode,
         occurredOn: tx.occurredOn,
         financialAccountId: tx.financialAccountId,
         creditCardId: tx.creditCardId,
@@ -340,6 +349,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
       type: resolved.fields.type,
       description: resolved.fields.description,
       amountCents: resolved.fields.amountCents,
+      currencyCode: resolved.fields.currencyCode,
       occurredOn: resolved.fields.occurredOn,
       financialAccountId: resolved.fields.financialAccountId,
       destinationFinancialAccountId: null,
@@ -397,12 +407,13 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
 
     return txs.map((tx) => {
       const adj = adjMap.get(tx.id);
-      const totalAdjustmentsCents = (adj?.refundedCents ?? 0) + (adj?.reimbursedCents ?? 0);
+      const totalAdjustmentsCents = safeAddCents(adj?.refundedCents ?? 0, adj?.reimbursedCents ?? 0);
       return {
         id: tx.id,
         type: tx.type as 'income' | 'expense',
         categoryId: tx.categoryId,
         amountCents: tx.amountCents,
+        currencyCode: tx.currencyCode,
         totalAdjustmentsCents,
         isShared: tx.isShared(),
       };
@@ -421,6 +432,7 @@ export class TransactionPortService implements TransactionPort, TransactionQuery
         id: tx.id,
         occurredOn: tx.occurredOn,
         type: tx.type,
+        currencyCode: tx.currencyCode,
         isShared: tx.isShared(),
         cancelledAt: tx.cancelledAt,
       });

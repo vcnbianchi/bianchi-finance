@@ -2,8 +2,8 @@ import {
   PARTICIPANT_ROLE_LABELS,
   SPLIT_RULE_LABELS,
   VISIBILITY_SCOPE_LABELS,
-  formatCentsBrl,
   formatIsoDateBr,
+  formatMoneyCents,
   type ShareInvitationDto,
 } from '@bianchi-finance/shared';
 import { Button, makeStyles, tokens } from '@fluentui/react-components';
@@ -76,9 +76,9 @@ export function ShareInvitationsSection({ invitations, respondingId, onRespond }
               </div>
               <span className={pageStyles.rowMeta}>
                 Compartilhado por {inv.sharedBy.name} • Data: {formatIsoDateBr(inv.occurredOn)} • Sua cota:{' '}
-                <strong>{formatCentsBrl(inv.myShareAmountCents)}</strong>
+                <strong>{formatMoneyCents(inv.myShareAmountCents, inv.currencyCode)}</strong>
                 {inv.visibilityScope === 'full'
-                  ? ` • Total: ${formatCentsBrl(inv.totalAmountCents)} (${SPLIT_RULE_LABELS[inv.splitRule]})`
+                  ? ` • Total: ${formatMoneyCents(inv.totalAmountCents, inv.currencyCode)} (${SPLIT_RULE_LABELS[inv.splitRule]})`
                   : ''}
               </span>
 
@@ -86,7 +86,8 @@ export function ShareInvitationsSection({ invitations, respondingId, onRespond }
                 <div className={styles.participantsList}>
                   {inv.participants.map((p) => (
                     <span key={p.shareId} className={styles.participantChip}>
-                      {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} • {formatCentsBrl(p.shareAmountCents)})
+                      {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]} •{' '}
+                      {formatMoneyCents(p.shareAmountCents, inv.currencyCode)})
                     </span>
                   ))}
                 </div>

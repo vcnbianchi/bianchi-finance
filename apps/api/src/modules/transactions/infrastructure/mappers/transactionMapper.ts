@@ -1,4 +1,5 @@
 import type { SplitRule, TransactionType } from '@bianchi-finance/shared';
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import { Transaction } from '../../domain/entities/transaction.js';
 import type { TransactionRecord } from '../schema.js';
 
@@ -9,7 +10,7 @@ export class TransactionMapper {
       ownerUserId: row.ownerUserId,
       type: row.type as TransactionType,
       description: row.description,
-      amountCents: Number(row.amountCents),
+      amountCents: parseDbSafeIntCents(row.amountCents),
       currencyCode: row.currencyCode,
       occurredOn: row.occurredOn,
       financialAccountId: row.financialAccountId,

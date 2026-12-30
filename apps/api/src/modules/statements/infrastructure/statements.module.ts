@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import type { Clock } from '../../../shared/application/ports/clock.js';
 import { CLOCK, DRIZZLE_UNIT_OF_WORK } from '../../../shared/infrastructure/database/databaseTokens.js';
 import type { DrizzleUnitOfWork } from '../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { USER_DIRECTORY_PORT, type UserDirectoryPort } from '../../auth/index.js';
 import { CARD_PORT, CardsModule, type CardPort } from '../../cards/index.js';
 import { StatementFlowRegistry } from '../application/ports/statementPort.js';
 import {
@@ -28,9 +29,14 @@ import { STATEMENT_FLOW_REGISTRY, STATEMENT_PORT, STATEMENT_REPOSITORY } from '.
     },
     {
       provide: StatementService,
-      inject: [STATEMENT_REPOSITORY, CARD_PORT, STATEMENT_FLOW_REGISTRY, CLOCK],
-      useFactory: (repo: StatementRepository, cardPort: CardPort, flowRegistry: StatementFlowRegistry, clock: Clock) =>
-        new StatementService(repo, cardPort, flowRegistry, clock),
+      inject: [STATEMENT_REPOSITORY, CARD_PORT, STATEMENT_FLOW_REGISTRY, USER_DIRECTORY_PORT, CLOCK],
+      useFactory: (
+        repo: StatementRepository,
+        cardPort: CardPort,
+        flowRegistry: StatementFlowRegistry,
+        userDirectoryPort: UserDirectoryPort,
+        clock: Clock,
+      ) => new StatementService(repo, cardPort, flowRegistry, userDirectoryPort, clock),
     },
     { provide: STATEMENT_PORT, useExisting: StatementService },
     {

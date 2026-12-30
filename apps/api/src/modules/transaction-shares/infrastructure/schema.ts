@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { bigint, char, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { char, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { safeBigintCents } from '../../../shared/infrastructure/database/moneyColumn.js';
 
 export const transactionShares = pgTable(
   'transaction_shares',
@@ -12,9 +13,9 @@ export const transactionShares = pgTable(
     role: text('role').notNull(),
     visibilityScope: text('visibility_scope').notNull().default('full'),
     invitationStatus: text('invitation_status').notNull().default('pending'),
-    shareAmountCents: bigint('share_amount_cents', { mode: 'number' }).notNull(),
-    confirmedShareAmountCents: bigint('confirmed_share_amount_cents', { mode: 'number' }),
-    refundedShareAmountCents: bigint('refunded_share_amount_cents', { mode: 'number' }).notNull().default(0),
+    shareAmountCents: safeBigintCents('share_amount_cents').notNull(),
+    confirmedShareAmountCents: safeBigintCents('confirmed_share_amount_cents'),
+    refundedShareAmountCents: safeBigintCents('refunded_share_amount_cents').notNull().default(0),
     sharePercentageBps: integer('share_percentage_bps'),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     categoryId: uuid('category_id'),
@@ -63,7 +64,7 @@ export const transactionShares = pgTable(
       'transaction_shares_refunded_amount_range',
       sql`${table.refundedShareAmountCents} >= 0 AND ${table.refundedShareAmountCents} <= ${table.shareAmountCents}`,
     ),
-    check('transaction_shares_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check('transaction_shares_currency_iso4217', sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
     check(
       'transaction_shares_percentage_bps_valid',
       sql`(${table.sharePercentageBps} IS NULL OR ${table.sharePercentageBps} BETWEEN 1 AND 9999)`,

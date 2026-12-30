@@ -96,19 +96,20 @@ export class CreateInstallmentPurchaseUseCase {
 
   public async execute(input: CreateInstallmentPurchaseInput): Promise<InstallmentPurchaseDetailResponse> {
     const now = this.clock.now();
-    const candidatePurchase = InstallmentPurchase.create({
-      ownerUserId: input.ownerUserId,
-      creditCardId: input.creditCardId,
-      categoryId: input.categoryId,
-      description: input.description,
-      totalAmountCents: input.totalAmountCents,
-      totalInstallments: input.totalInstallments,
-      purchaseDate: input.purchaseDate,
-      now,
-    });
 
     return this.unitOfWork.runInTransaction(async () => {
-      const card = await this.cardPort.assertOwned(candidatePurchase.creditCardId, input.ownerUserId);
+      const card = await this.cardPort.assertOwned(input.creditCardId, input.ownerUserId);
+      const candidatePurchase = InstallmentPurchase.create({
+        ownerUserId: input.ownerUserId,
+        creditCardId: card.id,
+        categoryId: input.categoryId,
+        description: input.description,
+        totalAmountCents: input.totalAmountCents,
+        totalInstallments: input.totalInstallments,
+        currencyCode: card.currencyCode,
+        purchaseDate: input.purchaseDate,
+        now,
+      });
       if (candidatePurchase.categoryId) {
         await this.categoryPort.assertOwned(candidatePurchase.categoryId, input.ownerUserId);
       }
@@ -138,6 +139,7 @@ export class CreateInstallmentPurchaseUseCase {
           ownerUserId: input.ownerUserId,
           description: persistedPurchase.description,
           amountCents: amounts[index]!,
+          currencyCode: persistedPurchase.currencyCode,
           occurredOn: entry.occurredOn,
           creditCardId: card.id,
           statementId: resolvedStatements[index]!.id,

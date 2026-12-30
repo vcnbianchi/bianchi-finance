@@ -1,4 +1,5 @@
 import { DEFAULT_CURRENCY_CODE, type ImportBatchItemAction, type ImportBatchItemType } from '@bianchi-finance/shared';
+import { MoneyCents, validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 
 export interface ImportBatchItemProps {
   id: string;
@@ -75,6 +76,7 @@ export class ImportBatchItem {
     type: ImportBatchItemType;
     description: string;
     amountCents: number;
+    currencyCode?: string;
     occurredOn: string;
     financialAccountId: string | null;
     creditCardId: string | null;
@@ -84,6 +86,8 @@ export class ImportBatchItem {
     action?: ImportBatchItemAction;
     now: Date;
   }): ImportBatchItem {
+    const amount = MoneyCents.positive(input.amountCents, 'O valor do lançamento');
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
     return new ImportBatchItem({
       id: '',
       importBatchId: input.importBatchId,
@@ -91,8 +95,8 @@ export class ImportBatchItem {
       lineOrder: input.lineOrder,
       type: input.type,
       description: input.description,
-      amountCents: input.amountCents,
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      amountCents: amount.toNumber(),
+      currencyCode,
       occurredOn: input.occurredOn,
       financialAccountId: input.financialAccountId,
       creditCardId: input.creditCardId,

@@ -22,6 +22,8 @@ export class DashboardController {
       actorUserId: request.authUser!.id,
       year: query.year,
       month: query.month,
+      referenceTimeZone: request.authUser!.timezone,
+      currencyCode: request.authUser!.defaultCurrencyCode,
     });
   }
 }

@@ -2,7 +2,7 @@ import { DEFAULT_CURRENCY_CODE } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
-import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
+import { MoneyCents, validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 
 export interface SettlementProps {
   id: string;
@@ -54,6 +54,7 @@ export class Settlement extends AggregateRoot {
     receiverUserId: string;
     transactionId: string | null;
     amountCents: number;
+    currencyCode?: string;
     payerFinancialAccountId: string | null;
     receiverFinancialAccountId: string | null;
     settledOn: string;
@@ -66,6 +67,7 @@ export class Settlement extends AggregateRoot {
     }
 
     const amount = MoneyCents.positive(input.amountCents, 'O valor do acerto');
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
     const settledOn = IsoDate.parse(input.settledOn);
     const normalizedNotes = input.notes?.trim() ? input.notes.trim() : null;
     if (normalizedNotes && normalizedNotes.length > 500) {
@@ -78,7 +80,7 @@ export class Settlement extends AggregateRoot {
       receiverUserId: input.receiverUserId,
       transactionId: input.transactionId,
       amountCents: amount.toNumber(),
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode,
       payerFinancialAccountId: input.payerFinancialAccountId,
       receiverFinancialAccountId: input.receiverFinancialAccountId,
       settledOn: settledOn.toString(),

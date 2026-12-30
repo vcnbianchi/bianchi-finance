@@ -44,6 +44,7 @@ export interface OwnedMonthlyTransactionInput {
   type: 'income' | 'expense';
   categoryId: string | null;
   amountCents: number;
+  currencyCode: string;
   totalAdjustmentsCents: number;
   isShared: boolean;
 }
@@ -52,6 +53,7 @@ export interface ReportingTransactionMetadata {
   id: string;
   occurredOn: string;
   type: 'income' | 'expense';
+  currencyCode: string;
   isShared: boolean;
   cancelledAt: Date | null;
 }
@@ -60,6 +62,7 @@ export interface CreateInstallmentTransactionItem {
   ownerUserId: string;
   description: string;
   amountCents: number;
+  currencyCode: string;
   occurredOn: string;
   creditCardId: string;
   statementId: string;

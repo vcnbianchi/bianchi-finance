@@ -1,4 +1,11 @@
-import type { TransactionDto, TransactionListResponse, TransactionType } from '@bianchi-finance/shared';
+import {
+  DEFAULT_CURRENCY_CODE,
+  safeAddCents,
+  safeSubtractCents,
+  type TransactionDto,
+  type TransactionListResponse,
+  type TransactionType,
+} from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
@@ -44,6 +51,7 @@ function toTransactionDto(tx: Transaction, creditCardId: string | null): Transac
 
 export interface ListTransactionsInput {
   ownerUserId: string;
+  defaultCurrencyCode?: string;
   startDate?: string;
   endDate?: string;
   type?: TransactionType;
@@ -81,6 +89,7 @@ export class ListTransactionsUseCase {
             totalPages: 1,
           },
           summary: {
+            currencyCode: filter.defaultCurrencyCode ?? DEFAULT_CURRENCY_CODE,
             totalIncomeCents: 0,
             totalExpenseCents: 0,
             netBalanceCents: 0,
@@ -125,11 +134,15 @@ export class ListTransactionsUseCase {
     for (const expId of aggregates.matchingExpenseIds) {
       const adj = adjustmentsByTxId.get(expId);
       if (adj) {
-        totalAdjustmentsCents += adj.refundedCents + adj.reimbursedCents;
+        totalAdjustmentsCents = safeAddCents(
+          totalAdjustmentsCents,
+          safeAddCents(adj.refundedCents, adj.reimbursedCents),
+        );
       }
     }
 
-    const totalExpenseCents = Math.max(0, aggregates.grossExpenseCents - totalAdjustmentsCents);
+    const totalExpenseCents = Math.max(0, safeSubtractCents(aggregates.grossExpenseCents, totalAdjustmentsCents));
+    const summaryCurrencyCode = transactions[0]?.currencyCode ?? filter.defaultCurrencyCode ?? DEFAULT_CURRENCY_CODE;
 
     return {
       transactions: transactions.map((tx) => {
@@ -142,7 +155,10 @@ export class ListTransactionsUseCase {
           ...dto,
           refundedAmountCents,
           reimbursedAmountCents,
-          netAmountCents: Math.max(0, dto.amountCents - refundedAmountCents - reimbursedAmountCents),
+          netAmountCents: Math.max(
+            0,
+            safeSubtractCents(dto.amountCents, safeAddCents(refundedAmountCents, reimbursedAmountCents)),
+          ),
         };
       }),
       pagination: {
@@ -152,9 +168,10 @@ export class ListTransactionsUseCase {
         totalPages,
       },
       summary: {
+        currencyCode: summaryCurrencyCode,
         totalIncomeCents: aggregates.totalIncomeCents,
         totalExpenseCents,
-        netBalanceCents: aggregates.totalIncomeCents - totalExpenseCents,
+        netBalanceCents: safeSubtractCents(aggregates.totalIncomeCents, totalExpenseCents),
         totalTransfersCents: aggregates.totalTransfersCents,
         totalStatementPaymentsCents: aggregates.totalStatementPaymentsCents,
       },
@@ -238,6 +255,7 @@ export class CreateTransactionUseCase {
         type: resolved.fields.type,
         description: resolved.fields.description,
         amountCents: resolved.fields.amountCents,
+        currencyCode: resolved.fields.currencyCode,
         occurredOn: resolved.fields.occurredOn,
         financialAccountId: resolved.fields.financialAccountId,
         destinationFinancialAccountId: resolved.fields.destinationFinancialAccountId,

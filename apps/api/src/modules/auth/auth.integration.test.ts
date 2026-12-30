@@ -573,4 +573,44 @@ describe('Auth Module — NestJS + PostgreSQL Integration (SEC-01, SEC-02, CA-01
     expect(capturedLogs).not.toContain(sessionToken);
     expect(capturedLogs).not.toContain(verifyToken);
   });
+
+  it('persists and updates user timezone and defaultCurrencyCode via PATCH /auth/preferences (#20)', async () => {
+    const app = await buildApp({
+      pool,
+      logLevel: 'silent',
+    });
+
+    const alice = await registerTestUser(app, 'Alice Prefs', 'alice-prefs@example.com');
+    expect(alice.user.timezone).toBe('America/Sao_Paulo');
+    expect(alice.user.defaultCurrencyCode).toBe('BRL');
+
+    const badTz = await app.inject({
+      method: 'PATCH',
+      url: '/auth/preferences',
+      headers: alice.mutationHeaders,
+      payload: { timezone: 'Mars/Olympus' },
+    });
+    expect(badTz.statusCode).toBe(400);
+
+    const updatedRes = await app.inject({
+      method: 'PATCH',
+      url: '/auth/preferences',
+      headers: alice.mutationHeaders,
+      payload: { timezone: 'Europe/Lisbon', defaultCurrencyCode: 'EUR' },
+    });
+    expect(updatedRes.statusCode).toBe(200);
+    expect(updatedRes.json().user.timezone).toBe('Europe/Lisbon');
+    expect(updatedRes.json().user.defaultCurrencyCode).toBe('EUR');
+
+    const meRes = await app.inject({
+      method: 'GET',
+      url: '/auth/me',
+      headers: { cookie: alice.cookie },
+    });
+    expect(meRes.statusCode).toBe(200);
+    expect(meRes.json().user.timezone).toBe('Europe/Lisbon');
+    expect(meRes.json().user.defaultCurrencyCode).toBe('EUR');
+
+    await app.close();
+  });
 });

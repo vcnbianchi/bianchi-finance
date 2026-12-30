@@ -49,6 +49,7 @@ export const participantBalanceSchema = z.object({
   counterpartyName: z.string(),
   /** Positive = counterparty owes actor (receivable); Negative = actor owes counterparty (payable). */
   netBalanceCents: safeIntCentsSchema,
+  currencyCode: currencyCodeSchema,
 });
 export type ParticipantBalanceDto = z.infer<typeof participantBalanceSchema>;
 
@@ -80,6 +81,7 @@ export const createSettlementResponseSchema = z.object({
 export type CreateSettlementResponse = z.infer<typeof createSettlementResponseSchema>;
 
 export const sharedBalancesResponseSchema = z.object({
+  currencyCode: currencyCodeSchema,
   totalReceivableCents: safeIntCentsSchema,
   totalPayableCents: safeIntCentsSchema,
   balances: z.array(participantBalanceSchema),

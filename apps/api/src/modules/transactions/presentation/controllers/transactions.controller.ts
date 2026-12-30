@@ -55,6 +55,7 @@ export class TransactionsController {
   ): Promise<TransactionListResponse> {
     return this.listUseCase.execute({
       ownerUserId: request.authUser!.id,
+      defaultCurrencyCode: request.authUser!.defaultCurrencyCode,
       ...query,
     });
   }

@@ -9,6 +9,7 @@ export interface CardSummary {
   closingDay: number;
   dueDay: number;
   billingCycle: BillingCycle;
+  currencyCode: string;
   archivedAt: Date | null;
 }
 

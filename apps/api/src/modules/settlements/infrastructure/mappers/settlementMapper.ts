@@ -1,3 +1,4 @@
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import { Settlement } from '../../domain/entities/settlement.js';
 import type { SettlementRecord } from '../schema.js';
 
@@ -8,7 +9,7 @@ export class SettlementMapper {
       payerUserId: row.payerUserId,
       receiverUserId: row.receiverUserId,
       transactionId: row.transactionId,
-      amountCents: Number(row.amountCents),
+      amountCents: parseDbSafeIntCents(row.amountCents),
       currencyCode: row.currencyCode,
       payerFinancialAccountId: row.payerFinancialAccountId,
       receiverFinancialAccountId: row.receiverFinancialAccountId,

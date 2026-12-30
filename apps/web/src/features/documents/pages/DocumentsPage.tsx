@@ -1,4 +1,5 @@
 import {
+  DEFAULT_TIMEZONE,
   IMPORT_BATCH_STATUS_LABELS,
   IMPORTED_DOCUMENT_TYPES,
   IMPORTED_DOCUMENT_TYPE_LABELS,
@@ -29,9 +30,10 @@ import {
   DocumentPdfRegular,
   DocumentSearchRegular,
 } from '@fluentui/react-icons';
-import { type ChangeEvent, type FormEvent, useMemo, useRef, useState } from 'react';
-import { resolveApiErrorMessage } from '../../../shared/api/index.js';
-import { formatDateTimeBrt } from '../../../shared/model/financeMetadata.js';
+import { type ChangeEvent, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys, resolveApiErrorMessage } from '../../../shared/api/index.js';
+import { formatDateTime } from '../../../shared/model/financeMetadata.js';
 import { useAppToast } from '../../../shared/providers/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import {
@@ -43,12 +45,14 @@ import {
   StatusBadge,
 } from '../../../shared/ui/index.js';
 import { useFinancialAccountsQuery } from '../../accounts/index.js';
+import { useOptionalAuthUser } from '../../auth/index.js';
 import { useCreditCardsQuery } from '../../credit-cards/index.js';
 import { downloadImportedDocument } from '../api/documentsApi.js';
 import { ImportBatchReviewPanel } from '../components/ImportBatchReviewPanel.js';
 import {
   useCreateImportBatchMutation,
   useDeleteDocumentMutation,
+  useImportBatchDetailQuery,
   useImportBatchesQuery,
   useImportedDocumentsQuery,
   useOpenImportBatchMutation,
@@ -150,6 +154,9 @@ export function DocumentsPage() {
   const pageStyles = usePageStyles();
   const styles = useStyles();
   const toast = useAppToast();
+  const queryClient = useQueryClient();
+  const user = useOptionalAuthUser();
+  const userTimeZone = user?.timezone ?? DEFAULT_TIMEZONE;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const documentsQuery = useImportedDocumentsQuery();
@@ -170,8 +177,20 @@ export function DocumentsPage() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [extractingDocId, setExtractingDocId] = useState<string | null>(null);
   const [openingBatchId, setOpeningBatchId] = useState<string | null>(null);
-  const [activeBatchDetail, setActiveBatchDetail] = useState<ImportBatchDetailDto | null>(null);
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ImportedDocumentDto | null>(null);
+
+  const activeBatchQuery = useImportBatchDetailQuery(activeBatchId);
+  const activeBatchDetail = activeBatchId ? (activeBatchQuery.data ?? null) : null;
+
+  const previousActiveStatusRef = useRef<string | null>(null);
+  useEffect(() => {
+    const currentStatus = activeBatchDetail?.batch.status ?? null;
+    if (previousActiveStatusRef.current === 'processing' && currentStatus && currentStatus !== 'processing') {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.importBatches.all });
+    }
+    previousActiveStatusRef.current = currentStatus;
+  }, [activeBatchDetail?.batch.status, queryClient]);
 
   const documents = documentsQuery.data ?? EMPTY_DOCUMENTS;
   const batches = batchesQuery.data ?? EMPTY_BATCHES;
@@ -279,7 +298,7 @@ export function DocumentsPage() {
           defaultCreditCardId: destIds.creditCardId,
         },
       });
-      setActiveBatchDetail(detail);
+      setActiveBatchId(detail.batch.id);
     } catch (err) {
       setInlineBanner({
         intent: 'error',
@@ -295,7 +314,7 @@ export function DocumentsPage() {
     setInlineBanner(null);
     try {
       const detail = await openBatchMutation.mutateAsync(batchId);
-      setActiveBatchDetail(detail);
+      setActiveBatchId(detail.batch.id);
     } catch (err) {
       setInlineBanner({
         intent: 'error',
@@ -341,12 +360,14 @@ export function DocumentsPage() {
         accounts={accounts}
         creditCards={creditCards}
         onBack={() => {
-          setActiveBatchDetail(null);
+          setActiveBatchId(null);
           retryLoad();
         }}
-        onDetailUpdated={setActiveBatchDetail}
+        onDetailUpdated={(next: ImportBatchDetailDto) => {
+          queryClient.setQueryData(queryKeys.importBatches.detail(next.batch.id), next);
+        }}
         onBatchFinalized={(message) => {
-          setActiveBatchDetail(null);
+          setActiveBatchId(null);
           toast.showSuccess(message);
         }}
       />
@@ -489,7 +510,7 @@ export function DocumentsPage() {
                       ) : null}
                     </div>
                     <span className={pageStyles.rowMeta}>
-                      {formatFileSizeBr(doc.sizeBytes)} • Enviado em {formatDateTimeBrt(doc.createdAt)}
+                      {formatFileSizeBr(doc.sizeBytes)} • Enviado em {formatDateTime(doc.createdAt, userTimeZone)}
                     </span>
                   </div>
                 </div>
@@ -557,7 +578,7 @@ export function DocumentsPage() {
                     ) : null}
                   </div>
                   <span className={pageStyles.rowMeta}>
-                    {batch.totalItemsCount} lançamento(s) • Criado em {formatDateTimeBrt(batch.createdAt)}
+                    {batch.totalItemsCount} lançamento(s) • Criado em {formatDateTime(batch.createdAt, userTimeZone)}
                   </span>
                 </div>
               </div>

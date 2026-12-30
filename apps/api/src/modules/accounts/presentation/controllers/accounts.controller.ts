@@ -45,6 +45,7 @@ export class AccountsController {
     const account = await this.createUseCase.execute({
       ownerUserId: request.authUser!.id,
       ...body,
+      currencyCode: body.currencyCode ?? request.authUser!.defaultCurrencyCode,
     });
     return { account };
   }

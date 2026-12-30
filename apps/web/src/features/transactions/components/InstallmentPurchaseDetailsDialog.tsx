@@ -1,4 +1,4 @@
-import { formatCentsBrl, formatIsoDateBr } from '@bianchi-finance/shared';
+import { formatIsoDateBr, formatMoneyCents } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
@@ -161,8 +161,11 @@ export function InstallmentPurchaseDetailsDialog({
                     <div className={styles.summaryItem}>
                       <span className={styles.summaryLabel}>Valor total</span>
                       <span className={styles.summaryValue}>
-                        {formatCentsBrl(detail.installmentPurchase.totalAmountCents)} (
-                        {detail.installmentPurchase.totalInstallments}x)
+                        {formatMoneyCents(
+                          detail.installmentPurchase.totalAmountCents,
+                          detail.installmentPurchase.currencyCode,
+                        )}{' '}
+                        ({detail.installmentPurchase.totalInstallments}x)
                       </span>
                     </div>
                     <div className={styles.summaryItem}>
@@ -204,7 +207,9 @@ export function InstallmentPurchaseDetailsDialog({
                           </div>
 
                           <div className={styles.installmentRight}>
-                            <span className={pageStyles.rowTitle}>{formatCentsBrl(item.amountCents)}</span>
+                            <span className={pageStyles.rowTitle}>
+                              {formatMoneyCents(item.amountCents, detail.installmentPurchase.currencyCode)}
+                            </span>
                             <StatusBadge tone={STATEMENT_STATUS_TONES[item.statementStatus]}>
                               {STATEMENT_STATUS_LABELS[item.statementStatus]}
                             </StatusBadge>

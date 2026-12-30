@@ -1,4 +1,5 @@
 import type { ImportBatchItemAction, ImportBatchItemType, ImportBatchStatus } from '@bianchi-finance/shared';
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import { ImportBatch } from '../../domain/entities/importBatch.js';
 import { ImportBatchItem } from '../../domain/entities/importBatchItem.js';
 import type { ImportBatchItemRecord, ImportBatchRecord } from '../schema.js';
@@ -34,7 +35,7 @@ export class ImportBatchItemMapper {
       lineOrder: row.lineOrder,
       type: row.type as ImportBatchItemType,
       description: row.description,
-      amountCents: Number(row.amountCents),
+      amountCents: parseDbSafeIntCents(row.amountCents),
       currencyCode: row.currencyCode,
       occurredOn: row.occurredOn,
       financialAccountId: row.financialAccountId,

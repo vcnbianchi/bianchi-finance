@@ -2,7 +2,7 @@ import { DEFAULT_CURRENCY_CODE, type ExpenseAdjustmentKind } from '@bianchi-fina
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
-import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
+import { MoneyCents, validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 
 export interface ExpenseAdjustmentProps {
   id: string;
@@ -55,6 +55,7 @@ export class ExpenseAdjustment extends AggregateRoot {
     kind: ExpenseAdjustmentKind;
     description: string;
     amountCents: number;
+    currencyCode?: string;
     occurredOn: string;
     financialAccountId: string | null;
     creditCardId: string | null;
@@ -67,6 +68,7 @@ export class ExpenseAdjustment extends AggregateRoot {
     }
 
     const amount = MoneyCents.positive(input.amountCents, 'O valor do ajuste');
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
     const occurredOn = IsoDate.parse(input.occurredOn);
 
     if (input.kind === 'reimbursement') {
@@ -90,7 +92,7 @@ export class ExpenseAdjustment extends AggregateRoot {
       kind: input.kind,
       description: trimmedDesc,
       amountCents: amount.toNumber(),
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode,
       occurredOn: occurredOn.toString(),
       financialAccountId: input.financialAccountId,
       creditCardId: input.creditCardId,

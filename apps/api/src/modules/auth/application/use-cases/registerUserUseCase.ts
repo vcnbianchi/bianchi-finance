@@ -24,6 +24,8 @@ export interface RegisterUserInput {
   name: string;
   email: string;
   password: string;
+  timezone?: string;
+  defaultCurrencyCode?: string;
 }
 
 export interface RegisterUserPolicy {
@@ -78,6 +80,8 @@ export class RegisterUserUseCase {
       email,
       passwordHash,
       emailVerifiedAt: null,
+      timezone: input.timezone,
+      defaultCurrencyCode: input.defaultCurrencyCode,
       now,
     });
 

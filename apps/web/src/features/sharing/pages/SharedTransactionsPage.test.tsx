@@ -56,6 +56,7 @@ const INVITATIONS_RESPONSE: ShareInvitationListResponse = {
 };
 
 const BALANCES_RESPONSE: SharedBalancesResponse = {
+  currencyCode: 'BRL',
   totalReceivableCents: 0,
   totalPayableCents: 10000,
   balances: [
@@ -63,6 +64,7 @@ const BALANCES_RESPONSE: SharedBalancesResponse = {
       counterpartyUserId: '22222222-2222-4222-8222-222222222222',
       counterpartyName: 'Carla Dona',
       netBalanceCents: -10000,
+      currencyCode: 'BRL',
     },
   ],
   settlements: [],

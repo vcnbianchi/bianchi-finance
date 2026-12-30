@@ -1,4 +1,4 @@
-import { formatCentsBrl, type DashboardResponse } from '@bianchi-finance/shared';
+import { formatMoneyCents, type DashboardResponse } from '@bianchi-finance/shared';
 import { Button, makeStyles, tokens } from '@fluentui/react-components';
 import { TagFilled } from '@fluentui/react-icons';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
@@ -44,12 +44,14 @@ const useStyles = makeStyles({
 });
 
 interface DashboardCategoriesSectionProps {
+  currencyCode: string;
   expensesByCategory: DashboardResponse['expensesByCategory'];
   totalExpenseCents: number;
   onManageCategories: () => void;
 }
 
 export function DashboardCategoriesSection({
+  currencyCode,
   expensesByCategory,
   totalExpenseCents,
   onManageCategories,
@@ -82,7 +84,7 @@ export function DashboardCategoriesSection({
                     ({item.transactionCount} {item.transactionCount === 1 ? 'lançamento' : 'lançamentos'} · {pct}%)
                   </span>
                 </div>
-                <span className={styles.rowAmount}>{formatCentsBrl(item.totalExpenseCents)}</span>
+                <span className={styles.rowAmount}>{formatMoneyCents(item.totalExpenseCents, currencyCode)}</span>
               </div>
               <div className={styles.progressTrack} aria-hidden="true">
                 <div className={styles.progressFill} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />

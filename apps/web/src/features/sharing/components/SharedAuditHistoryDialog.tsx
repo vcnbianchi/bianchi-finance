@@ -1,10 +1,11 @@
 import {
   AUDIT_ACTION_LABELS,
+  DEFAULT_TIMEZONE,
   INVITATION_STATUS_LABELS,
   PARTICIPANT_ROLE_LABELS,
   SPLIT_RULE_LABELS,
-  formatCentsBrl,
   formatIsoDateBr,
+  formatMoneyCents,
   type SharedTransactionViewDto,
 } from '@bianchi-finance/shared';
 import {
@@ -22,9 +23,10 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { resolveApiErrorMessage } from '../../../shared/api/index.js';
-import { formatDateTimeBrt } from '../../../shared/model/financeMetadata.js';
+import { formatDateTime } from '../../../shared/model/financeMetadata.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { LoadingState } from '../../../shared/ui/index.js';
+import { useOptionalAuthUser } from '../../auth/index.js';
 import { useSharedAuditEntriesQuery } from '../hooks/useSharing.js';
 
 const useStyles = makeStyles({
@@ -84,6 +86,8 @@ export interface SharedAuditHistoryDialogProps {
 export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistoryDialogProps) {
   const pageStyles = usePageStyles();
   const styles = useStyles();
+  const user = useOptionalAuthUser();
+  const userTimeZone = user?.timezone ?? DEFAULT_TIMEZONE;
 
   const auditQuery = useSharedAuditEntriesQuery(target?.id ?? null);
   const entries = auditQuery.data ?? [];
@@ -126,7 +130,7 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                           <div className={styles.entryHeader}>
                             <span className={styles.entryTitle}>{AUDIT_ACTION_LABELS[entry.action]}</span>
                             <span className={styles.entryMeta}>
-                              {entry.actorDisplayName} • {formatDateTimeBrt(entry.createdAt)}
+                              {entry.actorDisplayName} • {formatDateTime(entry.createdAt, userTimeZone)}
                             </span>
                           </div>
 
@@ -145,8 +149,8 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                             ) : null}
                             {changes.totalAmountCents ? (
                               <li>
-                                Valor total: {formatCentsBrl(changes.totalAmountCents.before)} →{' '}
-                                <strong>{formatCentsBrl(changes.totalAmountCents.after)}</strong>
+                                Valor total: {formatMoneyCents(changes.totalAmountCents.before, target.currencyCode)} →{' '}
+                                <strong>{formatMoneyCents(changes.totalAmountCents.after, target.currencyCode)}</strong>
                               </li>
                             ) : null}
                             {changes.splitRule ? (
@@ -158,16 +162,24 @@ export function SharedAuditHistoryDialog({ target, onClose }: SharedAuditHistory
                             {changes.removedParticipant ? (
                               <li>
                                 Participante removido: <strong>{changes.removedParticipant.displayName}</strong> (cota
-                                anterior: {formatCentsBrl(changes.removedParticipant.shareAmountCentsBefore)})
+                                anterior:{' '}
+                                {formatMoneyCents(
+                                  changes.removedParticipant.shareAmountCentsBefore,
+                                  target.currencyCode,
+                                )}
+                                )
                               </li>
                             ) : null}
                             {changes.shares?.map((s) => (
                               <li key={`${entry.id}-${s.shareId}`}>
                                 {s.displayName} ({PARTICIPANT_ROLE_LABELS[s.role]}):{' '}
-                                {s.shareAmountCentsBefore !== null ? formatCentsBrl(s.shareAmountCentsBefore) : '—'} →{' '}
+                                {s.shareAmountCentsBefore !== null
+                                  ? formatMoneyCents(s.shareAmountCentsBefore, target.currencyCode)
+                                  : '—'}{' '}
+                                →{' '}
                                 <strong>
                                   {s.shareAmountCentsAfter !== null
-                                    ? formatCentsBrl(s.shareAmountCentsAfter)
+                                    ? formatMoneyCents(s.shareAmountCentsAfter, target.currencyCode)
                                     : 'Removido'}
                                 </strong>
                                 {s.statusBefore !== undefined &&

@@ -1,6 +1,7 @@
 import {
   DEFAULT_CURRENCY_CODE,
   isAnonymizedPlaceholderEmail,
+  safeSubtractCents,
   type InvitationStatus,
   type ParticipantRole,
   type VisibilityScope,
@@ -8,7 +9,7 @@ import {
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { Email } from '../../../../shared/domain/value-objects/email.js';
-import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
+import { MoneyCents, validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 import { PercentageBps } from '../value-objects/percentageBps.js';
 
 export interface TransactionShareProps {
@@ -85,6 +86,7 @@ export class TransactionShare extends AggregateRoot {
     shareAmountCents: number;
     confirmedShareAmountCents: number | null;
     sharePercentageBps: number | null;
+    currencyCode?: string;
     categoryId: string | null;
     privateNotes: string | null;
     respondedAt: Date | null;
@@ -92,6 +94,7 @@ export class TransactionShare extends AggregateRoot {
   }): TransactionShare {
     const email = Email.create(input.invitedEmailNormalized);
     const amount = MoneyCents.positive(input.shareAmountCents, 'O valor da cota');
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
     const percentageBps =
       input.sharePercentageBps !== null ? PercentageBps.create(input.sharePercentageBps).toNumber() : null;
 
@@ -115,7 +118,7 @@ export class TransactionShare extends AggregateRoot {
       confirmedShareAmountCents: input.confirmedShareAmountCents,
       refundedShareAmountCents: 0,
       sharePercentageBps: percentageBps,
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode,
       categoryId: input.categoryId,
       privateNotes: input.privateNotes,
       respondedAt: input.respondedAt,
@@ -145,11 +148,11 @@ export class TransactionShare extends AggregateRoot {
   }
 
   public netShareAmountCents(): number {
-    return Math.max(0, this.shareAmountCents - this.refundedShareAmountCents);
+    return Math.max(0, safeSubtractCents(this.shareAmountCents, this.refundedShareAmountCents));
   }
 
   public netConfirmedShareAmountCents(): number {
     if (this.confirmedShareAmountCents === null) return 0;
-    return Math.max(0, this.confirmedShareAmountCents - this.refundedShareAmountCents);
+    return Math.max(0, safeSubtractCents(this.confirmedShareAmountCents, this.refundedShareAmountCents));
   }
 }

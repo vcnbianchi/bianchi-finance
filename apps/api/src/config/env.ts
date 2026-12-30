@@ -85,6 +85,11 @@ const envSchema = z
     SENTRY_DSN: optionalHttpUrlSchema,
     SENTRY_ENVIRONMENT: optionalTrimmedString,
     SENTRY_RELEASE: optionalTrimmedString,
+    PDF_EXTRACTION_WORKER_ENABLED: optionalBooleanSchema,
+    PDF_EXTRACTION_POLL_INTERVAL_SECONDS: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.coerce.number().min(0.5).max(60).default(1),
+    ),
   })
   .superRefine((env, ctx) => {
     const isProduction = env.NODE_ENV === 'production';
@@ -171,6 +176,7 @@ export interface AppEnv extends RawAppEnv {
   appPublicUrl: string;
   trustProxy: FastifyTrustProxyValue;
   smtpSecure: boolean;
+  pdfExtractionWorkerEnabled: boolean;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
@@ -183,5 +189,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     appPublicUrl: parsed.APP_PUBLIC_URL ?? parsed.WEB_ORIGIN,
     trustProxy: parseTrustProxyConfig(parsed.TRUST_PROXY, isProduction),
     smtpSecure: parsed.SMTP_SECURE ?? parsed.SMTP_PORT === 465,
+    pdfExtractionWorkerEnabled: parsed.PDF_EXTRACTION_WORKER_ENABLED ?? true,
   };
 }

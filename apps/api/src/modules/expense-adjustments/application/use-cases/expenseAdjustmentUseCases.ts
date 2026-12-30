@@ -1,8 +1,9 @@
-import type { ExpenseAdjustmentDto, ExpenseAdjustmentKind } from '@bianchi-finance/shared';
+import { safeAddCents, type ExpenseAdjustmentDto, type ExpenseAdjustmentKind } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import type { DomainEventBus } from '../../../../shared/domain/events/domainEvent.js';
+import { assertDomainSameCurrency } from '../../../../shared/domain/value-objects/moneyCents.js';
 import type { AccountPort } from '../../../accounts/index.js';
 import type { CardPort } from '../../../cards/index.js';
 import type { StatementPort } from '../../../statements/index.js';
@@ -105,9 +106,9 @@ export class CreateExpenseAdjustmentUseCase {
       const totals = totalsMap.get(origTx.id);
       const existingRefundsCents = totals?.refundedCents ?? 0;
       const existingReimbursementsCents = totals?.reimbursedCents ?? 0;
-      const totalAdjustedCents = existingRefundsCents + existingReimbursementsCents;
+      const totalAdjustedCents = safeAddCents(existingRefundsCents, existingReimbursementsCents);
 
-      if (totalAdjustedCents + input.amountCents > origTx.amountCents) {
+      if (safeAddCents(totalAdjustedCents, input.amountCents) > origTx.amountCents) {
         throw new ValidationError(
           'A soma de estornos e reembolsos não pode ultrapassar o valor original da despesa.',
           'ADJUSTMENT_EXCEEDS_ORIGINAL_AMOUNT',
@@ -131,7 +132,12 @@ export class CreateExpenseAdjustmentUseCase {
             'MISSING_REIMBURSEMENT_ACCOUNT',
           );
         }
-        await this.accountPort.assertOwned(input.financialAccountId, input.ownerUserId);
+        const account = await this.accountPort.assertOwned(input.financialAccountId, input.ownerUserId);
+        assertDomainSameCurrency(
+          origTx.currencyCode,
+          account.currencyCode,
+          'A conta de recebimento do reembolso deve possuir a mesma moeda da despesa original.',
+        );
         targetFinancialAccountId = input.financialAccountId;
       } else {
         const explicitDestinations = [
@@ -148,14 +154,30 @@ export class CreateExpenseAdjustmentUseCase {
         }
 
         if (input.financialAccountId) {
-          await this.accountPort.assertOwned(input.financialAccountId, input.ownerUserId);
+          const account = await this.accountPort.assertOwned(input.financialAccountId, input.ownerUserId);
+          assertDomainSameCurrency(
+            origTx.currencyCode,
+            account.currencyCode,
+            'A conta de estorno deve possuir a mesma moeda da despesa original.',
+          );
           targetFinancialAccountId = input.financialAccountId;
         } else if (input.statementId) {
           const stmt = await this.statementPort.assertOwned(input.statementId, input.ownerUserId);
+          const card = await this.cardPort.assertOwned(stmt.creditCardId, input.ownerUserId);
+          assertDomainSameCurrency(
+            origTx.currencyCode,
+            card.currencyCode,
+            'O cartão da fatura de estorno deve possuir a mesma moeda da despesa original.',
+          );
           targetStatementId = stmt.id;
           targetCreditCardId = stmt.creditCardId;
         } else if (input.creditCardId) {
           const card = await this.cardPort.assertOwned(input.creditCardId, input.ownerUserId);
+          assertDomainSameCurrency(
+            origTx.currencyCode,
+            card.currencyCode,
+            'O cartão de estorno deve possuir a mesma moeda da despesa original.',
+          );
           const cycle = card.billingCycle.resolveCycleForDate(input.occurredOn);
           const [ensured] = await this.statementPort.ensureForCycles(card.id, input.ownerUserId, [cycle]);
           targetStatementId = ensured!.id;
@@ -183,6 +205,7 @@ export class CreateExpenseAdjustmentUseCase {
         kind: input.kind,
         description: input.description,
         amountCents: input.amountCents,
+        currencyCode: origTx.currencyCode,
         occurredOn: input.occurredOn,
         financialAccountId: targetFinancialAccountId,
         creditCardId: targetCreditCardId,

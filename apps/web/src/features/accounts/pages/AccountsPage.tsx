@@ -1,7 +1,7 @@
 import {
   BANK_LABELS,
   FINANCIAL_ACCOUNT_TYPE_LABELS,
-  formatCentsBrl,
+  formatMoneyCents,
   type FinancialAccountDto,
 } from '@bianchi-finance/shared';
 import {
@@ -81,7 +81,7 @@ function formatAccountMetadata(account: FinancialAccountDto): string {
       : `Cc. ${account.accountNumber}`;
     parts.push(accLabel);
   }
-  parts.push(`Saldo inicial: ${formatCentsBrl(account.initialBalanceCents)}`);
+  parts.push(`Saldo inicial: ${formatMoneyCents(account.initialBalanceCents, account.currencyCode)}`);
   return parts.join(' · ');
 }
 
@@ -170,7 +170,7 @@ export function AccountsPage() {
                       account.currentBalanceCents < 0 && styles.balanceNegative,
                     )}
                   >
-                    {formatCentsBrl(account.currentBalanceCents)}
+                    {formatMoneyCents(account.currentBalanceCents, account.currencyCode)}
                   </span>
                 </div>
 

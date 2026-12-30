@@ -1,4 +1,10 @@
-import { DEFAULT_CURRENCY_CODE, type DashboardResponse } from '@bianchi-finance/shared';
+import {
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_TIMEZONE,
+  safeAddCents,
+  safeSubtractCents,
+  type DashboardResponse,
+} from '@bianchi-finance/shared';
 import type { AccountPort } from '../../../../modules/accounts/index.js';
 import type { CategoryPort } from '../../../../modules/categories/index.js';
 import type { SettlementQueryPort } from '../../../../modules/settlements/index.js';
@@ -17,6 +23,8 @@ export interface GetDashboardInput {
   actorUserId: string;
   year?: number;
   month?: number;
+  referenceTimeZone?: string;
+  currencyCode?: string;
 }
 
 export class GetDashboardUseCase {
@@ -31,13 +39,19 @@ export class GetDashboardUseCase {
   ) {}
 
   public async execute(input: GetDashboardInput): Promise<DashboardResponse> {
+    const referenceTimeZone = input.referenceTimeZone ?? DEFAULT_TIMEZONE;
+    const dashboardCurrencyCode = input.currencyCode ?? DEFAULT_CURRENCY_CODE;
+
     let referenceYear: number;
     let referenceMonth: number;
     if (input.year !== undefined && input.month !== undefined) {
       referenceYear = input.year;
       referenceMonth = input.month;
     } else {
-      const [todayYear, todayMonth] = this.clock.todayIsoBrt().split('-').map(Number) as [number, number];
+      const [todayYear, todayMonth] = this.clock.todayIsoDate(referenceTimeZone).split('-').map(Number) as [
+        number,
+        number,
+      ];
       referenceYear = todayYear;
       referenceMonth = todayMonth;
     }
@@ -48,7 +62,12 @@ export class GetDashboardUseCase {
         this.transactionQueryPort.listOwnedMonthlyTransactions(input.actorUserId, referenceYear, referenceMonth),
         this.transactionSharePort.findConfirmedGuestSharesForUser(input.actorUserId),
         this.categoryPort.getCategoryNamesByOwner(input.actorUserId),
-        this.statementPort.listDashboardStatementsForMonth(input.actorUserId, referenceYear, referenceMonth),
+        this.statementPort.listDashboardStatementsForMonth(
+          input.actorUserId,
+          referenceYear,
+          referenceMonth,
+          referenceTimeZone,
+        ),
         this.settlementQueryPort.listParticipantBalances(input.actorUserId),
       ]);
 
@@ -63,20 +82,26 @@ export class GetDashboardUseCase {
     const nonOwnerExpenseNetByTxId = new Map<string, number>();
     const nonOwnerIncomeConfirmedByTxId = new Map<string, number>();
     for (const share of nonOwnerSharesOnOwnedTxs) {
-      const expenseNet = Math.max(0, share.confirmedShareAmountCents - share.refundedShareAmountCents);
+      const expenseNet = Math.max(
+        0,
+        safeSubtractCents(share.confirmedShareAmountCents, share.refundedShareAmountCents),
+      );
       nonOwnerExpenseNetByTxId.set(
         share.transactionId,
-        (nonOwnerExpenseNetByTxId.get(share.transactionId) ?? 0) + expenseNet,
+        safeAddCents(nonOwnerExpenseNetByTxId.get(share.transactionId) ?? 0, expenseNet),
       );
       nonOwnerIncomeConfirmedByTxId.set(
         share.transactionId,
-        (nonOwnerIncomeConfirmedByTxId.get(share.transactionId) ?? 0) + share.confirmedShareAmountCents,
+        safeAddCents(nonOwnerIncomeConfirmedByTxId.get(share.transactionId) ?? 0, share.confirmedShareAmountCents),
       );
     }
 
     const effectiveEntries: EffectivePersonalEntry[] = [];
 
     for (const tx of ownedMonthlyTxs) {
+      if (tx.currencyCode !== dashboardCurrencyCode) {
+        continue;
+      }
       const nonOwnerNet =
         tx.type === 'expense'
           ? (nonOwnerExpenseNetByTxId.get(tx.id) ?? 0)
@@ -98,7 +123,13 @@ export class GetDashboardUseCase {
     const targetPrefix = `${referenceYear}-${String(referenceMonth).padStart(2, '0')}-`;
     for (const share of guestConfirmedShares) {
       const meta = guestTxMetaMap.get(share.transactionId);
-      if (!meta || meta.cancelledAt !== null || !meta.isShared || !meta.occurredOn.startsWith(targetPrefix)) {
+      if (
+        !meta ||
+        meta.cancelledAt !== null ||
+        !meta.isShared ||
+        meta.currencyCode !== dashboardCurrencyCode ||
+        !meta.occurredOn.startsWith(targetPrefix)
+      ) {
         continue;
       }
 
@@ -118,22 +149,32 @@ export class GetDashboardUseCase {
       categoryNamesById,
     );
 
-    const consolidatedBalanceCents = accounts.reduce((sum, acc) => sum + acc.currentBalanceCents, 0);
-    const totalStatementsExpensesCents = statements.reduce((sum, stmt) => sum + stmt.totalExpensesCents, 0);
-    const totalStatementsRemainingCents = statements.reduce((sum, stmt) => sum + stmt.remainingBalanceCents, 0);
-    const totalReceivableCents = participantBalances.reduce(
-      (sum, item) => (item.netBalanceCents > 0 ? sum + item.netBalanceCents : sum),
+    const consolidatedBalanceCents = accounts
+      .filter((acc) => acc.currencyCode === dashboardCurrencyCode)
+      .reduce((sum, acc) => safeAddCents(sum, acc.currentBalanceCents), 0);
+    const sameCurrencyStatements = statements.filter((stmt) => stmt.currencyCode === dashboardCurrencyCode);
+    const totalStatementsExpensesCents = sameCurrencyStatements.reduce(
+      (sum, stmt) => safeAddCents(sum, stmt.totalExpensesCents),
       0,
     );
-    const totalPayableCents = participantBalances.reduce(
-      (sum, item) => (item.netBalanceCents < 0 ? sum + Math.abs(item.netBalanceCents) : sum),
+    const totalStatementsRemainingCents = sameCurrencyStatements.reduce(
+      (sum, stmt) => safeAddCents(sum, stmt.remainingBalanceCents),
+      0,
+    );
+    const sameCurrencyBalances = participantBalances.filter((item) => item.currencyCode === dashboardCurrencyCode);
+    const totalReceivableCents = sameCurrencyBalances.reduce(
+      (sum, item) => (item.netBalanceCents > 0 ? safeAddCents(sum, item.netBalanceCents) : sum),
+      0,
+    );
+    const totalPayableCents = sameCurrencyBalances.reduce(
+      (sum, item) => (item.netBalanceCents < 0 ? safeAddCents(sum, Math.abs(item.netBalanceCents)) : sum),
       0,
     );
 
     return {
       referenceYear,
       referenceMonth,
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode: dashboardCurrencyCode,
       consolidatedBalanceCents,
       accounts,
       monthlySummary,

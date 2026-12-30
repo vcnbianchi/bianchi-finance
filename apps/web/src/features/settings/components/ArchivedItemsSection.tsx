@@ -2,7 +2,7 @@ import {
   BANK_LABELS,
   CARD_BRAND_LABELS,
   FINANCIAL_ACCOUNT_TYPE_LABELS,
-  formatCentsBrl,
+  formatMoneyCents,
   type CategoryDto,
   type CreditCardDto,
   type FinancialAccountDto,
@@ -212,7 +212,7 @@ export function ArchivedItemsSection() {
                     </div>
                     <span className={sharedStyles.rowMeta}>
                       {BANK_LABELS[account.bankCode]} · {FINANCIAL_ACCOUNT_TYPE_LABELS[account.type]} · Saldo inicial:{' '}
-                      {formatCentsBrl(account.initialBalanceCents)}
+                      {formatMoneyCents(account.initialBalanceCents, account.currencyCode)}
                     </span>
                   </div>
                 </div>
@@ -244,7 +244,8 @@ export function ArchivedItemsSection() {
                       <StatusBadge tone="neutral">Arquivado</StatusBadge>
                     </div>
                     <span className={sharedStyles.rowMeta}>
-                      {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia {card.dueDay} · BRL
+                      {CARD_BRAND_LABELS[card.brand]} · Fecha dia {card.closingDay} · Vence dia {card.dueDay} ·{' '}
+                      {card.currencyCode}
                     </span>
                   </div>
                 </div>

@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import {
-  getTodayIsoBrt,
+  DEFAULT_TIMEZONE,
+  getTodayIsoDate,
   isValidIsoCalendarDate,
-  parseBrlInputToCents,
+  parseCurrencyInputToCents,
   type BankCode,
   type ImportBatchItemType,
   type ImportedDocumentType,
 } from '@bianchi-finance/shared';
-import { extractText, getDocumentProxy } from 'unpdf';
+import { getDocumentProxy } from 'unpdf';
 import type {
   DocumentExtractionInput,
   DocumentExtractionOutput,
@@ -164,7 +165,7 @@ function parseTrailingBrlAmount(
     return null;
   }
 
-  const cents = parseBrlInputToCents(match[4]);
+  const cents = parseCurrencyInputToCents(match[4]);
   if (cents === null || cents <= 0) {
     return null;
   }
@@ -221,7 +222,7 @@ function parseReceiptFallback(
     if (/\b(valor\s+a\s+pagar|valor\s+pago|valor\s+total|total\s+r\$|total)\b/i.test(line)) {
       const amountMatch = /(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})/.exec(line);
       if (amountMatch?.[1]) {
-        const cents = parseBrlInputToCents(amountMatch[1]);
+        const cents = parseCurrencyInputToCents(amountMatch[1]);
         if (cents !== null && cents > 0) {
           totalAmountCents = cents;
         }
@@ -253,7 +254,7 @@ function parseReceiptFallback(
 export function parseFinancialLinesFromText(
   rawText: string,
   documentType: ImportedDocumentType,
-  fallbackIsoDate: string = getTodayIsoBrt(),
+  fallbackIsoDate: string = getTodayIsoDate(DEFAULT_TIMEZONE),
   sourceBank?: BankCode | null,
 ): DocumentExtractionOutput {
   const fallbackYear = Number(fallbackIsoDate.slice(0, 4)) || 2026;
@@ -353,6 +354,9 @@ export class DeterministicPdfExtractor implements DocumentExtractorPort {
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       timeoutHandle = setTimeout(() => {
         timedOut = true;
+        if (proxyRef.current) {
+          void proxyRef.current.loadingTask.destroy().catch(() => undefined);
+        }
         reject(
           new DocumentExtractionError(
             'A extração do PDF excedeu o tempo limite permitido. Tente novamente com um arquivo menor.',
@@ -382,25 +386,60 @@ export class DeterministicPdfExtractor implements DocumentExtractorPort {
           );
         }
 
-        const { text: pageTexts } = await extractText(pdfProxy, { mergePages: false });
-        if (hasTimedOut()) {
-          throw new DocumentExtractionError(
-            'A extração do PDF excedeu o tempo limite permitido. Tente novamente com um arquivo menor.',
-          );
-        }
-
+        const pageTexts: string[] = [];
         let totalChars = 0;
-        for (const pageText of pageTexts) {
+
+        for (let pageNumber = 1; pageNumber <= pdfProxy.numPages; pageNumber += 1) {
+          if (hasTimedOut()) {
+            throw new DocumentExtractionError(
+              'A extração do PDF excedeu o tempo limite permitido. Tente novamente com um arquivo menor.',
+            );
+          }
+
+          const page = await pdfProxy.getPage(pageNumber);
+          const textContent = await page.getTextContent();
+          const pageLines: string[] = [];
+          let currentLine = '';
+
+          for (const item of textContent.items) {
+            if (!('str' in item)) continue;
+            const piece = item.str;
+            if (currentLine && piece && !currentLine.endsWith(' ') && !piece.startsWith(' ')) {
+              currentLine += ' ';
+            }
+            currentLine += piece;
+            if ('hasEOL' in item && item.hasEOL) {
+              pageLines.push(currentLine);
+              currentLine = '';
+            }
+          }
+          if (currentLine) {
+            pageLines.push(currentLine);
+          }
+
+          const pageText = pageLines.join('\n');
           totalChars += pageText.length;
           if (totalChars > this.maxTextChars) {
             throw new DocumentExtractionError(
               'O conteúdo textual extraído do PDF excede o limite máximo de memória permitido.',
             );
           }
+          pageTexts.push(pageText);
+
+          // Yield back to the event loop between pages so timers and concurrent requests stay responsive.
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+
+        if (hasTimedOut()) {
+          throw new DocumentExtractionError(
+            'A extração do PDF excedeu o tempo limite permitido. Tente novamente com um arquivo menor.',
+          );
         }
 
         const mergedText = pageTexts.join('\n');
-        const fallbackIsoDate = input.referenceYear ? `${input.referenceYear}-01-01` : getTodayIsoBrt();
+        const fallbackIsoDate = input.referenceYear
+          ? `${input.referenceYear}-01-01`
+          : getTodayIsoDate(input.referenceTimeZone ?? DEFAULT_TIMEZONE);
 
         return parseFinancialLinesFromText(mergedText, input.documentType, fallbackIsoDate, input.sourceBank);
       })();

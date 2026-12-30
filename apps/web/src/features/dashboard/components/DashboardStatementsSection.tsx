@@ -1,4 +1,4 @@
-import { CARD_BRAND_LABELS, formatCentsBrl, formatIsoDateBr, type DashboardResponse } from '@bianchi-finance/shared';
+import { CARD_BRAND_LABELS, formatIsoDateBr, formatMoneyCents, type DashboardResponse } from '@bianchi-finance/shared';
 import { Button, makeStyles, tokens } from '@fluentui/react-components';
 import { PaymentFilled } from '@fluentui/react-icons';
 import { STATEMENT_STATUS_LABELS, STATEMENT_STATUS_TONES } from '../../../shared/model/financeMetadata.js';
@@ -34,6 +34,7 @@ const useStyles = makeStyles({
 });
 
 interface DashboardStatementsSectionProps {
+  currencyCode: string;
   statements: DashboardResponse['statements'];
   totalStatementsExpensesCents: number;
   totalStatementsRemainingCents: number;
@@ -41,6 +42,7 @@ interface DashboardStatementsSectionProps {
 }
 
 export function DashboardStatementsSection({
+  currencyCode,
   statements,
   totalStatementsExpensesCents,
   totalStatementsRemainingCents,
@@ -75,16 +77,18 @@ export function DashboardStatementsSection({
                     {formatIsoDateBr(stmt.dueDate)}
                   </span>
                   <span className={sharedStyles.rowMeta}>
-                    Compras: {formatCentsBrl(stmt.totalExpensesCents)}
+                    Compras: {formatMoneyCents(stmt.totalExpensesCents, stmt.currencyCode)}
                     {(stmt.refundCreditsCents ?? 0) > 0
-                      ? ` · Estornos: -${formatCentsBrl(stmt.refundCreditsCents!)}`
+                      ? ` · Estornos: -${formatMoneyCents(stmt.refundCreditsCents!, stmt.currencyCode)}`
                       : ''}{' '}
-                    · Pago: {formatCentsBrl(stmt.paidAmountCents)}
+                    · Pago: {formatMoneyCents(stmt.paidAmountCents, stmt.currencyCode)}
                   </span>
                 </div>
               </div>
               <div className={styles.statementRight}>
-                <span className={styles.rowAmount}>{formatCentsBrl(stmt.remainingBalanceCents)}</span>
+                <span className={styles.rowAmount}>
+                  {formatMoneyCents(stmt.remainingBalanceCents, stmt.currencyCode)}
+                </span>
                 <StatusBadge tone={STATEMENT_STATUS_TONES[stmt.status]}>
                   {STATEMENT_STATUS_LABELS[stmt.status]}
                 </StatusBadge>
@@ -93,8 +97,8 @@ export function DashboardStatementsSection({
           ))}
 
           <span className={sharedStyles.rowMeta}>
-            Total de compras nas faturas: {formatCentsBrl(totalStatementsExpensesCents)} · Em aberto:{' '}
-            {formatCentsBrl(totalStatementsRemainingCents)}
+            Total de compras nas faturas: {formatMoneyCents(totalStatementsExpensesCents, currencyCode)} · Em aberto:{' '}
+            {formatMoneyCents(totalStatementsRemainingCents, currencyCode)}
           </span>
         </>
       )}

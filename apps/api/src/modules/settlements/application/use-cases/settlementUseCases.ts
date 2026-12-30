@@ -1,5 +1,7 @@
 import {
   ANONYMIZED_USER_LABEL,
+  DEFAULT_CURRENCY_CODE,
+  safeAddCents,
   type ParticipantBalanceDto,
   type SettlementDirection,
   type SettlementDto,
@@ -8,6 +10,7 @@ import {
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
 import { NotFoundError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
+import { assertDomainSameCurrency } from '../../../../shared/domain/value-objects/moneyCents.js';
 import type { AccountPort } from '../../../accounts/index.js';
 import type { UserDirectoryPort } from '../../../auth/index.js';
 import type { TransactionSharePort } from '../../../transaction-shares/index.js';
@@ -61,6 +64,7 @@ export class ParticipantBalanceService implements SettlementQueryPort {
         transactionType: tx.type,
         confirmedShareAmountCents: share.confirmedShareAmountCents,
         refundedShareAmountCents: share.refundedShareAmountCents,
+        currencyCode: tx.currencyCode,
       });
     }
 
@@ -70,6 +74,7 @@ export class ParticipantBalanceService implements SettlementQueryPort {
         payerUserId: s.payerUserId!,
         receiverUserId: s.receiverUserId!,
         amountCents: s.amountCents,
+        currencyCode: s.currencyCode,
       }));
 
     const rawBalances = calculateParticipantBalances(actorUserId, shareContributions, settlementContributions);
@@ -84,6 +89,7 @@ export class ParticipantBalanceService implements SettlementQueryPort {
       counterpartyUserId: b.counterpartyUserId,
       counterpartyName: usersById.get(b.counterpartyUserId)?.name ?? ANONYMIZED_USER_LABEL,
       netBalanceCents: b.netBalanceCents,
+      currencyCode: b.currencyCode,
     }));
   }
 
@@ -127,24 +133,30 @@ export class ListSharedBalancesAndSettlementsUseCase {
     private readonly balanceService: ParticipantBalanceService,
   ) {}
 
-  public async execute(actorUserId: string): Promise<SharedBalancesResponse> {
+  public async execute(
+    actorUserId: string,
+    defaultCurrencyCode: string = DEFAULT_CURRENCY_CODE,
+  ): Promise<SharedBalancesResponse> {
     const [balances, settlementRows] = await Promise.all([
       this.balanceService.loadParticipantBalances(actorUserId),
       this.settlementRepository.findRecentByParty(actorUserId, 100),
     ]);
 
     const projectedSettlements = await this.balanceService.projectSettlements(actorUserId, settlementRows);
+    const currencyCode = balances[0]?.currencyCode ?? projectedSettlements[0]?.currencyCode ?? defaultCurrencyCode;
 
-    const totalReceivableCents = balances.reduce(
-      (sum, item) => (item.netBalanceCents > 0 ? sum + item.netBalanceCents : sum),
+    const sameCurrencyBalances = balances.filter((b) => b.currencyCode === currencyCode);
+    const totalReceivableCents = sameCurrencyBalances.reduce(
+      (sum, item) => (item.netBalanceCents > 0 ? safeAddCents(sum, item.netBalanceCents) : sum),
       0,
     );
-    const totalPayableCents = balances.reduce(
-      (sum, item) => (item.netBalanceCents < 0 ? sum + Math.abs(item.netBalanceCents) : sum),
+    const totalPayableCents = sameCurrencyBalances.reduce(
+      (sum, item) => (item.netBalanceCents < 0 ? safeAddCents(sum, Math.abs(item.netBalanceCents)) : sum),
       0,
     );
 
     return {
+      currencyCode,
       totalReceivableCents,
       totalPayableCents,
       balances,
@@ -162,6 +174,7 @@ export interface CreateSettlementInput {
   financialAccountId?: string | null;
   transactionId?: string | null;
   notes?: string | null;
+  defaultCurrencyCode?: string;
 }
 
 export class CreateSettlementUseCase {
@@ -183,6 +196,7 @@ export class CreateSettlementUseCase {
     }
 
     return this.unitOfWork.runInTransaction(async () => {
+      let transactionCurrencyCode: string | null = null;
       if (input.transactionId) {
         // Lock parent transaction row first to serialize against DP-02 removal or logical cancellation.
         const lockedTx = await this.transactionPort.lockByIdForUpdate(input.transactionId);
@@ -192,6 +206,7 @@ export class CreateSettlementUseCase {
             'SHARED_TRANSACTION_NOT_FOUND',
           );
         }
+        transactionCurrencyCode = lockedTx.currencyCode;
 
         const shares = await this.transactionSharePort.findRelationSnapshotsByTransactionIds([lockedTx.id]);
         const validDirectPair = shares.some(
@@ -235,9 +250,21 @@ export class CreateSettlementUseCase {
       }
 
       const accountId = input.financialAccountId ?? null;
+      let accountCurrencyCode: string | null = null;
       if (accountId !== null) {
-        await this.accountPort.assertOwned(accountId, input.actorUserId);
+        const account = await this.accountPort.assertOwned(accountId, input.actorUserId);
+        accountCurrencyCode = account.currencyCode;
       }
+
+      if (transactionCurrencyCode && accountCurrencyCode) {
+        assertDomainSameCurrency(
+          transactionCurrencyCode,
+          accountCurrencyCode,
+          'A conta selecionada para o acerto deve possuir a mesma moeda da transação compartilhada.',
+        );
+      }
+      const currencyCode =
+        transactionCurrencyCode ?? accountCurrencyCode ?? input.defaultCurrencyCode ?? DEFAULT_CURRENCY_CODE;
 
       const payerUserId = input.direction === 'pay' ? input.actorUserId : input.counterpartyUserId;
       const receiverUserId = input.direction === 'pay' ? input.counterpartyUserId : input.actorUserId;
@@ -249,6 +276,7 @@ export class CreateSettlementUseCase {
         receiverUserId,
         transactionId: input.transactionId ?? null,
         amountCents: input.amountCents,
+        currencyCode,
         payerFinancialAccountId,
         receiverFinancialAccountId,
         settledOn: input.settledOn,
@@ -289,7 +317,12 @@ export class UpdateMySettlementAccountUseCase {
       }
 
       if (financialAccountId !== null) {
-        await this.accountPort.assertOwned(financialAccountId, actorUserId);
+        const account = await this.accountPort.assertOwned(financialAccountId, actorUserId);
+        assertDomainSameCurrency(
+          existing.currencyCode,
+          account.currencyCode,
+          'A conta vinculada ao acerto deve possuir a mesma moeda do acerto.',
+        );
       }
 
       const updated = await this.settlementRepository.updatePartyFinancialAccount(

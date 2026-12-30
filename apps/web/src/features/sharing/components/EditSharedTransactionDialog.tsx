@@ -2,9 +2,9 @@ import {
   PARTICIPANT_ROLE_LABELS,
   SPLIT_RULES,
   SPLIT_RULE_LABELS,
-  formatCentsBrl,
   formatCentsForInput,
-  parseBrlInputToCents,
+  formatMoneyCents,
+  parseCurrencyInputToCents,
   type SharedTransactionFullParticipantViewDto,
   type SharedTransactionOwnerViewDto,
   type SplitRule,
@@ -123,7 +123,7 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
   const effectiveTotalCents = useMemo(() => {
     if (!target) return 0;
     if (!isOwner) return target.totalAmountCents;
-    const parsed = parseBrlInputToCents(totalAmountInput);
+    const parsed = parseCurrencyInputToCents(totalAmountInput);
     return parsed !== null && parsed > 0 ? parsed : 0;
   }, [target, isOwner, totalAmountInput]);
 
@@ -244,7 +244,7 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
                       name="totalAmountInput"
                       control={control}
                       render={({ field }) => (
-                        <Field label="Valor total da transação (BRL)">
+                        <Field label={`Valor total da transação (${target.currencyCode})`}>
                           <Input
                             value={field.value}
                             onChange={(_, data) => {
@@ -258,8 +258,8 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
                     />
                   ) : (
                     <Body1>
-                      Valor total: <strong>{formatCentsBrl(target.totalAmountCents)}</strong> (apenas o proprietário
-                      pode alterar o valor total)
+                      Valor total: <strong>{formatMoneyCents(target.totalAmountCents, target.currencyCode)}</strong>{' '}
+                      (apenas o proprietário pode alterar o valor total)
                     </Body1>
                   )}
 
@@ -334,11 +334,15 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
                                 {p.displayName} ({PARTICIPANT_ROLE_LABELS[p.role]})
                               </span>
                               <strong>
-                                {computed.cents[idx] !== undefined ? formatCentsBrl(computed.cents[idx]!) : '—'}
+                                {computed.cents[idx] !== undefined
+                                  ? formatMoneyCents(computed.cents[idx]!, target.currencyCode)
+                                  : '—'}
                               </strong>
                             </div>
                           ) : splitRule === 'fixed_amount' ? (
-                            <Field label={`Cota de ${p.displayName} (${PARTICIPANT_ROLE_LABELS[p.role]}) — BRL`}>
+                            <Field
+                              label={`Cota de ${p.displayName} (${PARTICIPANT_ROLE_LABELS[p.role]}) — ${target.currencyCode}`}
+                            >
                               <Input
                                 value={fixedInputs[p.shareId] ?? ''}
                                 onChange={(_, data) => {
@@ -350,7 +354,9 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
                           ) : (
                             <Field
                               label={`Percentual de ${p.displayName} (${PARTICIPANT_ROLE_LABELS[p.role]}) — ${
-                                computed.cents[idx] !== undefined ? formatCentsBrl(computed.cents[idx]!) : '—'
+                                computed.cents[idx] !== undefined
+                                  ? formatMoneyCents(computed.cents[idx]!, target.currencyCode)
+                                  : '—'
                               }`}
                             >
                               <Input
@@ -369,7 +375,7 @@ export function EditSharedTransactionDialog({ target, onClose, onSaved }: EditSh
                         <MessageBar intent="warning">
                           <MessageBarBody>
                             {splitRule === 'fixed_amount'
-                              ? `Diferença para fechar o total: ${formatCentsBrl(computed.diffCents)}.`
+                              ? `Diferença para fechar o total: ${formatMoneyCents(computed.diffCents, target.currencyCode)}.`
                               : 'Os percentuais devem somar exatamente 100,00%.'}
                           </MessageBarBody>
                         </MessageBar>

@@ -24,6 +24,7 @@ import { RegisterUserUseCase } from '../application/use-cases/registerUserUseCas
 import { RequestPasswordResetUseCase } from '../application/use-cases/requestPasswordResetUseCase.js';
 import { ResendVerificationEmailUseCase } from '../application/use-cases/resendVerificationEmailUseCase.js';
 import { ResetPasswordUseCase } from '../application/use-cases/resetPasswordUseCase.js';
+import { UpdateProfilePreferencesUseCase } from '../application/use-cases/updateProfilePreferencesUseCase.js';
 import { VerifyEmailUseCase } from '../application/use-cases/verifyEmailUseCase.js';
 import type { AuthActionTokenRepository } from '../domain/repositories/authActionTokenRepository.js';
 import type { SessionRepository } from '../domain/repositories/sessionRepository.js';
@@ -245,6 +246,11 @@ export class AuthModule {
             eventBus: DomainEventBus,
             clock: Clock,
           ) => new DeleteAccountUseCase(userRepo, sessionRepo, hasher, uow, eventBus, clock),
+        },
+        {
+          provide: UpdateProfilePreferencesUseCase,
+          inject: [USER_REPOSITORY, CLOCK],
+          useFactory: (userRepo: UserRepository, clock: Clock) => new UpdateProfilePreferencesUseCase(userRepo, clock),
         },
         {
           provide: CleanupExpiredAuthDataUseCase,

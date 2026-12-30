@@ -1,4 +1,5 @@
 import type { BankCode, FinancialAccountType } from '@bianchi-finance/shared';
+import { parseDbSafeIntCents } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import { FinancialAccount } from '../../domain/entities/financialAccount.js';
 import type { AccountRecord } from '../schema.js';
 
@@ -13,7 +14,7 @@ export class AccountMapper {
       branchNumber: row.branchNumber,
       accountNumber: row.accountNumber,
       accountDigit: row.accountDigit,
-      initialBalanceCents: Number(row.initialBalanceCents),
+      initialBalanceCents: parseDbSafeIntCents(row.initialBalanceCents),
       currencyCode: row.currencyCode,
       archivedAt: row.archivedAt,
       createdAt: row.createdAt,

@@ -1,4 +1,4 @@
-import type { CardBrand, CreditCardDto } from '@bianchi-finance/shared';
+import { DEFAULT_TIMEZONE, type CardBrand, type CreditCardDto } from '@bianchi-finance/shared';
 import type { Clock } from '../../../../shared/application/ports/clock.js';
 import type { UnitOfWork } from '../../../../shared/application/ports/unitOfWork.js';
 import { NotFoundError } from '../../../../shared/domain/errors/domainError.js';
@@ -31,6 +31,7 @@ function toCardSummary(card: CreditCard): CardSummary {
     closingDay: card.closingDay,
     dueDay: card.dueDay,
     billingCycle: card.billingCycle,
+    currencyCode: card.currencyCode,
     archivedAt: card.archivedAt,
   };
 }
@@ -67,6 +68,8 @@ export interface CreateCardInput {
   brand: CardBrand;
   closingDay: number;
   dueDay: number;
+  currencyCode?: string;
+  referenceTimeZone?: string;
 }
 
 export class CreateCardUseCase {
@@ -79,13 +82,14 @@ export class CreateCardUseCase {
 
   public async execute(input: CreateCardInput): Promise<CreditCardDto> {
     const now = this.clock.now();
-    const todayIso = this.clock.todayIsoBrt();
+    const todayIso = this.clock.todayIsoDate(input.referenceTimeZone ?? DEFAULT_TIMEZONE);
     const card = CreditCard.create({
       ownerUserId: input.ownerUserId,
       name: input.name,
       brand: input.brand,
       closingDay: input.closingDay,
       dueDay: input.dueDay,
+      currencyCode: input.currencyCode,
       now,
     });
 

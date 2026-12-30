@@ -1,4 +1,4 @@
 export interface Clock {
   now(): Date;
-  todayIsoBrt(): string;
+  todayIsoDate(timeZone: string): string;
 }

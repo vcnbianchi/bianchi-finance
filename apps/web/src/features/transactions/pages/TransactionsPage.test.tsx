@@ -92,6 +92,7 @@ const TX_LIST_RESPONSE: TransactionListResponse = {
   ],
   pagination: { page: 1, pageSize: 20, totalItems: 2, totalPages: 1 },
   summary: {
+    currencyCode: 'BRL',
     totalIncomeCents: 500000,
     totalExpenseCents: 22000,
     netBalanceCents: 478000,
@@ -117,6 +118,7 @@ function stubTransactionsFetch(txList: TransactionListResponse) {
               closingDate: '2026-04-25',
               dueDate: '2026-05-05',
               status: 'open',
+              currencyCode: 'BRL',
               totalExpensesCents: 10000,
               paidAmountCents: 0,
               remainingBalanceCents: 10000,
@@ -168,6 +170,7 @@ describe('TransactionsPage', () => {
       transactions: [],
       pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 1 },
       summary: {
+        currencyCode: 'BRL',
         totalIncomeCents: 0,
         totalExpenseCents: 0,
         netBalanceCents: 0,

@@ -11,6 +11,8 @@ const USER = {
   id: '11111111-1111-4111-8111-111111111111',
   name: 'Victor Bianchi',
   email: 'victor@exemplo.com',
+  timezone: 'America/Sao_Paulo',
+  defaultCurrencyCode: 'BRL',
 };
 
 const DASHBOARD_APRIL: DashboardResponse = {
@@ -53,6 +55,7 @@ const DASHBOARD_APRIL: DashboardResponse = {
       closingDate: '2026-04-25',
       dueDate: '2026-05-05',
       status: 'open',
+      currencyCode: 'BRL',
       totalExpensesCents: 10000,
       paidAmountCents: 0,
       remainingBalanceCents: 10000,
@@ -65,6 +68,7 @@ const DASHBOARD_APRIL: DashboardResponse = {
       counterpartyUserId: '66666666-6666-4666-8666-666666666666',
       counterpartyName: 'Mariana',
       netBalanceCents: 12000,
+      currencyCode: 'BRL',
     },
   ],
   totalReceivableCents: 12000,

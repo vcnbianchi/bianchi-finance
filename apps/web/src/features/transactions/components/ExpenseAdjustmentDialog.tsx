@@ -1,11 +1,12 @@
 import {
+  DEFAULT_TIMEZONE,
   EXPENSE_ADJUSTMENT_KINDS,
   EXPENSE_ADJUSTMENT_KIND_LABELS,
-  formatCentsBrl,
   formatCentsForInput,
   formatIsoDateBr,
-  getTodayIsoBrt,
-  parseBrlInputToCents,
+  formatMoneyCents,
+  getTodayIsoDate,
+  parseCurrencyInputToCents,
   type CreditCardDto,
   type ExpenseAdjustmentKind,
   type FinancialAccountDto,
@@ -38,6 +39,7 @@ import { resolveApiErrorMessage } from '../../../shared/api/index.js';
 import { useIdempotencyKey } from '../../../shared/hooks/index.js';
 import { usePageStyles } from '../../../shared/styles/pageStyles.js';
 import { FormField } from '../../../shared/ui/index.js';
+import { useOptionalAuthUser } from '../../auth/index.js';
 import { useCreateExpenseAdjustmentMutation, useExpenseAdjustmentsQuery } from '../hooks/useTransactions.js';
 
 type AdjustmentDestination =
@@ -97,9 +99,9 @@ const adjustmentFormSchema = z.object({
   kind: z.enum(EXPENSE_ADJUSTMENT_KINDS),
   description: z.string().trim().min(1, 'Informe uma descrição para o ajuste.').max(200),
   amountInput: z.string().refine((raw) => {
-    const parsed = parseBrlInputToCents(raw);
+    const parsed = parseCurrencyInputToCents(raw);
     return parsed !== null && parsed > 0;
-  }, 'Informe um valor válido maior que zero em BRL.'),
+  }, 'Informe um valor válido maior que zero.'),
   occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe uma data válida.'),
   destinationKey: z.string(),
 });
@@ -123,6 +125,8 @@ export function ExpenseAdjustmentDialog({
 }: ExpenseAdjustmentDialogProps) {
   const pageStyles = usePageStyles();
   const styles = useStyles();
+  const user = useOptionalAuthUser();
+  const userTimeZone = user?.timezone ?? DEFAULT_TIMEZONE;
   const idempotency = useIdempotencyKey();
   const adjustmentsQuery = useExpenseAdjustmentsQuery(transaction?.id ?? null);
   const createAdjustment = useCreateExpenseAdjustmentMutation();
@@ -145,7 +149,7 @@ export function ExpenseAdjustmentDialog({
       kind: 'refund',
       description: '',
       amountInput: '',
-      occurredOn: getTodayIsoBrt(),
+      occurredOn: getTodayIsoDate(userTimeZone),
       destinationKey: 'original',
     },
   });
@@ -174,11 +178,11 @@ export function ExpenseAdjustmentDialog({
       kind: 'refund',
       description: `Estorno — ${transaction.description}`,
       amountInput: formatCentsForInput(remaining),
-      occurredOn: getTodayIsoBrt(),
+      occurredOn: getTodayIsoDate(userTimeZone),
       destinationKey: transaction.statementId || transaction.financialAccountId ? 'original' : '',
     });
     setServerError(null);
-  }, [transaction, reset, idempotency]);
+  }, [transaction, reset, idempotency, userTimeZone]);
 
   const adjustments = adjustmentsQuery.data;
 
@@ -228,7 +232,7 @@ export function ExpenseAdjustmentDialog({
 
   const onSubmit = handleSubmit(async (values) => {
     if (!transaction) return;
-    const parsedCents = parseBrlInputToCents(values.amountInput);
+    const parsedCents = parseCurrencyInputToCents(values.amountInput);
     if (parsedCents === null || parsedCents <= 0) return;
 
     const destination = parseAdjustmentDestination(values.destinationKey);
@@ -304,16 +308,16 @@ export function ExpenseAdjustmentDialog({
 
                   <div className={styles.summaryBox}>
                     <span>
-                      Bruto: <strong>{formatCentsBrl(transaction.amountCents)}</strong>
+                      Bruto: <strong>{formatMoneyCents(transaction.amountCents, transaction.currencyCode)}</strong>
                     </span>
                     <span>
-                      Estornado: <strong>{formatCentsBrl(totals.refunded)}</strong>
+                      Estornado: <strong>{formatMoneyCents(totals.refunded, transaction.currencyCode)}</strong>
                     </span>
                     <span>
-                      Reembolsado: <strong>{formatCentsBrl(totals.reimbursed)}</strong>
+                      Reembolsado: <strong>{formatMoneyCents(totals.reimbursed, transaction.currencyCode)}</strong>
                     </span>
                     <span>
-                      Líquido: <strong>{formatCentsBrl(totals.remaining)}</strong>
+                      Líquido: <strong>{formatMoneyCents(totals.remaining, transaction.currencyCode)}</strong>
                     </span>
                   </div>
 
@@ -351,7 +355,7 @@ export function ExpenseAdjustmentDialog({
                           name="amountInput"
                           control={control}
                           render={({ field }) => (
-                            <FormField label="Valor (BRL)" error={errors.amountInput}>
+                            <FormField label={`Valor (${transaction.currencyCode})`} error={errors.amountInput}>
                               <Input value={field.value} onChange={(_, data) => field.onChange(data.value)} />
                             </FormField>
                           )}
@@ -444,7 +448,7 @@ export function ExpenseAdjustmentDialog({
                             <strong>{EXPENSE_ADJUSTMENT_KIND_LABELS[adj.kind]}</strong> · {adj.description} (
                             {formatIsoDateBr(adj.occurredOn)})
                           </span>
-                          <strong>-{formatCentsBrl(adj.amountCents)}</strong>
+                          <strong>-{formatMoneyCents(adj.amountCents, adj.currencyCode)}</strong>
                         </div>
                       ))}
                     </div>

@@ -23,6 +23,29 @@ import { CleanupAbandonedImportBatchesUseCase, type DocumentExtractorPort } from
 const TEST_DATABASE_URL =
   process.env.DATABASE_TEST_URL ?? 'postgresql://bianchi:change_me_local_only@localhost:5432/bianchi_finance_test';
 
+async function waitForBatchSettled(
+  app: Awaited<ReturnType<typeof buildApp>>,
+  cookie: string,
+  batchId: string,
+  timeoutMs = 15_000,
+): Promise<ImportBatchDetailDto> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/import-batches/${batchId}`,
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    const detail = res.json() as ImportBatchDetailDto;
+    if (detail.batch.status !== 'processing') {
+      return detail;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for import batch ${batchId} to finish processing.`);
+}
+
 const env = loadEnv();
 const TEST_S3_BUCKET = 'bianchi-finance-documents-test';
 
@@ -159,9 +182,12 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
     await app.close();
   });
 
-  it('runs full Import Batch workflow: extract -> duplicate detection -> edit/link/ignore -> idempotent confirm -> PDF delete preserves transactions', async () => {
+  it('runs full async pg-boss Import Batch workflow: 202 queued -> worker extract -> duplicate detection -> edit/link/ignore -> idempotent confirm -> PDF delete preserves transactions', async () => {
     const app = await buildApp({
       pool,
+      databaseUrl: TEST_DATABASE_URL,
+      usePgBoss: true,
+      pdfExtractionPollIntervalSeconds: 0.5,
       fileStorage,
       logLevel: 'silent',
       allowedOrigin: TEST_ORIGIN,
@@ -241,8 +267,12 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
       headers: alice.mutationHeaders,
       payload: { defaultCreditCardId: card.id },
     });
-    expect(batchRes.statusCode).toBe(201);
-    const detail = batchRes.json() as ImportBatchDetailDto;
+    expect(batchRes.statusCode).toBe(202);
+    const queued = batchRes.json() as ImportBatchDetailDto;
+    expect(queued.batch.status).toBe('processing');
+    expect(queued.items).toHaveLength(0);
+
+    const detail = await waitForBatchSettled(app, alice.cookie, queued.batch.id);
     expect(detail.batch.status).toBe('ready_for_review');
     expect(detail.items).toHaveLength(4);
 
@@ -447,8 +477,11 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
       headers: alice.mutationHeaders,
       payload: {},
     });
-    expect(batchRes.statusCode).toBe(201);
-    const detail = batchRes.json() as ImportBatchDetailDto;
+    expect(batchRes.statusCode).toBe(202);
+    const queued = batchRes.json() as ImportBatchDetailDto;
+    expect(queued.batch.status).toBe('processing');
+
+    const detail = await waitForBatchSettled(app, alice.cookie, queued.batch.id);
     expect(detail.batch.status).toBe('failed');
     expect(detail.items).toHaveLength(0);
 
@@ -519,8 +552,10 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
       headers: alice.mutationHeaders,
       payload: { defaultFinancialAccountId: itauAccount.id },
     });
-    expect(batch1Res.statusCode).toBe(201);
-    const batch1 = batch1Res.json() as ImportBatchDetailDto;
+    expect(batch1Res.statusCode).toBe(202);
+    const batch1Queued = batch1Res.json() as ImportBatchDetailDto;
+    const batch1 = await waitForBatchSettled(app, alice.cookie, batch1Queued.batch.id);
+    expect(batch1.batch.status).toBe('ready_for_review');
     expect(batch1.items).toHaveLength(3);
     expect(batch1.items.every((item) => item.action === 'import')).toBe(true);
 
@@ -566,8 +601,10 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
       headers: alice.mutationHeaders,
       payload: { defaultFinancialAccountId: itauAccount.id },
     });
-    expect(batch2Res.statusCode).toBe(201);
-    const batch2 = batch2Res.json() as ImportBatchDetailDto;
+    expect(batch2Res.statusCode).toBe(202);
+    const batch2Queued = batch2Res.json() as ImportBatchDetailDto;
+    const batch2 = await waitForBatchSettled(app, alice.cookie, batch2Queued.batch.id);
+    expect(batch2.batch.status).toBe('ready_for_review');
     expect(batch2.items).toHaveLength(4);
 
     // First 3 already-imported items default to 'ignore' with candidateTransactionId; only item 4 defaults to 'import'
@@ -606,14 +643,15 @@ describe('ImportedDocuments & ImportBatches — NestJS + PostgreSQL + MinIO Inte
       'Itau Unibanco Reenvio 2026',
       '20/06/2026 FARMACIA DROGASIL -R$ 80,00',
     ]);
-    const batch3 = (
-      await app.inject({
-        method: 'POST',
-        url: `/imported-documents/${doc3Id}/import-batch`,
-        headers: alice.mutationHeaders,
-        payload: { defaultFinancialAccountId: itauAccount.id },
-      })
-    ).json() as ImportBatchDetailDto;
+    const batch3Res = await app.inject({
+      method: 'POST',
+      url: `/imported-documents/${doc3Id}/import-batch`,
+      headers: alice.mutationHeaders,
+      payload: { defaultFinancialAccountId: itauAccount.id },
+    });
+    expect(batch3Res.statusCode).toBe(202);
+    const batch3Queued = batch3Res.json() as ImportBatchDetailDto;
+    const batch3 = await waitForBatchSettled(app, alice.cookie, batch3Queued.batch.id);
     expect(batch3.items[0]!.action).toBe('ignore');
 
     await app.inject({

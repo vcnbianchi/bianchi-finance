@@ -1,6 +1,7 @@
 import { DEFAULT_CURRENCY_CODE, type CardBrand } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
+import { validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 import { BillingCycle } from '../value-objects/billingCycle.js';
 
 export interface CreditCardProps {
@@ -53,6 +54,7 @@ export class CreditCard extends AggregateRoot {
     brand: CardBrand;
     closingDay: number;
     dueDay: number;
+    currencyCode?: string;
     now: Date;
   }): CreditCard {
     const trimmedName = input.name.trim();
@@ -60,6 +62,7 @@ export class CreditCard extends AggregateRoot {
       throw new ValidationError('Informe o nome do cartão.', 'INVALID_CARD_NAME');
     }
     const billingCycle = BillingCycle.create(input.closingDay, input.dueDay);
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
 
     return new CreditCard({
       id: '',
@@ -67,7 +70,7 @@ export class CreditCard extends AggregateRoot {
       name: trimmedName,
       brand: input.brand,
       billingCycle,
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode,
       archivedAt: null,
       createdAt: input.now,
       updatedAt: input.now,

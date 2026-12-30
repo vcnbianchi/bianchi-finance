@@ -692,4 +692,83 @@ describe('Financial Core Modules — Accounts, Cards, Statements, Categories, Tr
 
     await app.close();
   });
+
+  it('persists non-BRL currency accounts, propagates currency to transactions, rejects cross-currency transfers, and enforces MAX_MONEY_CENTS (#20)', async () => {
+    const app = await buildApp({
+      pool,
+      logLevel: 'silent',
+      allowedOrigin: TEST_ORIGIN,
+    });
+    const alice = await registerTestUser(app, 'Alice MultiCurrency', 'alice-multi@example.com');
+
+    const brlAccountRes = await app.inject({
+      method: 'POST',
+      url: '/accounts',
+      headers: alice.mutationHeaders,
+      payload: { name: 'Conta BRL', type: 'checking', initialBalanceCents: 100000, currencyCode: 'BRL' },
+    });
+    expect(brlAccountRes.statusCode).toBe(201);
+    const brlAccount = brlAccountRes.json().account as FinancialAccountDto;
+    expect(brlAccount.currencyCode).toBe('BRL');
+
+    const usdAccountRes = await app.inject({
+      method: 'POST',
+      url: '/accounts',
+      headers: alice.mutationHeaders,
+      payload: { name: 'Wise USD', type: 'digital_wallet', initialBalanceCents: 50000, currencyCode: 'USD' },
+    });
+    expect(usdAccountRes.statusCode).toBe(201);
+    const usdAccount = usdAccountRes.json().account as FinancialAccountDto;
+    expect(usdAccount.currencyCode).toBe('USD');
+
+    // Transaction inherits USD from its FinancialAccount
+    const usdTxRes = await app.inject({
+      method: 'POST',
+      url: '/transactions',
+      headers: alice.mutationHeaders,
+      payload: {
+        type: 'expense',
+        description: 'Cloud Hosting',
+        amountCents: 4999,
+        occurredOn: '2026-06-15',
+        financialAccountId: usdAccount.id,
+      },
+    });
+    expect(usdTxRes.statusCode).toBe(201);
+    expect((usdTxRes.json().transaction as TransactionDto).currencyCode).toBe('USD');
+
+    // Cross-currency transfer (BRL -> USD) is strictly rejected with CURRENCY_MISMATCH
+    const mismatchTransfer = await app.inject({
+      method: 'POST',
+      url: '/transactions',
+      headers: alice.mutationHeaders,
+      payload: {
+        type: 'transfer',
+        description: 'BRL to USD',
+        amountCents: 10000,
+        occurredOn: '2026-06-15',
+        financialAccountId: brlAccount.id,
+        destinationFinancialAccountId: usdAccount.id,
+      },
+    });
+    expect(mismatchTransfer.statusCode).toBe(400);
+    expect(mismatchTransfer.json().code).toBe('CURRENCY_MISMATCH');
+
+    // Amounts beyond MAX_MONEY_CENTS are rejected at boundary
+    const overflowTx = await app.inject({
+      method: 'POST',
+      url: '/transactions',
+      headers: alice.mutationHeaders,
+      payload: {
+        type: 'income',
+        description: 'Too Large',
+        amountCents: 1_000_000_000_000,
+        occurredOn: '2026-06-15',
+        financialAccountId: brlAccount.id,
+      },
+    });
+    expect(overflowTx.statusCode).toBe(400);
+
+    await app.close();
+  });
 });

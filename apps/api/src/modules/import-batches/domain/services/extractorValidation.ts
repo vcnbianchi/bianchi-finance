@@ -1,9 +1,13 @@
-import { IMPORT_BATCH_ITEM_TYPES, isValidIsoCalendarDate, type ImportBatchItemType } from '@bianchi-finance/shared';
+import {
+  IMPORT_BATCH_ITEM_TYPES,
+  isValidIsoCalendarDate,
+  MAX_MONEY_CENTS,
+  type ImportBatchItemType,
+} from '@bianchi-finance/shared';
 import { z } from 'zod';
 import { UnprocessableEntityError } from '../../../../shared/domain/errors/domainError.js';
 
 export const MAX_EXTRACTED_ITEMS = 500;
-const MAX_AMOUNT_CENTS = 100_000_000_00; // R$ 100.000.000,00 sanity cap
 const MAX_DESCRIPTION_LENGTH = 200;
 const MAX_WARNINGS = 10;
 const MAX_WARNING_LENGTH = 240;
@@ -39,7 +43,7 @@ export function sanitizeExtractedText(raw: string, maxLength: number = MAX_DESCR
 const rawCandidateSchema = z.object({
   type: z.enum(IMPORT_BATCH_ITEM_TYPES),
   description: z.string(),
-  amountCents: z.number().finite().int().positive().max(MAX_AMOUNT_CENTS),
+  amountCents: z.number().finite().int().positive().max(MAX_MONEY_CENTS),
   occurredOn: z.string().refine(isValidIsoCalendarDate, {
     message: 'Invalid calendar date',
   }),

@@ -1,7 +1,7 @@
 import {
   calculateEqualSplitCents,
   calculatePercentageSplitCents,
-  parseBrlInputToCents,
+  parseCurrencyInputToCents,
   parsePercentToBps,
   validateExactSplitSum,
   type SplitRule,
@@ -57,7 +57,7 @@ export function computeSplitShares(input: ComputeSplitSharesInput): SplitComputa
     if (fixedAmountInputs.length !== participantCount) {
       return { valid: false, cents: [], bps: [], diffCents: totalAmountCents };
     }
-    const parsed = fixedAmountInputs.map((raw) => parseBrlInputToCents(raw));
+    const parsed = fixedAmountInputs.map((raw) => parseCurrencyInputToCents(raw));
     if (parsed.some((c) => c === null)) {
       return { valid: false, cents: [], bps: [], diffCents: totalAmountCents };
     }

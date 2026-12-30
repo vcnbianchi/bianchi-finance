@@ -1,7 +1,7 @@
 import {
   BANK_LABELS,
   FINANCIAL_ACCOUNT_TYPE_LABELS,
-  formatCentsBrl,
+  formatMoneyCents,
   type DashboardResponse,
 } from '@bianchi-finance/shared';
 import { Button, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
@@ -70,7 +70,7 @@ export function DashboardAccountsSection({ accounts, onManageAccounts }: Dashboa
             <span
               className={mergeClasses(styles.rowAmount, account.currentBalanceCents < 0 && styles.rowAmountNegative)}
             >
-              {formatCentsBrl(account.currentBalanceCents)}
+              {formatMoneyCents(account.currentBalanceCents, account.currencyCode)}
             </span>
           </div>
         ))

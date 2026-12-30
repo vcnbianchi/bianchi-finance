@@ -65,7 +65,7 @@ class FakeClock implements Clock {
     return new Date(this.current.getTime());
   }
 
-  public todayIsoBrt(): string {
+  public todayIsoDate(_timeZone: string): string {
     return this.current.toISOString().slice(0, 10);
   }
 }

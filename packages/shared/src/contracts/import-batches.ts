@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   createIsoDateSchema,
   createPositiveCentsSchema,
+  currencyCodeSchema,
   isoDateSchema,
   isoDateTimeSchema,
   optionalUuidOrNullSchema,
@@ -47,7 +48,6 @@ export const updateImportBatchItemBodySchema = z
       .optional(),
     amountCents: createPositiveCentsSchema({
       requiredError: 'Informe um valor numérico válido em centavos.',
-      max: { value: 100_000_000_00, message: 'O valor excede o limite suportado.' },
     }).optional(),
     occurredOn: createIsoDateSchema({
       requiredError: 'Informe uma data válida no formato AAAA-MM-DD.',
@@ -80,6 +80,7 @@ export const duplicateCandidateTransactionSchema = z.object({
   type: z.enum(IMPORT_BATCH_ITEM_TYPES),
   description: z.string(),
   amountCents: safeIntCentsSchema,
+  currencyCode: currencyCodeSchema,
   occurredOn: isoDateSchema,
   financialAccountId: uuidSchema.nullable(),
   creditCardId: uuidSchema.nullable(),
@@ -93,6 +94,7 @@ export const importBatchItemSchema = z.object({
   type: z.enum(IMPORT_BATCH_ITEM_TYPES),
   description: z.string(),
   amountCents: safeIntCentsSchema,
+  currencyCode: currencyCodeSchema,
   occurredOn: isoDateSchema,
   financialAccountId: uuidSchema.nullable(),
   creditCardId: uuidSchema.nullable(),

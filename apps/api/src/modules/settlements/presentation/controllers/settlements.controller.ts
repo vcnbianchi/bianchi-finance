@@ -36,7 +36,7 @@ export class SettlementsController {
   @Get('shared-balances')
   @UseGuards(AuthGuard)
   public async listBalances(@Req() request: AuthenticatedFastifyRequest): Promise<SharedBalancesResponse> {
-    return this.listBalancesAndSettlementsUseCase.execute(request.authUser!.id);
+    return this.listBalancesAndSettlementsUseCase.execute(request.authUser!.id, request.authUser!.defaultCurrencyCode);
   }
 
   @Post('settlements')
@@ -50,6 +50,7 @@ export class SettlementsController {
     const idempotencyKey = extractOptionalIdempotencyKey(request);
     const input = {
       actorUserId: request.authUser!.id,
+      defaultCurrencyCode: request.authUser!.defaultCurrencyCode,
       ...body,
     };
     return this.idempotencyExecutor.execute({

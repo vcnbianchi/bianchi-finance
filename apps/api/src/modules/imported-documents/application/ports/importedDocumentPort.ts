@@ -7,12 +7,16 @@ export interface ImportedDocumentHeader {
   deletedAt: Date | null;
 }
 
-export interface ActiveImportedDocumentForExtraction extends ImportedDocumentHeader {
+export interface ActiveImportedDocumentHeader extends ImportedDocumentHeader {
   sha256Hash: string;
+}
+
+export interface ActiveImportedDocumentForExtraction extends ActiveImportedDocumentHeader {
   buffer: Buffer;
 }
 
 export interface ImportedDocumentPort {
+  findActiveHeaderForExtraction(documentId: string, ownerUserId: string): Promise<ActiveImportedDocumentHeader>;
   findActiveForExtraction(documentId: string, ownerUserId: string): Promise<ActiveImportedDocumentForExtraction>;
   findDuplicateDocumentId(ownerUserId: string, sha256Hash: string, excludeDocumentId: string): Promise<string | null>;
   getHeaderById(documentId: string): Promise<ImportedDocumentHeader | null>;

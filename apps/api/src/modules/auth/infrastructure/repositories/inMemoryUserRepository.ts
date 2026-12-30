@@ -19,6 +19,8 @@ export class InMemoryUserRepository implements UserRepository {
       email: user.email,
       passwordHash: user.passwordHash,
       emailVerifiedAt: user.emailVerifiedAt,
+      timezone: user.timezone,
+      defaultCurrencyCode: user.defaultCurrencyCode,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     });
@@ -74,6 +76,8 @@ export class InMemoryUserRepository implements UserRepository {
         email: existing.email,
         passwordHash: existing.passwordHash,
         emailVerifiedAt: verifiedAt,
+        timezone: existing.timezone,
+        defaultCurrencyCode: existing.defaultCurrencyCode,
         createdAt: existing.createdAt,
         updatedAt: verifiedAt,
       }),
@@ -91,10 +95,34 @@ export class InMemoryUserRepository implements UserRepository {
         email: existing.email,
         passwordHash,
         emailVerifiedAt: existing.emailVerifiedAt,
+        timezone: existing.timezone,
+        defaultCurrencyCode: existing.defaultCurrencyCode,
         createdAt: existing.createdAt,
         updatedAt,
       }),
     );
+  }
+
+  public async updatePreferences(
+    userId: string,
+    patch: { timezone?: string; defaultCurrencyCode?: string },
+    updatedAt: Date,
+  ): Promise<User | null> {
+    const existing = this.users.get(userId);
+    if (!existing) return null;
+    const next = User.reconstitute({
+      id: existing.id,
+      name: existing.name,
+      email: existing.email,
+      passwordHash: existing.passwordHash,
+      emailVerifiedAt: existing.emailVerifiedAt,
+      timezone: patch.timezone ?? existing.timezone,
+      defaultCurrencyCode: patch.defaultCurrencyCode ?? existing.defaultCurrencyCode,
+      createdAt: existing.createdAt,
+      updatedAt,
+    });
+    this.users.set(userId, next);
+    return next;
   }
 
   public async deleteById(userId: string): Promise<void> {

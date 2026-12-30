@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PASSWORD_MIN_LENGTH, uuidSchema } from '../common.js';
+import { currencyCodeSchema, PASSWORD_MIN_LENGTH, timeZoneSchema, uuidSchema } from '../common.js';
 
 const validEmailInputSchema = z.string().trim().max(254).pipe(z.email('Informe um e-mail válido.'));
 
@@ -12,6 +12,8 @@ export const registerBodySchema = z.object({
   name: z.string().trim().min(2, 'Informe um nome com pelo menos 2 caracteres.').max(120),
   email: validEmailInputSchema,
   password: newPasswordInputSchema,
+  timezone: timeZoneSchema.optional(),
+  defaultCurrencyCode: currencyCodeSchema.optional(),
 });
 export type RegisterBodyInput = z.input<typeof registerBodySchema>;
 export type RegisterBodyDto = z.output<typeof registerBodySchema>;
@@ -54,10 +56,23 @@ export const deleteAccountBodySchema = z.object({
 export type DeleteAccountBodyInput = z.input<typeof deleteAccountBodySchema>;
 export type DeleteAccountBodyDto = z.output<typeof deleteAccountBodySchema>;
 
+export const updateProfilePreferencesBodySchema = z
+  .object({
+    timezone: timeZoneSchema.optional(),
+    defaultCurrencyCode: currencyCodeSchema.optional(),
+  })
+  .refine((v) => v.timezone !== undefined || v.defaultCurrencyCode !== undefined, {
+    message: 'Informe ao menos uma preferência para atualizar.',
+  });
+export type UpdateProfilePreferencesBodyInput = z.input<typeof updateProfilePreferencesBodySchema>;
+export type UpdateProfilePreferencesBodyDto = z.output<typeof updateProfilePreferencesBodySchema>;
+
 export const authUserSchema = z.object({
   id: uuidSchema,
   name: z.string(),
   email: z.string(),
+  timezone: timeZoneSchema,
+  defaultCurrencyCode: currencyCodeSchema,
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
 

@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { DrizzleUnitOfWork } from '../../../../shared/infrastructure/database/drizzleUnitOfWork.js';
+import { parseDbSafeIntCount } from '../../../../shared/infrastructure/database/moneyColumn.js';
 import type { ImportBatchItem } from '../../domain/entities/importBatchItem.js';
 import type {
   ImportBatchItemRepository,
@@ -54,8 +55,8 @@ export class DrizzleImportBatchItemRepository implements ImportBatchItemReposito
       .where(eq(importBatchItems.importBatchId, batchId));
 
     return {
-      totalItemsCount: Number(row?.totalItemsCount ?? 0),
-      possibleDuplicatesCount: Number(row?.possibleDuplicatesCount ?? 0),
+      totalItemsCount: parseDbSafeIntCount(row?.totalItemsCount),
+      possibleDuplicatesCount: parseDbSafeIntCount(row?.possibleDuplicatesCount),
     };
   }
 

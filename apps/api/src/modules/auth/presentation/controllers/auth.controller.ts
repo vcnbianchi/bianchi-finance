@@ -5,6 +5,7 @@ import {
   registerBodySchema,
   resendVerificationBodySchema,
   resetPasswordBodySchema,
+  updateProfilePreferencesBodySchema,
   verifyEmailBodySchema,
   type AuthConfigResponse,
   type AuthMeResponse,
@@ -16,9 +17,10 @@ import {
   type RegisterBodyDto,
   type ResendVerificationBodyDto,
   type ResetPasswordBodyDto,
+  type UpdateProfilePreferencesBodyDto,
   type VerifyEmailBodyDto,
 } from '@bianchi-finance/shared';
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { UnauthorizedError } from '../../../../shared/domain/errors/domainError.js';
 import { ZodValidationPipe } from '../../../../shared/presentation/pipes/zodValidationPipe.js';
@@ -30,6 +32,7 @@ import { RegisterUserUseCase } from '../../application/use-cases/registerUserUse
 import { RequestPasswordResetUseCase } from '../../application/use-cases/requestPasswordResetUseCase.js';
 import { ResendVerificationEmailUseCase } from '../../application/use-cases/resendVerificationEmailUseCase.js';
 import { ResetPasswordUseCase } from '../../application/use-cases/resetPasswordUseCase.js';
+import { UpdateProfilePreferencesUseCase } from '../../application/use-cases/updateProfilePreferencesUseCase.js';
 import { VerifyEmailUseCase } from '../../application/use-cases/verifyEmailUseCase.js';
 import { SESSION_TTL_MS } from '../../domain/entities/session.js';
 import { AUTH_CONFIG, type AuthModuleConfig, EMAIL_SENDER_PORT } from '../../infrastructure/authTokens.js';
@@ -51,6 +54,8 @@ export class AuthController {
     @Inject(ResetPasswordUseCase) private readonly resetPasswordUseCase: ResetPasswordUseCase,
     @Inject(LogoutUserUseCase) private readonly logoutUserUseCase: LogoutUserUseCase,
     @Inject(DeleteAccountUseCase) private readonly deleteAccountUseCase: DeleteAccountUseCase,
+    @Inject(UpdateProfilePreferencesUseCase)
+    private readonly updateProfilePreferencesUseCase: UpdateProfilePreferencesUseCase,
   ) {}
 
   @Get('config')
@@ -152,6 +157,20 @@ export class AuthController {
   @UseGuards(AuthGuard)
   public me(@Req() request: AuthenticatedFastifyRequest): AuthMeResponse {
     return { user: request.authUser! };
+  }
+
+  @Patch('preferences')
+  @UseGuards(AuthGuard, CsrfGuard)
+  public async updatePreferences(
+    @Body(new ZodValidationPipe(updateProfilePreferencesBodySchema)) body: UpdateProfilePreferencesBodyDto,
+    @Req() request: AuthenticatedFastifyRequest,
+  ): Promise<AuthMeResponse> {
+    const user = await this.updateProfilePreferencesUseCase.execute({
+      actorUserId: request.authUser!.id,
+      timezone: body.timezone,
+      defaultCurrencyCode: body.defaultCurrencyCode,
+    });
+    return { user };
   }
 
   @Post('account/delete')

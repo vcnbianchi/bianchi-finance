@@ -84,7 +84,7 @@ export function SettingsPage() {
   const styles = useStyles();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, clearSessionAfterDeletion } = useAuthSession();
+  const { user, updateCurrentUser, clearSessionAfterDeletion } = useAuthSession();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   if (!user) return null;
@@ -141,7 +141,11 @@ export function SettingsPage() {
 
         <div className={styles.panelColumn}>
           {activeTab === 'profile' ? (
-            <ProfileSection user={user} onRequestDeleteAccount={() => setIsDeleteDialogOpen(true)} />
+            <ProfileSection
+              user={user}
+              onUserUpdated={updateCurrentUser}
+              onRequestDeleteAccount={() => setIsDeleteDialogOpen(true)}
+            />
           ) : activeTab === 'appearance' ? (
             <AppearanceSection />
           ) : (

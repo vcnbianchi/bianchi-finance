@@ -18,7 +18,11 @@ export class StatementsController {
     @Param('id') rawId: string,
   ): Promise<StatementListResponse> {
     const cardId = parseUuidOrBadRequest(rawId, 'Identificador de cartão de crédito inválido.');
-    const statements = await this.listCardStatementsUseCase.execute(request.authUser!.id, cardId);
+    const statements = await this.listCardStatementsUseCase.execute(
+      request.authUser!.id,
+      cardId,
+      request.authUser!.timezone,
+    );
     return { statements };
   }
 }

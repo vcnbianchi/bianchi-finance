@@ -2,7 +2,7 @@ import { API_ERROR_CODES, DEFAULT_CURRENCY_CODE, type SplitRule, type Transactio
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ConflictError, ValidationError } from '../../../../shared/domain/errors/domainError.js';
 import { IsoDate } from '../../../../shared/domain/value-objects/isoDate.js';
-import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
+import { MoneyCents, validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 
 export interface TransactionProps {
   id: string;
@@ -93,6 +93,7 @@ export class Transaction extends AggregateRoot {
     type: TransactionType;
     description: string;
     amountCents: number;
+    currencyCode?: string;
     occurredOn: string;
     financialAccountId: string | null;
     destinationFinancialAccountId: string | null;
@@ -111,6 +112,7 @@ export class Transaction extends AggregateRoot {
       throw new ValidationError('Informe a descrição da transação.', 'INVALID_TRANSACTION_DESCRIPTION');
     }
     const amount = MoneyCents.positive(input.amountCents, 'O valor da transação');
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
     const occurredOn = IsoDate.parse(input.occurredOn);
 
     return new Transaction({
@@ -119,7 +121,7 @@ export class Transaction extends AggregateRoot {
       type: input.type,
       description: trimmedDesc,
       amountCents: amount.toNumber(),
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode,
       occurredOn: occurredOn.toString(),
       financialAccountId: input.financialAccountId,
       destinationFinancialAccountId: input.destinationFinancialAccountId,

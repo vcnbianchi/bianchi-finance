@@ -3,6 +3,7 @@ import {
   DEFAULT_TIMEZONE,
   MAX_INSTALLMENTS,
   MIN_INSTALLMENTS,
+  formatDateTimeInTimeZone,
   formatIsoDateBr,
   type CategoryFilter,
   type StatementDto,
@@ -37,16 +38,12 @@ export function formatMonthLabel(period: YearMonth): string {
   return `${name} de ${period.year}`;
 }
 
-const BRT_DATETIME_FORMATTER = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-  timeZone: DEFAULT_TIMEZONE,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
+export function formatDateTime(isoTimestamp: string, timeZone: string = DEFAULT_TIMEZONE): string {
+  return formatDateTimeInTimeZone(isoTimestamp, timeZone, DEFAULT_LOCALE);
+}
 
 export function formatDateTimeBrt(isoTimestamp: string): string {
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) return isoTimestamp;
-  return BRT_DATETIME_FORMATTER.format(parsed);
+  return formatDateTime(isoTimestamp, DEFAULT_TIMEZONE);
 }
 
 export const STATEMENT_STATUS_LABELS: Record<StatementStatus, string> = {

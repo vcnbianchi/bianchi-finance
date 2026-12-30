@@ -1,4 +1,4 @@
-import { formatCentsBrl, formatIsoDateBr, type CreditCardDto, type StatementDto } from '@bianchi-finance/shared';
+import { formatIsoDateBr, formatMoneyCents, type CreditCardDto, type StatementDto } from '@bianchi-finance/shared';
 import {
   Body1,
   Button,
@@ -174,9 +174,9 @@ export function CardStatementsDialog({ card, onClose }: CardStatementsDialogProp
                           </div>
                           <div className={sharedStyles.rowMeta}>
                             Fecha em {formatIsoDateBr(stmt.closingDate)} · Vence em {formatIsoDateBr(stmt.dueDate)} ·
-                            Compras: {formatCentsBrl(stmt.totalExpensesCents)} · Pago:{' '}
-                            {formatCentsBrl(stmt.paidAmountCents)} · Em aberto:{' '}
-                            {formatCentsBrl(stmt.remainingBalanceCents)}
+                            Compras: {formatMoneyCents(stmt.totalExpensesCents, stmt.currencyCode)} · Pago:{' '}
+                            {formatMoneyCents(stmt.paidAmountCents, stmt.currencyCode)} · Em aberto:{' '}
+                            {formatMoneyCents(stmt.remainingBalanceCents, stmt.currencyCode)}
                           </div>
                         </div>
                         <div className={styles.statementRowActions}>
@@ -229,7 +229,7 @@ export function CardStatementsDialog({ card, onClose }: CardStatementsDialogProp
                                       )}
                                     >
                                       {isPayment ? '+ ' : '- '}
-                                      {formatCentsBrl(tx.amountCents)}
+                                      {formatMoneyCents(tx.amountCents, tx.currencyCode)}
                                     </span>
                                   </div>
                                 );

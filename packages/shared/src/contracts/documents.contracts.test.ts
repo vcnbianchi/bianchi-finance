@@ -79,6 +79,7 @@ describe('Imported documents and import batches contracts', () => {
           type: 'expense',
           description: 'Uber',
           amountCents: 2490,
+          currencyCode: 'BRL',
           occurredOn: '2026-04-01',
           financialAccountId: null,
           creditCardId: UUID_3,

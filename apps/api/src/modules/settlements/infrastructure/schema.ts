@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { bigint, char, check, date, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { char, check, date, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { safeBigintCents } from '../../../shared/infrastructure/database/moneyColumn.js';
 
 export const settlements = pgTable(
   'settlements',
@@ -8,7 +9,7 @@ export const settlements = pgTable(
     payerUserId: uuid('payer_user_id'),
     receiverUserId: uuid('receiver_user_id'),
     transactionId: uuid('transaction_id'),
-    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    amountCents: safeBigintCents('amount_cents').notNull(),
     currencyCode: char('currency_code', { length: 3 }).notNull().default('BRL'),
     payerFinancialAccountId: uuid('payer_financial_account_id'),
     receiverFinancialAccountId: uuid('receiver_financial_account_id'),
@@ -24,7 +25,7 @@ export const settlements = pgTable(
       .on(table.transactionId)
       .where(sql`${table.transactionId} IS NOT NULL`),
     check('settlements_amount_positive', sql`${table.amountCents} > 0`),
-    check('settlements_currency_brl', sql`${table.currencyCode} = 'BRL'`),
+    check('settlements_currency_iso4217', sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
     check(
       'settlements_distinct_parties',
       sql`(${table.payerUserId} IS NULL OR ${table.receiverUserId} IS NULL OR ${table.payerUserId} <> ${table.receiverUserId})`,

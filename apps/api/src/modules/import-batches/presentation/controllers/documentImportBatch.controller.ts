@@ -17,7 +17,7 @@ export class DocumentImportBatchController {
   ) {}
 
   @Post(':id/import-batch')
-  @HttpCode(201)
+  @HttpCode(202)
   @UseGuards(AuthGuard, CsrfGuard)
   public async createImportBatch(
     @Req() request: AuthenticatedFastifyRequest,
@@ -30,6 +30,8 @@ export class DocumentImportBatchController {
       importedDocumentId: documentId,
       defaultFinancialAccountId: body.defaultFinancialAccountId ?? null,
       defaultCreditCardId: body.defaultCreditCardId ?? null,
+      referenceTimeZone: request.authUser!.timezone,
+      defaultCurrencyCode: request.authUser!.defaultCurrencyCode,
     });
   }
 }

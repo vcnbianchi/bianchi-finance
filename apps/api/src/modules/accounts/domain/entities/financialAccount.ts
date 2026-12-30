@@ -1,7 +1,7 @@
-import { DEFAULT_CURRENCY_CODE, type BankCode, type FinancialAccountType } from '@bianchi-finance/shared';
+import { DEFAULT_CURRENCY_CODE, safeAddCents, type BankCode, type FinancialAccountType } from '@bianchi-finance/shared';
 import { AggregateRoot } from '../../../../shared/domain/entities/aggregateRoot.js';
 import { ValidationError } from '../../../../shared/domain/errors/domainError.js';
-import { MoneyCents } from '../../../../shared/domain/value-objects/moneyCents.js';
+import { MoneyCents, validateDomainCurrencyCode } from '../../../../shared/domain/value-objects/moneyCents.js';
 
 export interface FinancialAccountProps {
   id: string;
@@ -60,6 +60,7 @@ export class FinancialAccount extends AggregateRoot {
     accountNumber?: string | null;
     accountDigit?: string | null;
     initialBalanceCents: number;
+    currencyCode?: string;
     now: Date;
   }): FinancialAccount {
     const trimmedName = input.name.trim();
@@ -67,6 +68,7 @@ export class FinancialAccount extends AggregateRoot {
       throw new ValidationError('Informe o nome da conta.', 'INVALID_ACCOUNT_NAME');
     }
     const initialBalance = MoneyCents.fromCents(input.initialBalanceCents);
+    const currencyCode = validateDomainCurrencyCode(input.currencyCode ?? DEFAULT_CURRENCY_CODE);
 
     return new FinancialAccount({
       id: '',
@@ -78,7 +80,7 @@ export class FinancialAccount extends AggregateRoot {
       accountNumber: input.accountNumber ?? null,
       accountDigit: input.accountDigit ?? null,
       initialBalanceCents: initialBalance.toNumber(),
-      currencyCode: DEFAULT_CURRENCY_CODE,
+      currencyCode,
       archivedAt: null,
       createdAt: input.now,
       updatedAt: input.now,
@@ -132,6 +134,6 @@ export class FinancialAccount extends AggregateRoot {
   }
 
   public currentBalanceCents(flowDeltaCents: number): number {
-    return this.initialBalanceCents + flowDeltaCents;
+    return safeAddCents(this.initialBalanceCents, flowDeltaCents);
   }
 }

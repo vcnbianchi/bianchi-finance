@@ -1,7 +1,9 @@
 import {
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_TIMEZONE,
   TRANSACTION_TYPES,
-  formatCentsBrl,
-  getTodayIsoBrt,
+  formatMoneyCents,
+  getTodayIsoDate,
   splitInstallmentCents,
   type CreateInstallmentPurchaseBodyInput,
   type CreditCardDto,
@@ -35,8 +37,9 @@ export function createInitialTransactionFormValues(params: {
   activeAccounts: readonly FinancialAccountDto[];
   activeCards: readonly CreditCardDto[];
   statementsByCard: Record<string, StatementDto[]>;
+  timeZone?: string;
 }): TransactionFormValues {
-  const { editingTx, activeAccounts, activeCards, statementsByCard } = params;
+  const { editingTx, activeAccounts, activeCards, statementsByCard, timeZone = DEFAULT_TIMEZONE } = params;
 
   if (editingTx) {
     const resolvedCardId = editingTx.creditCardId ?? activeCards[0]?.id ?? '';
@@ -69,7 +72,7 @@ export function createInitialTransactionFormValues(params: {
     installmentsInput: '2',
     description: '',
     amountCents: 0,
-    occurredOn: getTodayIsoBrt(),
+    occurredOn: getTodayIsoDate(timeZone),
     financialAccountId: defaultAccountId,
     destinationAccountId: secondAccountId,
     creditCardId: defaultCardId,
@@ -78,7 +81,11 @@ export function createInitialTransactionFormValues(params: {
   };
 }
 
-export function buildInstallmentPreviewText(amountCents: number, installmentsCount: number): string {
+export function buildInstallmentPreviewText(
+  amountCents: number,
+  installmentsCount: number,
+  currencyCode: string = DEFAULT_CURRENCY_CODE,
+): string {
   const validationError = validateInstallmentInputs(amountCents, installmentsCount);
   if (validationError) return validationError;
 
@@ -86,10 +93,10 @@ export function buildInstallmentPreviewText(amountCents: number, installmentsCou
   const first = parts[0]!;
   const regular = parts[1]!;
   if (first === regular) {
-    return `${installmentsCount}x de ${formatCentsBrl(regular)} = ${formatCentsBrl(amountCents)}`;
+    return `${installmentsCount}x de ${formatMoneyCents(regular, currencyCode)} = ${formatMoneyCents(amountCents, currencyCode)}`;
   }
   const remainder = first - regular;
-  return `1ª parcela de ${formatCentsBrl(first)} + ${installmentsCount - 1}x de ${formatCentsBrl(regular)} = ${formatCentsBrl(amountCents)} (resto de ${formatCentsBrl(remainder)} na 1ª parcela)`;
+  return `1ª parcela de ${formatMoneyCents(first, currencyCode)} + ${installmentsCount - 1}x de ${formatMoneyCents(regular, currencyCode)} = ${formatMoneyCents(amountCents, currencyCode)} (resto de ${formatMoneyCents(remainder, currencyCode)} na 1ª parcela)`;
 }
 
 export function buildInstallmentPurchasePayload(

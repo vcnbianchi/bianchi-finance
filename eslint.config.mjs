@@ -245,10 +245,10 @@ const ALLOWED_WEB_FEATURE_DEPS = {
   accounts: [],
   'credit-cards': [],
   categories: [],
-  sharing: ['accounts', 'categories'],
+  sharing: ['auth', 'accounts', 'categories'],
   settings: ['auth', 'accounts', 'credit-cards', 'categories'],
-  transactions: ['accounts', 'credit-cards', 'categories', 'sharing'],
-  documents: ['accounts', 'credit-cards', 'categories', 'transactions'],
+  transactions: ['auth', 'accounts', 'credit-cards', 'categories', 'sharing'],
+  documents: ['auth', 'accounts', 'credit-cards', 'categories', 'transactions'],
 };
 
 const WEB_SHARED_FORBIDDEN_LAYERS = {
