@@ -149,8 +149,7 @@ export function BianchiFinanceLogo({ variant = 'light', layout = 'compact', mark
       <div className={styles.logoStack}>
         <BianchiFinanceMark size={markSize} variant={variant} />
         <span className={styles.logoWordmark}>
-          <span className={styles.brandBianchi}>Bianchi</span>
-          <span className={styles.brandFinance}>Finance</span>
+          <span className={styles.brandBianchi}>Bianchi</span> <span className={styles.brandFinance}>Finance</span>
         </span>
         <span className={styles.logoSubtitle}>Gestão financeira pessoal</span>
       </div>
@@ -161,8 +160,7 @@ export function BianchiFinanceLogo({ variant = 'light', layout = 'compact', mark
     <span className={styles.logoLockup}>
       <BianchiFinanceMark size={markSize} variant={variant} />
       <span className={styles.logoWordmark}>
-        <span className={styles.brandBianchi}>Bianchi</span>
-        <span className={styles.brandFinance}>Finance</span>
+        <span className={styles.brandBianchi}>Bianchi</span> <span className={styles.brandFinance}>Finance</span>
       </span>
     </span>
   );

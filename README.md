@@ -73,8 +73,9 @@ Uma pessoa nova consegue subir o projeto inteiro localmente seguindo apenas os p
 | `pnpm lint` | Executa ESLint + validação das fronteiras do monorepo e DAG acíclico dos 13 módulos DDD |
 | `pnpm typecheck` | Checagem de tipos TypeScript em todos os pacotes |
 | `pnpm build` | Compila `@bianchi-finance/shared`, `@bianchi-finance/api` e `@bianchi-finance/web` |
-| `pnpm test` | Executa testes unitários e de integração (requer `docker compose up -d` e banco de teste migrado) |
-| `pnpm test:e2e` | Executa jornadas ponta a ponta com Playwright + Mailpit |
+| `pnpm test` | Executa testes unitários, de componentes, baseados em propriedades e de integração (requer `docker compose up -d` e banco de teste migrado) |
+| `pnpm test:coverage` | Executa a suíte de testes gerando relatório de cobertura V8 (`text`, `json-summary`, `html`) como termômetro |
+| `pnpm test:e2e` | Executa jornadas ponta a ponta e auditoria de acessibilidade (`axe-core`) com Playwright + Mailpit |
 | `pnpm audit:deps` | Audita vulnerabilidades `high`/`critical` nas dependências (mesmo gate do CI) |
 | `pnpm deps:outdated` | Lista dependências desatualizadas em todos os workspaces do monorepo |
 | `pnpm user:create` | Cria usuário já com e-mail verificado via CLI (útil com cadastro fechado) |

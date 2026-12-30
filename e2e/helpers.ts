@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 export { createSyntheticTextPdf } from '../apps/api/src/test/syntheticPdf.js';
 
@@ -156,4 +157,31 @@ export function getTodayIsoBrt(): string {
 export function getTodayBrDate(): string {
   const [y, m, d] = getTodayIsoBrt().split('-');
   return `${d}/${m}/${y}`;
+}
+
+/**
+ * Runs an axe-core WCAG 2.1 A/AA accessibility scan in the live browser and fails
+ * on any `critical` or `serious` violations with an actionable summary.
+ * Excludes Fluent UI v9's internal Tabster focus-trap sentinels (`[data-tabster-dummy]`),
+ * which intentionally carry `tabindex="0"` + `aria-hidden="true"` for keyboard focus management.
+ */
+export async function assertNoSeriousA11yViolations(page: Page, screenName: string): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .exclude('[data-tabster-dummy]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const blocking = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+
+  if (blocking.length > 0) {
+    const summary = blocking
+      .map(
+        (v) =>
+          `[${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} node(s): ${v.nodes
+            .slice(0, 3)
+            .map((n) => n.target.join(' '))
+            .join(', ')})`,
+      )
+      .join('\n');
+    expect(blocking, `Accessibility violations on "${screenName}":\n${summary}`).toEqual([]);
+  }
 }
