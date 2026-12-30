@@ -1,0 +1,58 @@
+name: Dependency Audit & Outdated Report
+
+on:
+  schedule:
+    # Every Monday at 09:00 America/Sao_Paulo (12:00 UTC)
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  HUSKY: 0
+
+jobs:
+  audit-and-report:
+    name: Scheduled Vulnerability Audit & Outdated Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate moderate audit and outdated dependency summary
+        run: |
+          {
+            echo "## Dependency Audit & Outdated Report"
+            echo ""
+            echo "### Security advisories (moderate and above)"
+            echo '```text'
+            pnpm audit --audit-level=moderate || true
+            echo '```'
+            echo ""
+            echo "### Outdated packages across workspaces"
+            echo '```text'
+            pnpm outdated -r || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce high/critical vulnerability gate
+        run: pnpm audit --audit-level=high

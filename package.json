@@ -17,6 +17,8 @@
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "playwright test",
+    "audit:deps": "pnpm audit --audit-level=high",
+    "deps:outdated": "pnpm outdated -r",
     "backup": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/backup.ts",
     "backup:verify": "pnpm --filter @bianchi-finance/api exec tsx src/scripts/restoreVerify.ts",
     "user:create": "pnpm --filter @bianchi-finance/api user:create",
