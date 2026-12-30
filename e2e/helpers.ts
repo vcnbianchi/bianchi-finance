@@ -88,7 +88,7 @@ export async function registerUserViaUi(
 export async function navigateSidebar(page: Page, label: string): Promise<void> {
   await page
     .getByRole('complementary', { name: 'Navegação principal' })
-    .getByRole('button', { name: new RegExp(`^${label}`) })
+    .getByRole('link', { name: new RegExp(`^${label}`) })
     .click();
 }
 

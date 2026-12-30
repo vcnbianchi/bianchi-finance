@@ -202,10 +202,9 @@ const WEB_FORBIDDEN_IMPORTS = {
   group: [
     '@bianchi-finance/api',
     '**/apps/api/**',
-    '../api/**',
-    '../../api/**',
-    '../../../api/**',
     '../../../../api/**',
+    '../../../../../api/**',
+    '../../../../../../api/**',
     '@nestjs/*',
     'fastify',
     '@fastify/*',
@@ -217,6 +216,124 @@ const WEB_FORBIDDEN_IMPORTS = {
   message:
     'apps/web must never import from apps/api or backend-only packages; share contracts via @bianchi-finance/shared.',
 };
+
+const ALL_WEB_FEATURES = [
+  'auth',
+  'health',
+  'support',
+  'dashboard',
+  'accounts',
+  'credit-cards',
+  'categories',
+  'sharing',
+  'settings',
+  'transactions',
+  'documents',
+];
+
+const WEB_FEATURE_INTERNAL_DIRS = ['api', 'hooks', 'components', 'pages', 'model'];
+
+/**
+ * Explicit acyclic DAG of permitted inter-feature dependencies in apps/web/src/features (ADR-0014).
+ * @type {Record<string, string[]>}
+ */
+const ALLOWED_WEB_FEATURE_DEPS = {
+  auth: [],
+  health: [],
+  support: [],
+  dashboard: ['auth'],
+  accounts: [],
+  'credit-cards': [],
+  categories: [],
+  sharing: ['accounts', 'categories'],
+  settings: ['auth', 'accounts', 'credit-cards', 'categories'],
+  transactions: ['accounts', 'credit-cards', 'categories', 'sharing'],
+  documents: ['accounts', 'credit-cards', 'categories', 'transactions'],
+};
+
+const WEB_SHARED_FORBIDDEN_LAYERS = {
+  group: [
+    '**/features/**',
+    '**/app/**',
+    '../features/**',
+    '../../features/**',
+    '../../../features/**',
+    '../app/**',
+    '../../app/**',
+    '../../../app/**',
+  ],
+  message: 'apps/web/src/shared must stay feature-agnostic and never import from features/* or app/* (ADR-0014).',
+};
+
+const WEB_FEATURE_FORBIDDEN_APP = {
+  group: ['**/app/**', '../app/**', '../../app/**', '../../../app/**', '../../../../app/**'],
+  message: 'Frontend features must never import from app/* composition root (ADR-0014).',
+};
+
+const WEB_CROSS_FEATURE_INTERNAL_PATTERNS = {
+  group: ALL_WEB_FEATURES.flatMap((feat) =>
+    WEB_FEATURE_INTERNAL_DIRS.flatMap((dir) => [
+      `../${feat}/${dir}/**`,
+      `../../${feat}/${dir}/**`,
+      `../../../${feat}/${dir}/**`,
+      `**/features/${feat}/${dir}/**`,
+    ]),
+  ),
+  message: 'Cross-feature imports must go through the target feature public index.ts only (ADR-0014).',
+};
+
+const WEB_CROSS_FEATURE_ROUTES_PATTERNS = {
+  group: ALL_WEB_FEATURES.flatMap((feat) => [
+    `../${feat}/routes`,
+    `../${feat}/routes.*`,
+    `../../${feat}/routes`,
+    `../../${feat}/routes.*`,
+    `../../../${feat}/routes`,
+    `../../../${feat}/routes.*`,
+    `**/features/${feat}/routes`,
+    `**/features/${feat}/routes.*`,
+  ]),
+  message: 'Feature routes.ts entrypoints are reserved exclusively for app/router.tsx lazy loading (ADR-0014).',
+};
+
+/**
+ * @param {string} featureName
+ */
+function buildWebFeatureDagRestrictionFor(featureName) {
+  const allowed = new Set(ALLOWED_WEB_FEATURE_DEPS[featureName] ?? []);
+  const forbidden = ALL_WEB_FEATURES.filter((target) => target !== featureName && !allowed.has(target));
+  if (forbidden.length === 0) return null;
+
+  return {
+    group: forbidden.flatMap((target) => [
+      `../${target}`,
+      `../${target}/**`,
+      `../../${target}`,
+      `../../${target}/**`,
+      `../../../${target}`,
+      `../../../${target}/**`,
+      `**/features/${target}`,
+      `**/features/${target}/**`,
+    ]),
+    message: `Web feature "${featureName}" violates the acyclic feature dependency DAG (ADR-0014). Allowed targets: [${[...allowed].join(', ')}].`,
+  };
+}
+
+const perWebFeatureDagConfigs = ALL_WEB_FEATURES.map((featureName) => {
+  const dagRule = buildWebFeatureDagRestrictionFor(featureName);
+  const patterns = [
+    WEB_FORBIDDEN_IMPORTS,
+    WEB_FEATURE_FORBIDDEN_APP,
+    WEB_CROSS_FEATURE_INTERNAL_PATTERNS,
+    WEB_CROSS_FEATURE_ROUTES_PATTERNS,
+    ...(dagRule ? [dagRule] : []),
+  ];
+
+  return {
+    files: [`apps/web/src/features/${featureName}/**/*.{ts,tsx}`],
+    rules: restrictImports(patterns),
+  };
+});
 
 export default defineConfig(
   {
@@ -267,6 +384,18 @@ export default defineConfig(
       'react-hooks/exhaustive-deps': 'error',
     },
   },
+  // Frontend shared layer boundary (ADR-0014)
+  {
+    files: ['apps/web/src/shared/**/*.{ts,tsx}'],
+    rules: restrictImports([WEB_FORBIDDEN_IMPORTS, WEB_SHARED_FORBIDDEN_LAYERS]),
+  },
+  // Frontend app composition root & entry boundary (public feature index.ts / routes.ts only — ADR-0014)
+  {
+    files: ['apps/web/src/app/**/*.{ts,tsx}', 'apps/web/src/main.tsx'],
+    rules: restrictImports([WEB_FORBIDDEN_IMPORTS, WEB_CROSS_FEATURE_INTERNAL_PATTERNS]),
+  },
+  // Frontend 11 feature modules — public index.ts + acyclic DAG + no app imports (ADR-0014)
+  ...perWebFeatureDagConfigs,
   // Shared Kernel layer purity
   {
     files: [`apps/${API_APPS}/src/shared/domain/**/*.ts`],

@@ -13,6 +13,29 @@ function bypassHtmlNavigation(req: { headers?: { accept?: string } }): string | 
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@fluentui/') || id.includes('@griffel/') || id.includes('tabster')) return 'fluentui-vendor';
+          if (id.includes('react-router')) return 'router-vendor';
+          if (id.includes('@tanstack/react-query') || id.includes('react-hook-form') || id.includes('zod')) {
+            return 'data-vendor';
+          }
+          if (
+            id.includes('react-dom') ||
+            id.includes('/react/') ||
+            id.includes('\\react\\') ||
+            id.includes('scheduler')
+          ) {
+            return 'react-vendor';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     port: devPort,
     proxy: {
