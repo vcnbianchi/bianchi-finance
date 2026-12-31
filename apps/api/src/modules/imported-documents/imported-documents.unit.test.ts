@@ -13,7 +13,7 @@ import {
   validatePdfBuffer,
   validatePdfMimeType,
 } from './domain/services/pdfValidation.js';
-import { S3FileStorage } from './infrastructure/adapters/s3FileStorage.js';
+import { ObjectStorageFileStorage } from './infrastructure/adapters/objectStorageFileStorage.js';
 
 describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
   it('validates PDF MIME, filenames (anti-path-traversal), magic bytes, encryption, and size cap (SEC-05)', () => {
@@ -37,8 +37,8 @@ describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
     expect(buildContentDispositionHeader('fatura março.pdf')).toContain('attachment;');
   });
 
-  it('wraps unexpected S3/MinIO transport failures in ExternalServiceError (503)', async () => {
-    const storage = new S3FileStorage({
+  it('wraps unexpected MinIO/object-storage transport failures in ExternalServiceError (503)', async () => {
+    const storage = new ObjectStorageFileStorage({
       endpoint: 'http://127.0.0.1:9000',
       region: 'us-east-1',
       bucket: 'test-bucket',
@@ -60,8 +60,8 @@ describe('ImportedDocuments Module — Pure PDF Validation (unit)', () => {
     storage.destroy();
   });
 
-  it('checks S3/MinIO health without creating buckets, treating 200 and 404/NoSuchBucket as reachable and auth/network failures as down', async () => {
-    const storage = new S3FileStorage({
+  it('checks MinIO/object-storage health without creating buckets, treating 200 and 404/NoSuchBucket as reachable and auth/network failures as down', async () => {
+    const storage = new ObjectStorageFileStorage({
       endpoint: 'http://127.0.0.1:9000',
       region: 'us-east-1',
       bucket: 'test-bucket',

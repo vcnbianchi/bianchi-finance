@@ -103,9 +103,9 @@ export function resolveBackupDir(rawDir?: string): string {
 export function assertProductionBackupCredentials(params: {
   nodeEnv: string;
   databaseUrl: string;
-  s3Endpoint?: string;
-  s3AccessKeyId?: string;
-  s3SecretAccessKey?: string;
+  objectStorageEndpoint?: string;
+  objectStorageAccessKeyId?: string;
+  objectStorageSecretAccessKey?: string;
 }): void {
   if (params.nodeEnv !== 'production') {
     return;
@@ -115,18 +115,22 @@ export function assertProductionBackupCredentials(params: {
     throw new Error('Production backups must not use local default DATABASE_URL credentials.');
   }
 
-  if (params.s3Endpoint && !params.s3Endpoint.startsWith('https://') && !isPrivateInternalEndpoint(params.s3Endpoint)) {
+  if (
+    params.objectStorageEndpoint &&
+    !params.objectStorageEndpoint.startsWith('https://') &&
+    !isPrivateInternalEndpoint(params.objectStorageEndpoint)
+  ) {
     throw new Error(
-      'Production backups require HTTPS (TLS) for S3_ENDPOINT unless pointing to a private/internal network endpoint.',
+      'Production backups require HTTPS (TLS) for OBJECT_STORAGE_ENDPOINT unless pointing to a private/internal network endpoint.',
     );
   }
 
-  if (params.s3AccessKeyId === 'bianchi_minio') {
-    throw new Error('Production backups must not use the local default S3_ACCESS_KEY_ID.');
+  if (params.objectStorageAccessKeyId === 'bianchi_minio') {
+    throw new Error('Production backups must not use the local default OBJECT_STORAGE_ACCESS_KEY_ID.');
   }
 
-  if (params.s3SecretAccessKey === 'change_me_local_minio_only') {
-    throw new Error('Production backups must not use the local default S3_SECRET_ACCESS_KEY.');
+  if (params.objectStorageSecretAccessKey === 'change_me_local_minio_only') {
+    throw new Error('Production backups must not use the local default OBJECT_STORAGE_SECRET_ACCESS_KEY.');
   }
 }
 
@@ -181,7 +185,7 @@ export function parseBackupEncryptionKey(rawKey: string | undefined): Buffer {
   const trimmed = rawKey?.trim() ?? '';
   if (!trimmed) {
     throw new Error(
-      'BACKUP_ENCRYPTION_KEY is required and must be stored separately from database and S3 credentials.',
+      'BACKUP_ENCRYPTION_KEY is required and must be stored separately from database and object storage credentials.',
     );
   }
 

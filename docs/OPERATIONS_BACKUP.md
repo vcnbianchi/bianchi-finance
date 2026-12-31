@@ -9,7 +9,7 @@ Este guia descreve o procedimento oficial de backup diário criptografado, envio
 - **Escopo do backup:**
   1. Dump lógico completo do banco PostgreSQL (`pg_dump --no-owner --no-privileges --clean --if-exists`) com registro da contagem de linhas de todas as **16 tabelas** (`users`, `sessions`, `auth_action_tokens`, `accounts`, `cards`, `statements`, `categories`, `installment_purchases`, `transactions`, `imported_documents`, `import_batches`, `import_batch_items`, `transaction_shares`, `audit`, `settlements`, `expense_adjustments`) no manifesto para conferência de paridade.
   2. Snapshot binário com quadros de tamanho prefixado dos objetos privados armazenados no bucket S3/MinIO (com verificação individual de integridade `SHA-256`).
-- **Segurança de credenciais:** a senha do PostgreSQL (`PGPASSWORD`) é injetada exclusivamente via variável de ambiente do processo filho (nunca em argumentos de linha de comando `argv`). Em `NODE_ENV=production`, o script bloqueia credenciais padrão locais e exige `https://` para endpoints S3 externos (permitindo `http://` exclusivamente para endpoints privados/internos como `http://minio:9000` na rede privada do Docker Compose, conforme `ADR-0009`).
+- **Segurança de credenciais:** a senha do PostgreSQL (`PGPASSWORD`) é injetada exclusivamente via variável de ambiente do processo filho (nunca em argumentos de linha de comando `argv`). Em `NODE_ENV=production`, o script bloqueia credenciais padrão locais e exige `https://` para endpoints externos de object storage (permitindo `http://` exclusivamente para endpoints privados/internos como `http://minio:9000` na rede privada do Docker Compose, conforme `ADR-0009` e Issue `#37`).
 - **Criptografia obrigatória antes do armazenamento e envio:** ambos os artefatos são criptografados localmente com **AES-256-GCM** (criptografia autenticada com *nonce* aleatório de 96 bits e *auth tag* de 128 bits) utilizando a chave `BACKUP_ENCRYPTION_KEY` **antes** de gravar em disco ou enviar para o destino off-site.
 - **Separação de segredos:** a `BACKUP_ENCRYPTION_KEY` (32 bytes em hex de 64 caracteres ou base64) deve ser armazenada em cofre/gerenciador de segredos **separado** das credenciais do PostgreSQL, do MinIO e do bucket off-site, e **nunca** versionada no Git.
 - **Retenção rotativa de 30 dias (`DP-05`):** ao final de cada execução de backup, conjuntos locais com `createdAt` mais antigo que **30 dias** (`BACKUP_RETENTION_DAYS=30`) são excluídos automaticamente junto com seus manifestos. No destino off-site, configure uma *lifecycle rule* equivalente de 30 dias no bucket remoto.
@@ -36,7 +36,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | `BACKUP_ENCRYPTION_KEY` | **Sim** | Chave AES-256-GCM (64 caracteres hex ou 32 bytes em base64), armazenada separadamente. |
 | `BACKUP_DATABASE_URL` (ou `DATABASE_URL`) | Sim | String de conexão PostgreSQL do banco a copiar. |
 | `PG_DOCKER_CONTAINER` | Opcional | Nome do container Docker PostgreSQL quando `pg_dump` não estiver instalado no host (dentro do container `api` em produção, `postgresql17-client` já vem instalado). |
-| `S3_ENDPOINT`, `S3_REGION`, `BACKUP_S3_BUCKET` (ou `S3_BUCKET`), `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Sim | Credenciais do bucket privado S3/MinIO de origem. |
+| `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_REGION`, `BACKUP_OBJECT_STORAGE_BUCKET` (ou `OBJECT_STORAGE_BUCKET`), `OBJECT_STORAGE_ACCESS_KEY_ID`, `OBJECT_STORAGE_SECRET_ACCESS_KEY` | Sim | Credenciais do bucket privado do **MinIO** (único object storage da aplicação; `OBJECT_STORAGE_SERVER_SIDE_ENCRYPTION` deve permanecer vazia sem KMS). |
 | `BACKUP_DIR` | Opcional | Diretório de saída local para os artefatos criptografados (padrão: `./backups`, ignorado no `.gitignore`). |
 | `BACKUP_RETENTION_DAYS` | Opcional | Janela de retenção rotativa em dias (padrão: `30` — `DP-05`). |
 | `BACKUP_OFFSITE_BUCKET` | Opcional | Quando definido, envia os artefatos **já criptografados** + manifesto para um bucket S3-compatível off-site (ex.: Cloudflare R2, Backblaze B2, AWS S3). |
@@ -66,7 +66,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec \
 
 Saída gerada em `BACKUP_DIR` (e replicada para o destino off-site quando `BACKUP_OFFSITE_BUCKET` está configurado):
 - `pg-<timestamp>.sql.enc` — dump PostgreSQL criptografado em AES-256-GCM;
-- `s3-<timestamp>.bundle.enc` — pacote criptografado dos objetos privados do bucket S3/MinIO;
+- `storage-<timestamp>.bundle.enc` — pacote criptografado dos objetos privados do bucket MinIO *(o `restoreVerify` e a limpeza de retenção também continuam lendo o nome legado `s3-<timestamp>.bundle.enc` presente em manifestos anteriores)*;
 - `manifest-<timestamp>.json` — metadados não sensíveis (data, validade de 30 dias, tamanhos, contagem de objetos, contagem de linhas por tabela e hashes `SHA-256` dos arquivos criptografados).
 
 ### Agendamento diário recomendado e monitoramento (*dead-man's switch*)

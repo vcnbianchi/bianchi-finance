@@ -22,7 +22,7 @@ import { BackupMonitor, parseBackupMonitoringConfig } from './backupMonitoring.j
 import { dumpPostgresSql, queryAllTrackedTableCounts } from './pgCli.js';
 import { sanitizeErrorSummary } from '../shared/infrastructure/observability/sanitization.js';
 
-async function exportPrivateS3Bucket(params: {
+async function exportPrivateObjectStorageBucket(params: {
   endpoint: string;
   region: string;
   bucket: string;
@@ -161,18 +161,19 @@ async function main() {
     const dockerContainer = process.env.PG_DOCKER_CONTAINER || undefined;
     const backupDir = resolveBackupDir();
 
-    const s3Endpoint = process.env.S3_ENDPOINT ?? 'http://localhost:9000';
-    const s3Region = process.env.S3_REGION ?? 'us-east-1';
-    const s3Bucket = process.env.BACKUP_S3_BUCKET ?? process.env.S3_BUCKET ?? 'bianchi-finance-documents';
-    const s3AccessKeyId = process.env.S3_ACCESS_KEY_ID ?? 'bianchi_minio';
-    const s3SecretAccessKey = process.env.S3_SECRET_ACCESS_KEY ?? 'change_me_local_minio_only';
+    const objectStorageEndpoint = process.env.OBJECT_STORAGE_ENDPOINT ?? 'http://localhost:9000';
+    const objectStorageRegion = process.env.OBJECT_STORAGE_REGION ?? 'us-east-1';
+    const objectStorageBucket =
+      process.env.BACKUP_OBJECT_STORAGE_BUCKET ?? process.env.OBJECT_STORAGE_BUCKET ?? 'bianchi-finance-documents';
+    const objectStorageAccessKeyId = process.env.OBJECT_STORAGE_ACCESS_KEY_ID ?? 'bianchi_minio';
+    const objectStorageSecretAccessKey = process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY ?? 'change_me_local_minio_only';
 
     assertProductionBackupCredentials({
       nodeEnv,
       databaseUrl,
-      s3Endpoint,
-      s3AccessKeyId,
-      s3SecretAccessKey,
+      objectStorageEndpoint,
+      objectStorageAccessKeyId,
+      objectStorageSecretAccessKey,
     });
 
     await mkdir(backupDir, { recursive: true });
@@ -194,17 +195,17 @@ async function main() {
     const pgFilename = `pg-${stamp}.sql.enc`;
     await writeFile(path.join(backupDir, pgFilename), pgEncrypted);
 
-    const s3Bundle = await exportPrivateS3Bucket({
-      endpoint: s3Endpoint,
-      region: s3Region,
-      bucket: s3Bucket,
-      accessKeyId: s3AccessKeyId,
-      secretAccessKey: s3SecretAccessKey,
+    const storageBundle = await exportPrivateObjectStorageBucket({
+      endpoint: objectStorageEndpoint,
+      region: objectStorageRegion,
+      bucket: objectStorageBucket,
+      accessKeyId: objectStorageAccessKeyId,
+      secretAccessKey: objectStorageSecretAccessKey,
     });
-    const s3Plaintext = encodeStorageBackupBundle(s3Bundle);
-    const s3Encrypted = encryptBackupBuffer(s3Plaintext, key);
-    const s3Filename = `s3-${stamp}.bundle.enc`;
-    await writeFile(path.join(backupDir, s3Filename), s3Encrypted);
+    const storagePlaintext = encodeStorageBackupBundle(storageBundle);
+    const storageEncrypted = encryptBackupBuffer(storagePlaintext, key);
+    const storageFilename = `storage-${stamp}.bundle.enc`;
+    await writeFile(path.join(backupDir, storageFilename), storageEncrypted);
 
     const manifest: BackupManifest = backupManifestSchema.parse({
       version: 1,
@@ -220,11 +221,11 @@ async function main() {
         tableCounts,
       },
       storage: {
-        filename: s3Filename,
-        sha256: sha256Hex(s3Encrypted),
-        encryptedBytes: s3Encrypted.length,
-        plaintextBytes: s3Plaintext.length,
-        objectCount: s3Bundle.objects.length,
+        filename: storageFilename,
+        sha256: sha256Hex(storageEncrypted),
+        encryptedBytes: storageEncrypted.length,
+        plaintextBytes: storagePlaintext.length,
+        objectCount: storageBundle.objects.length,
       },
     });
 
@@ -237,7 +238,7 @@ async function main() {
     if (offsiteConfig) {
       offsiteUploadedKeys = await uploadEncryptedArtifactsOffsite(offsiteConfig, [
         { filename: pgFilename, body: pgEncrypted, contentType: 'application/octet-stream' },
-        { filename: s3Filename, body: s3Encrypted, contentType: 'application/octet-stream' },
+        { filename: storageFilename, body: storageEncrypted, contentType: 'application/octet-stream' },
         { filename: manifestFilename, body: manifestBuffer, contentType: 'application/json' },
       ]);
     }
