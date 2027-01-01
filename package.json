@@ -10,6 +10,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "eslint . --max-warnings=0",
+    "design:check": "node scripts/check-design.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "node .husky/install.mjs",

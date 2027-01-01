@@ -804,6 +804,37 @@ Componente novo só nasce em `shared/ui` quando aparece em **duas ou mais telas*
 11. Alterar a geometria do símbolo Fluent Cube ou criar variante de logo fora das 9
     obrigatórias (seções 2.3 e 2.5).
 
+### 6.8 Mapa de decisão de componentes
+
+Para cada necessidade, use primeiro o componente indicado. Criar equivalente novo exige justificativa escrita e, quando o componente for padrão da suíte, nascimento em `shared/ui`.
+
+| Necessidade | Usar primeiro | Evitar |
+|---|---|---|
+| Título e ações da tela | `PageHeader` | Cabeçalho montado na feature |
+| Bloco de conteúdo | `SectionCard` | Card genérico novo |
+| Número de destaque | `StatCard` | Texto grande solto |
+| Status | `StatusBadge` | Cor sozinha ou texto colorido solto |
+| Lista de itens | Linha `rowItem` | `DataGrid` sem necessidade de ordenação ou seleção múltipla |
+| Detalhe de item | Painel lateral com seleção | Diálogo de leitura em tela larga |
+| Formulário curto | Diálogo pequeno ou médio | Página nova sem necessidade |
+| Formulário longo | Página com largura máxima de 840 px | Diálogo com rolagem longa |
+| Dinheiro | `CurrencyInput` e formatadores compartilhados | Campo de texto com máscara própria |
+| Confirmação destrutiva | `ConfirmDialog` | `window.confirm` ou diálogo genérico |
+| Erro de carga | `MessageBar` com tentar novamente | Toast passageiro |
+| Sucesso ou erro de ação | Toast | `MessageBar` permanente |
+| Carregamento inicial | `LoadingState` | Tela em branco |
+| Atualização com dados visíveis | Spinner pequeno junto ao controle | Apagar a lista durante refetch |
+| Vazio | `EmptyState` completo | Frase cinza solta |
+
+### 6.9 Certo e errado
+
+- **Cor:** errado usar hexadecimal diretamente num componente; certo usar token de marca, neutro ou status do tema.
+- **Largura:** errado conteúdo com largura máxima colado à esquerda em ultrawide; certo largura máxima por tipo de tela, centralizada.
+- **Detalhe:** errado painel vazio ocupando a direita sem seleção; certo painel aparece só depois da seleção e some ao fechar.
+- **Botão:** errado dois botões primários disputando a ação principal; certo um primário e alternativas secundárias ou sutis.
+- **Estado vazio:** errado a mesma frase para primeira utilização e filtro sem resultado; certo primeira vez convida a criar e filtro vazio convida a limpar filtros.
+- **Número:** errado valor monetário com algarismos proporcionais; certo `tabular-nums`, alinhamento consistente e formatador compartilhado.
+
 ---
 
 ## 7. Conteúdo e linguagem
@@ -983,3 +1014,32 @@ Marca e interface nascem juntas, nesta ordem:
     novas ou mudanças visuais complexas, conforme `AGENTS.md`.
 16. [ ] **Registrar neste documento** qualquer padrão novo que a aplicação introduzir —
     se não está aqui, não é padrão da suíte.
+
+---
+
+## 11. Protocolo para agentes de IA
+
+Este documento é a fonte de verdade de design da suíte. Para agentes de código, ele funciona junto do resumo obrigatório em `AGENTS.md`: o resumo fica sempre visível durante a tarefa, e este documento guarda o detalhe.
+
+### 11.1 Precedência
+
+Em caso de conflito, vale esta ordem:
+
+1. Pedido explícito do Victor na tarefa atual.
+2. Este `DESIGN.md`.
+3. Padrões existentes em `shared/ui`.
+4. Fluent UI v9 e Fluent 2 oficial.
+5. Preferência estética do agente, que nunca vence os itens acima.
+
+### 11.2 Verificação automática
+
+O comando `pnpm design:check` executa `scripts/check-design.mjs` e verifica desvios objetivos no front-end:
+
+- cor hexadecimal fora de tema, logo e cor de terceiro reprova a verificação;
+- tamanho de fonte literal fora da escala de tokens e largura de diálogo fora dos tamanhos 480, 560 e 680 px geram aviso enquanto as ocorrências legadas da seção 9 não forem corrigidas, e reprovam com `node scripts/check-design.mjs --strict`.
+
+A verificação automática não substitui a revisão visual em 1366×768, 1920×1080 e 3440×1440, nos temas claro e escuro, navegando só por teclado.
+
+### 11.3 Padrão novo
+
+Se uma tarefa exigir padrão que não está neste documento, o agente deve parar, propor a regra com exemplos de certo e errado e aguardar decisão. Exceção temporária precisa ser registrada na issue ou no PR, com prazo ou condição de remoção. Se não está aqui, não é padrão da suíte.
