@@ -61,6 +61,6 @@
     "source-map-support": "^0.5.21",
     "tsx": "^4.19.4",
     "typescript": "^5.8.2",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }
