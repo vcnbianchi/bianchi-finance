@@ -55,9 +55,7 @@ for (const file of files) {
   }
 
   for (const match of text.matchAll(/fontSize\s*:\s*['"]?\d+(?:\.\d+)?(?:px)?['"]?/g)) {
-    warnings.push(
-      `${relative}:${lineOf(text, match.index)} tamanho de fonte literal (${match[0]}); use token`,
-    );
+    warnings.push(`${relative}:${lineOf(text, match.index)} tamanho de fonte literal (${match[0]}); use token`);
   }
 
   if (/Dialog/.test(relative) || /DialogSurface|dialogSurface/.test(text)) {
@@ -76,12 +74,8 @@ for (const warning of warnings) console.warn(`aviso: ${warning}`);
 for (const error of errors) console.error(`erro: ${error}`);
 
 if (errors.length > 0 || (strict && warnings.length > 0)) {
-  console.error(
-    `design:check reprovou com ${errors.length} erro(s) e ${warnings.length} aviso(s).`,
-  );
+  console.error(`design:check reprovou com ${errors.length} erro(s) e ${warnings.length} aviso(s).`);
   process.exit(1);
 }
 
-console.log(
-  `design:check aprovado em ${files.length} arquivo(s), com ${warnings.length} aviso(s) legado(s).`,
-);
+console.log(`design:check aprovado em ${files.length} arquivo(s), com ${warnings.length} aviso(s) legado(s).`);
