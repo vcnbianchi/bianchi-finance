@@ -91,3 +91,41 @@ Default five canonical triage roles (`needs-triage`, `needs-info`, `ready-for-ag
 ### Domain docs
 
 Single-context layout (`docs/GLOSSARY.md` and `docs/adr/`, created lazily). See `docs/agents/domain.md`.
+
+## 7. Interface e Design System
+
+A fonte de verdade de design é [`docs/DESIGN.md`](./docs/DESIGN.md). Antes de alterar qualquer interface, leia as seções relevantes à tarefa e siga este resumo sem exceção.
+
+### Precedência em caso de conflito
+
+1. Pedido explícito do Victor na tarefa atual.
+2. `docs/DESIGN.md`.
+3. Padrões existentes em `shared/ui`.
+4. Fluent UI v9 e Fluent 2 oficial.
+5. Preferência estética do agente, que nunca vence os itens acima.
+
+### Regras invioláveis de interface
+
+- Conteúdo sempre centralizado nas larguras máximas da seção 4.3 do `DESIGN.md`.
+- Painel de detalhes só aparece quando há seleção, nas faixas ampla e ultrawide.
+- Fonte Segoe UI Variable, sem planos de troca.
+- Nenhum hexadecimal fora de tema, logo e cor de terceiro.
+- Nenhuma fonte, tamanho, peso ou espaçamento fora dos tokens.
+- Um botão primário por contexto.
+- Componente compartilhado existente sempre vence componente novo.
+- Componente novo só nasce em `shared/ui` quando servir a duas ou mais telas ou for padrão da suíte desde o desenho.
+- Números com algarismos tabulares; dinheiro e data só pelos formatadores compartilhados.
+- Toda tela nasce com os estados carregando, vazio, erro e sucesso desenhados.
+- Estado vazio de primeira vez é diferente de estado vazio de filtro.
+- Diálogo só nos tamanhos 480, 560 e 680 px.
+- Densidade compacta, skeleton, `prefers-reduced-motion` e desfazer em toast estão fora de escopo até decisão contrária registrada.
+- Não alterar a geometria do Fluent Cube nem criar variante de logo fora das obrigatórias.
+
+### Protocolo para tarefas de interface
+
+1. Identifique o padrão de tela na seção 5 e os componentes no mapa de decisão da seção 6.8 do `DESIGN.md`.
+2. Reutilize `shared/ui`; só crie componente novo com justificativa escrita na issue ou no PR.
+3. Faça uma mudança de padrão por commit, citando a seção do `DESIGN.md` correspondente.
+4. Valide em 1366×768, 1920×1080 e 3440×1440, nos temas claro e escuro, navegando só por teclado.
+5. Rode `pnpm design:check`, lint, typecheck e testes aplicáveis. Relate qualquer desvio em vez de escondê-lo.
+6. Se a tarefa exigir padrão novo, pare, proponha a regra para o `DESIGN.md` e aguarde decisão.
