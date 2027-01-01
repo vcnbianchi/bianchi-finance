@@ -27,7 +27,7 @@
     "user:reset-password": "tsx --env-file-if-exists=../../.env src/scripts/resetUserPassword.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/client-s3": "^3.1198.0",
     "@bianchi-finance/shared": "workspace:*",
     "@fastify/cookie": "^11.0.2",
     "@fastify/helmet": "^13.2.1",
@@ -37,7 +37,7 @@
     "@nestjs/core": "^11.2.15",
     "@nestjs/platform-fastify": "^11.2.15",
     "@sentry/node": "11.29.0",
-    "argon2": "^0.44.0",
+    "argon2": "^0.45.3",
     "drizzle-orm": "^0.45.2",
     "fastify": "^5.3.3",
     "nodemailer": "^11.4.1",
@@ -45,7 +45,7 @@
     "pg-boss": "^12.43.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "unpdf": "^3.1.0",
+    "unpdf": "^3.1.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {
